@@ -3,6 +3,7 @@
 ## 0.7.3
 
 - An item of the type «Quest» goes to «Quest items» while a quest in the log asks for it (its name in the quest's objectives), and to «Miscellaneous» after.
+- With QuestieDB installed, also the items its data names for the quests in the log: the item a quest hands out, and the ones it needs besides its objectives. Without it, only the objectives count.
 
 ## 0.7.2
 

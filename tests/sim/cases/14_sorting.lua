@@ -233,3 +233,36 @@ async_test("an item of the type «Quest» goes to «Quest items» while a quest 
     assertEquals("misc", after[4582])      -- the quest is gone from the log
   end)
 end)
+
+-- An item a quest needs without naming it in an objective (one to combine with another): only QuestieDB
+-- knows it. Its public api, as its srcpi.lua gives it, with one quest in the log.
+async_test("with QuestieDB, an item of the type «Quest» that a quest in the log needs goes to «Quest items»", function(done)
+  SC_SIM.quests = { { id = 2, objectives = {} } }
+  LibQuestieDB = {
+    RequireContract = function(v) return v >= 1 and v <= 5 end,
+    Quest = {
+      Exists = function(id) return id == 2 end,
+      Get = function(id, key)
+        if key == "requiredSourceItems" then return { 268520 } end
+        if key == "objectives" then return { {}, {}, {} } end
+      end,
+    },
+  }
+  A_Admin.FireEvent("QUEST_LOG_UPDATE")
+  local bag = K.Reset()
+  local group = {}
+  for _, h in pairs(K.Holders(bag)) do group[h.cell.itemID] = h.cell.group end
+  LibQuestieDB.RequireContract = function() return false end     -- a QuestieDB this add-on cannot read
+  A_Admin.FireEvent("QUEST_LOG_UPDATE")
+  bag = K.Reset()
+  local unread = {}
+  for _, h in pairs(K.Holders(bag)) do unread[h.cell.itemID] = h.cell.group end
+  LibQuestieDB, SC_SIM.quests = nil, {}
+  A_Admin.FireEvent("QUEST_LOG_UPDATE")
+  K.Reset()
+  done(function()
+    assertEquals("quest", group[268520])
+    assertEquals("misc", group[4582])
+    assertEquals("misc", unread[268520])
+  end)
+end)

@@ -38,7 +38,7 @@ _Screenshots will be added here._
 ## Requirements
 
 - **WoW Forever** (interface 16001). Other clients are not supported yet.
-- No other add-on.
+- No other add-on. With [Questie](https://github.com/Questie/Questie) (its QuestieDB) installed, «Quest items» also knows the items a quest needs that its objectives do not name.
 
 ## Install
 

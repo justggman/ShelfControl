@@ -180,7 +180,7 @@ local BIND_ON_EQUIP, BIND_QUEST = 2, 4
 --   camp, tools, open   what the item is for (Data\ItemUses.lua)
 --   quest               bound to a quest, marked in its bag slot as a quest item or the start of a quest
 --                       (the game's gold border or «!»), or of the type «Quest» and asked for by a quest in
---                       the log (its name in an objective). Only these go to «Quest items»: what the game
+--                       the log (Scan.QuestNeeds). Only these go to «Quest items»: what the game
 --                       files under quests and no quest of the log needs (a leftover, a key) goes by its
 --                       type to «Miscellaneous»
 --   noprice             grey without a vendor price, not a weapon or armor: never junk

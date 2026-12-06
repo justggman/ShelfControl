@@ -63,27 +63,50 @@ function Scan.ItemDetails(itemID, link)
   return d
 end
 
--- Names of the items the quests in the log ask for, read from their item objectives. The game gives no
--- item id there, only the text: «Name: 2/5» (or «2/5 Name»). Read again after the log changed.
-local needed
-ns.On("QUEST_LOG_UPDATE", function() needed = nil end)
+-- What the quests in the log ask for: the names of their item objectives (the game gives no item id
+-- there, only the text «Name: 2/5» or «2/5 Name») and, when the player has QuestieDB, the ids of every
+-- item its data names for those quests - the objectives, the item a quest hands out, the items it needs
+-- besides (one to combine with another). QuestieDB is read where it is installed, nothing of it is
+-- copied here. Read again after the log changed.
+local QUESTIEDB_CONTRACT = 5      -- the version of QuestieDB's public api (its srcpi.lua) this reads
+local needs
+ns.On("QUEST_LOG_UPDATE", function() needs = nil end)
+
+local function QuestieQuests()
+  local db = LibQuestieDB
+  if type(db) == "table" and db.RequireContract and db.RequireContract(QUESTIEDB_CONTRACT) then return db.Quest end
+end
+
+local function AddQuestieItems(ids, quests, questID)
+  if not quests.Exists(questID) then return end
+  local objectives = quests.Get(questID, "objectives")
+  for _, o in ipairs(objectives and objectives[3] or {}) do
+    if type(o) == "table" and o[1] then ids[o[1]] = true end
+  end
+  local given = quests.Get(questID, "sourceItemId")
+  if given and given > 0 then ids[given] = true end
+  for _, id in ipairs(quests.Get(questID, "requiredSourceItems") or {}) do ids[id] = true end
+end
+
 function Scan.QuestNeeds()
-  if needed then return needed end
-  needed = {}
+  if needs then return needs end
+  needs = { names = {}, ids = {} }
   local log = C_QuestLog
-  if not (log and log.GetNumQuestLogEntries and log.GetInfo and log.GetQuestObjectives) then return needed end
+  if not (log and log.GetNumQuestLogEntries and log.GetInfo and log.GetQuestObjectives) then return needs end
+  local quests = QuestieQuests()
   for i = 1, (log.GetNumQuestLogEntries()) or 0 do
     local info = log.GetInfo(i)
     if info and not info.isHeader and info.questID then
       for _, o in ipairs(log.GetQuestObjectives(info.questID) or {}) do
         if o.type == "item" and o.text then
           local name = o.text:gsub("^%d+%s*/%s*%d+%s*", ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", "")
-          if name ~= "" then needed[name] = true end
+          if name ~= "" then needs.names[name] = true end
         end
       end
+      if quests then AddQuestieItems(needs.ids, quests, info.questID) end
     end
   end
-  return needed
+  return needs
 end
 
 -- The type of a bag that takes only some things, by the game's bag family (a bit per kind of thing;
@@ -142,7 +165,7 @@ function Scan.Read(bags)
           itemID = info.itemID, count = info.stackCount or 1, icon = info.iconFileID, link = info.hyperlink,
           q = info.quality or d.q or 1, locked = info.isLocked, noValue = info.hasNoValue,
           name = d.name or ("#" .. info.itemID), ilvl = d.ilvl, sell = d.sell or 0, cls = d.cls, sub = d.sub,
-          bind = d.bind, quest = quest, start = start, needed = d.name ~= nil and needs[d.name] or nil, slotless = d.slotless, special = special, btype = btype, family = family,
+          bind = d.bind, quest = quest, start = start, needed = needs.ids[info.itemID] or (d.name ~= nil and needs.names[d.name]) or nil, slotless = d.slotless, special = special, btype = btype, family = family,
           bagKind = kind,
           typeName = d.typeName, subName = d.subName, stackable = (d.maxStack or 1) > 1,
         })
