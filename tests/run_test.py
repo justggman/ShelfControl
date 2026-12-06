@@ -1,0 +1,639 @@
+"""The rules of Shelf Control, checked on its real files in Lua 5.1 (lupa): groups, layout,
+stock levels, selling, bag types, saved data, strings. No game here and none imitated: the windows are
+checked on the game's own templates in wow-ui-sim (tests/sim, tools/sim.ps1).
+   run_test.py <harness.lua> <add-on folder>
+The groups are checked against the same rules written a second time in Python
+(tests/fixtures/fine_group.py): what an item is for by the game's data (Data/ItemUses.lua), then its
+class and subclass."""
+import json
+import re
+import sys
+from pathlib import Path
+from lupa.lua51 import LuaRuntime
+
+harness, addon = sys.argv[1], sys.argv[2]
+TOC = next(Path(addon).glob("*.toc")).name
+FIX = Path(__file__).resolve().parent / "fixtures"
+# The files that hold rules and call the game only from functions the checks do not use.
+PURE = [r"Locales\enUS.lua", r"Locales\ruRU.lua", r"Locales\Locales.lua", r"Core\Core.lua", r"Core\DB.lua",
+        r"Data\ProfessionReagents.lua", r"Data\ItemUses.lua", r"Data\ItemTypes.lua", r"Logic\Groups.lua", r"Logic\Layout.lua",
+        r"Logic\Store.lua", r"Game\Scan.lua"]
+failures = []
+
+
+def check(label, cond, detail=""):
+    print(("PASS  " if cond else "FAIL  ") + label + (f"  [{detail}]" if detail and not cond else ""))
+    if not cond:
+        failures.append(label)
+
+
+def new_runtime(locale="enUS"):
+    lua = LuaRuntime(unpack_returned_tuples=True)
+    assert lua.eval("_VERSION") == "Lua 5.1"
+    with open(harness, encoding="utf-8") as fh:
+        lua.execute("local f = assert(loadstring(...)); return f", fh.read())(addon, TOC, " ".join(PURE))
+    lua.globals().locale = locale
+    return lua
+
+
+def ltable(lua, obj):
+    if isinstance(obj, dict):
+        t = lua.table()
+        for k, v in obj.items():
+            t[k] = ltable(lua, v)
+        return t
+    if isinstance(obj, (list, tuple)):
+        t = lua.table()
+        for i, v in enumerate(obj, 1):
+            t[i] = ltable(lua, v)
+        return t
+    return obj
+
+
+def llist(t):
+    if t is None:
+        return []
+    return [t[i] for i in range(1, len(t) + 1)]
+
+
+# ------------------------------------------------------------------ reference: fine_group by class and subclass
+ref = {}
+exec((FIX / "fine_group.py").read_text(encoding="utf-8"), ref)
+fine_group = ref["fine_group"]
+GROUP_ID = {"Зелья": "potions", "Эликсиры и усиления": "elixirs", "Еда и питьё": "food", "Прочие расходники": "consumables",
+            "Задания": "quest", "Травы": "herbs", "Ткань": "cloth", "Кожа": "leather", "Для готовки": "cooking",
+            "Металл и камень": "metal", "Детали": "parts", "Стихии": "elemental", "Для наложения чар": "enchanting",
+            "Рецепты": "recipes",
+            "Прочие материалы": "materials", "Шаманское": "reagents", "На аукцион": "auction", "Торговцу": "vendor",
+            "Инструменты": "tools", "Лагерь": "camp", "Сундуки": "chests", "Снаряжение": "gear", "Сумки": "bags",
+            "Разное": "misc"}
+SECTION_ID = {"Расходники": "consumables", "Задания": "quest", "Ремесло": "crafting", "Классовое": "class",
+              "Продать": "sell", "Прочее": "other", "Инструменты": "other"}   # the prototype shows tools in «Прочее»
+BIND = {None: None, "при поднятии": 1, "при надевании": 2, "при использовании": 3, "предмет задания": 4}
+
+items128 = json.loads((FIX / "items128.json").read_text(encoding="utf-8"))
+bagdata = json.loads((FIX / "bagdata.json").read_text(encoding="utf-8"))
+
+# ------------------------------------------------------------------ 1. groups (pure)
+lua = new_runtime()
+lua.globals().LoadAddon()
+ns = lua.globals().addonNS
+G, Lay, S = ns.Groups, ns.Layout, ns.Store
+check("load: the rule files load without the game", llist(lua.globals().loaded) == PURE, str(llist(lua.globals().loaded)))
+
+pool = items128 + [dict(id=v["id"], name=v["name"], q=v["q"], ilvl=v["ilvl"], cls=v["cls"], sub=v["sub"], sell=v["sell"],
+                        bind=v["bind"], quest=v["quest"]) for v in bagdata["items"].values()]
+bad = []
+for it in pool:
+    big, fine = fine_group({**it, "slot": None}, ns.ITEM_USE[it["id"]])
+    exp_group, exp_section = GROUP_ID[fine], SECTION_ID[big]
+    # 0.2.0: a reagent the class rules leave in «materials»/«misc» goes to the profession that uses it
+    if exp_group in ("materials", "misc") and ns.REAGENT_GROUP[it["id"]]:
+        exp_group = ns.REAGENT_GROUP[it["id"]]
+        exp_section = "crafting"
+    if exp_group == "camp":
+        exp_section = "other"
+    got = G.BaseGroup(ltable(lua, {**it, "bind": BIND[it["bind"]]}))
+    if got != exp_group or G.SectionOf(got) != exp_section:
+        bad.append(f'{it["id"]} {it["name"]}: {got}/{G.SectionOf(got)} vs {exp_group}/{exp_section}')
+check(f"groups: {len(pool)} items of the study match the reference rules", not bad, "; ".join(bad[:4]))
+check("groups: grey without a price is a quest item, never for the vendor",
+      G.BaseGroup(ltable(lua, dict(id=1, cls=15, sub=0, q=0, sell=0))) == "quest")
+check("groups: grey with a price is for the vendor", G.BaseGroup(ltable(lua, dict(id=1, cls=15, sub=0, q=0, sell=5))) == "vendor")
+check("groups: a grey thing without a price that can be worn is gear, not a quest item",
+      G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=1, q=0, sell=0, bind=1))) == "gear"
+      and G.BaseGroup(ltable(lua, dict(id=1, cls=2, sub=10, q=0, sell=0, quest=True))) == "quest")
+check("groups: arrows and bullets are with the class reagents",
+      G.BaseGroup(ltable(lua, dict(id=1, cls=6, sub=2, q=1, sell=1))) == "reagents"
+      and G.BaseGroup(ltable(lua, dict(id=1, cls=6, sub=3, q=1, sell=1))) == "reagents")
+check("groups: ore, parts, elemental and enchanting materials have groups of their own in «Crafting»",
+      [G.BaseGroup(ltable(lua, dict(id=1, cls=7, sub=s, q=1, sell=1))) for s in (7, 1, 10, 12, 11)]
+      == ["metal", "parts", "elemental", "enchanting", "materials"]
+      and G.BaseGroup(ltable(lua, dict(id=3858, cls=7, sub=7, q=1, sell=1))) == "metal"     # an ore a potion needs
+      and all(G.SectionOf(g) == "crafting" for g in ("metal", "parts", "elemental", "enchanting")))
+check("groups: recipes are a group of «Crafting», not «Miscellaneous»",
+      G.BaseGroup(ltable(lua, dict(id=1, cls=9, sub=6, q=2, sell=100))) == "recipes" and G.SectionOf("recipes") == "crafting")
+check("groups: what an item is for wins over its class (game data): the Philosopher's Stone and the watchman's "
+      "torch are tools, a camp tent is «Camp», a stone a class conjures is a consumable",
+      G.BaseGroup(ltable(lua, dict(id=9149, cls=4, sub=0, q=1, sell=0, bind=1, slotless=True))) == "tools"
+      and G.BaseGroup(ltable(lua, dict(id=280612, cls=15, sub=0, q=2, sell=0, bind=1))) == "tools"
+      and G.BaseGroup(ltable(lua, dict(id=279978, cls=0, sub=8, q=1, sell=0))) == "camp"
+      and G.BaseGroup(ltable(lua, dict(id=5514, cls=4, sub=0, q=1, sell=0, slotless=True))) == "consumables")
+check("groups: armor that cannot be worn is not gear",
+      G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=0, q=3, sell=0, bind=1, slotless=True))) == "misc"
+      and G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=0, q=3, sell=0, bind=1))) == "gear")
+check("groups: bind-on-equip green armour is for the auction, soulbound is gear",
+      G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=2, q=2, sell=50, bind=2))) == "auction"
+      and G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=2, q=2, sell=50, bind=1))) == "gear")
+check("groups: the hearthstone is a tool, a Forever camp item (candle, sleeping bag) is «Camp»",
+      G.BaseGroup(ltable(lua, dict(id=6948, cls=15, sub=0, q=1, sell=0))) == "tools"
+      and G.BaseGroup(ltable(lua, dict(id=211527, cls=15, sub=0, q=3, sell=0))) == "camp"
+      and G.BaseGroup(ltable(lua, dict(id=279950, cls=15, sub=0, q=1, sell=0))) == "camp"
+      and G.SectionOf("camp") == "other")
+check("groups: vials go to «Alchemy» by the game's recipes (class Trade Goods, subclass Other)",
+      G.BaseGroup(ltable(lua, dict(id=3371, cls=7, sub=11, q=1, sell=1))) == "alchemy"
+      and G.SectionOf("alchemy") == "crafting")
+check("groups: fish used only by alchemy recipes goes to «Alchemy», by the recipes, not by a list",
+      G.BaseGroup(ltable(lua, dict(id=6358, cls=7, sub=11, q=1, sell=4))) == "alchemy")
+check("groups: raw meat and spices used by cooking recipes go to «Cooking»",
+      G.BaseGroup(ltable(lua, dict(id=2678, cls=7, sub=11, q=1, sell=1))) == "cooking"
+      and G.BaseGroup(ltable(lua, dict(id=769, cls=15, sub=0, q=1, sell=1))) == "cooking")
+check("groups: the game's subclass wins over the recipes (a herb used by alchemy stays a herb, water stays food)",
+      G.BaseGroup(ltable(lua, dict(id=2447, cls=7, sub=9, q=1, sell=1))) == "herbs"
+      and G.BaseGroup(ltable(lua, dict(id=159, cls=0, sub=5, q=1, sell=1))) == "food")
+check("groups: an item no recipe uses stays where its class puts it",
+      G.BaseGroup(ltable(lua, dict(id=999999, cls=7, sub=11, q=1, sell=1))) == "materials")
+check("groups: every group has a section and a name, every condition a group and a name, in both languages",
+      all(G.SECTION_OF[g] for g in llist(G.GROUPS))
+      and all(ns.LOCALES.enUS["grp." + g] and ns.LOCALES.ruRU["grp." + g] for g in llist(G.GROUPS))
+      and all(ns.LOCALES.enUS["sec." + s] and ns.LOCALES.ruRU["sec." + s] for s in llist(G.SECTIONS))
+      and all(G.SECTION_OF[G.CONDITION_GROUP[c]] and ns.LOCALES.enUS["cond." + c] and ns.LOCALES.ruRU["cond." + c]
+              for c in llist(G.CONDITIONS)))
+check("conditions: what is opened for its loot is «Chests», whatever the game files it under; a quest item with "
+      "loot inside stays a quest item",
+      G.BaseGroup(ltable(lua, dict(id=5758, cls=15, sub=0, q=2, sell=250))) == "chests"       # Mithril Lockbox
+      and G.BaseGroup(ltable(lua, dict(id=5523, cls=0, sub=8, q=1, sell=4))) == "chests"      # Small Barnacled Clam
+      and G.BaseGroup(ltable(lua, dict(id=5758, cls=15, sub=0, q=2, sell=250, bind=4))) == "quest"
+      and G.SectionOf("chests") == "other")
+check("conditions: a condition is asked before the type - a quest key is a quest item, a grey pick with a price is "
+      "for the vendor; a plain key and a plain pick are tools",
+      G.BaseGroup(ltable(lua, dict(id=1, cls=13, sub=0, q=1, sell=0, bind=4))) == "quest"
+      and G.BaseGroup(ltable(lua, dict(id=1, cls=2, sub=14, q=0, sell=7))) == "vendor"
+      and G.BaseGroup(ltable(lua, dict(id=1, cls=13, sub=0, q=1, sell=0))) == "tools"
+      and G.BaseGroup(ltable(lua, dict(id=1, cls=2, sub=14, q=1, sell=7))) == "tools")
+
+
+def reason(it):
+    return list(G.Reason(ltable(lua, it)))
+
+
+check("conditions: an item's group is given by a condition or by its type, and the rules say which",
+      reason(dict(id=1, cls=15, sub=0, q=0, sell=5)) == ["cond", "junk"]
+      and reason(dict(id=5758, cls=15, sub=0, q=2, sell=250)) == ["cond", "open"]
+      and reason(dict(id=1, cls=4, sub=2, q=2, sell=50, bind=2)) == ["cond", "boe"]
+      and reason(dict(id=3371, cls=7, sub=11, q=1, sell=1)) == ["cond", "alchemy"]
+      and reason(dict(id=1, cls=0, sub=7, q=1, sell=1)) == ["type", "0:7"]
+      and reason(dict(id=5514, cls=4, sub=0, q=1, sell=0, slotless=True)) == ["type", "0:8"])
+rules = lua.table()
+G.SetRule(rules, 123, "vendor", "potions")
+check("rules: a moved item keeps its new group", G.GroupOf(rules, ltable(lua, dict(id=123)), "potions") == "vendor")
+G.SetRule(rules, 123, "potions", "potions")
+check("rules: moving it back to its own group removes the rule", rules[123] is None)
+check("rules: an unknown group is refused", not G.SetRule(rules, 5, "nope", "potions"))
+mine = ltable(lua, dict(id="u1", name="Mine", section="other", words=llist(G.ParseWords(" СВИТОК ; Бинт,, "))))
+
+
+def group_of(it, rules=None):
+    it = ltable(lua, it)
+    return G.GroupOf(rules, it, G.BaseGroup(it))
+
+
+SCROLL, BANDAGE = dict(id=1, cls=0, sub=4, q=1, name="x"), dict(id=2, cls=0, sub=7, q=1, name="Wool Bandage")
+G.Configure(ltable(lua, dict(custom=[mine], types={"0:4": "u1"})))
+check("own groups: a group of the player's takes an item by a word of its name, in any letter case, and the item "
+      "types he gave it",
+      llist(mine.words) == ["свиток", "бинт"] and llist(G.WordsOf("u1")) == ["свиток", "бинт"]
+      and group_of(SCROLL) == "u1" and G.TypeGroup("0:4") == "u1" and G.DefaultTypeGroup("0:4") == "consumables"
+      and group_of(dict(id=2, cls=7, sub=5, q=1, name="Льняной бинт")) == "u1"
+      and group_of(dict(id=3, cls=7, sub=5, q=1, name="Льняная ткань")) == "cloth")
+check("own groups: the player's move of an item wins over the words and the type",
+      group_of(SCROLL, ltable(lua, {1: "vendor"})) == "vendor")
+G.Configure(ltable(lua, dict(custom=[mine], types={"0:4": "u1"}, conditions=dict(junk="u1"), off={"u1": True},
+                             names=dict(potions="Flasks"))))
+check("own groups: a group that is switched off takes nothing - its words, types and conditions go where they "
+      "usually do; a built-in group goes by the player's name",
+      group_of(SCROLL) == "consumables" and G.TypeGroup("0:4") == "consumables" and G.ConditionGroup("junk") == "vendor"
+      and group_of(dict(id=2, cls=7, sub=5, q=1, name="Льняной бинт")) == "cloth"
+      and G.GroupName("potions") == "Flasks" and G.DefaultGroupName("potions") == ns.LOCALES.enUS["grp.potions"])
+G.Configure(ltable(lua, dict(custom=[mine], types={"0:7": "potions", "0:8": "nope"}, filters=dict(food=dict(words=["бинт"])))))
+check("types: an item type goes to the group the player gave it; words win over the type, his own groups' words "
+      "first; a group that is gone does not count",
+      group_of(BANDAGE) == "potions" and G.TypeGroup("0:7") == "potions"
+      and group_of(dict(id=2, cls=0, sub=7, q=1, name="Льняной бинт")) == "u1"
+      and group_of(dict(id=3, cls=0, sub=8, q=1, name="x")) == "consumables" and G.TypeGroup("0:8") == "consumables"
+      and llist(G.WordsOf("food")) == ["бинт"])
+G.Configure(ltable(lua, dict(conditions=dict(junk="misc", open="nope"), types={"15:0": "bags"})))
+check("conditions: a condition goes to the group the player gave it, whatever the item's type; a group that is "
+      "gone does not count",
+      G.ConditionGroup("junk") == "misc" and G.ConditionGroup("open") == "chests" and G.ConditionGroup("quest") == "quest"
+      and group_of(dict(id=1, cls=15, sub=0, q=0, sell=5)) == "misc"
+      and group_of(dict(id=1, cls=2, sub=7, q=0, sell=5)) == "misc"
+      and group_of(dict(id=5758, cls=15, sub=0, q=2, sell=250)) == "chests"
+      and group_of(dict(id=1, cls=15, sub=0, q=1, sell=5)) == "bags")
+own_sec = ltable(lua, dict(id="s1", name="Fishing"))
+G.Configure(ltable(lua, dict(custom=[dict(id="u1", name="Mine", section="s1"), dict(id="u2", name="Lost", section="s9")],
+                             sections=[own_sec], groupSections=dict(tools="s1", camp="s9"), sectionNames=dict(quest="Tasks"))))
+check("sections: a section of the player's own holds the groups he put in it, a built-in one too; a group whose "
+      "section is gone stands where it came from (one of his own: in the last section)",
+      llist(G.AllSections())[-1] == "s1" and G.IsSection("s1") and G.IsCustomSection("s1") and not G.IsCustomSection("quest")
+      and G.SectionName("s1") == "Fishing" and G.SectionName("quest") == "Tasks"
+      and G.SectionOf("u1") == "s1" and G.SectionOf("tools") == "s1" and G.SectionOf("camp") == "other"
+      and G.SectionOf("u2") == "other" and G.SectionOf("potions") == "consumables")
+G.Configure(None)
+check("order: a saved order is made whole (unknown dropped, missing appended)",
+      llist(G.Order(ltable(lua, ["sell", "nope", "quest"]), G.SECTIONS)) ==
+      ["sell", "quest", "consumables", "crafting", "class", "other"])
+check("lower case: Latin, Russian and Ё, byte by byte", ns.Lower("Зелье ЛЕЧЕНИЯ Ёж Abc") == "зелье лечения ёж abc")
+check("order inside a group: weak and strong potions of one kind stand together",
+      G.KindOf("Слабое лечебное зелье") == G.KindOf("Сильное лечебное зелье")
+      and G.KindOf("Minor Healing Potion") == G.KindOf("Greater Healing Potion"))
+en, ru = ns.LOCALES.enUS, ns.LOCALES.ruRU
+missing = [k for k, _ in en.items() if k != "TITLE" and ru[k] is None]
+check("languages: ruRU has every string of enUS", not missing, str(missing[:5]))
+fmt_bad = [k for k, v in en.items() if ru[k] is not None and v.count("%") != ru[k].count("%")]
+check("languages: the same placeholders in both", not fmt_bad, str(fmt_bad[:5]))
+
+
+# ------------------------------------------------------------------ 2. layout (pure)
+def fixture_stacks(rt):
+    out, order = [], 0
+    for s in bagdata["slots"]:
+        order += 1
+        if not s["id"]:
+            continue
+        it = bagdata["items"][str(s["id"])]
+        group = rt.globals().addonNS.Groups.BaseGroup(ltable(rt, {**it, "bind": BIND[it["bind"]]}))
+        out.append(dict(key=f'{s["bag"]}:{s["slot"]}', bag=s["bag"], slot=s["slot"], itemID=s["id"], count=s["count"] or 1,
+                        name=it["name"], ilvl=it["ilvl"], group=group, order=order, special=bool(s["reagentBag"])))
+    return out
+
+
+MEASURE = lua.eval("function(t) return #t * 3 end")
+_same = lua.eval("function(a, b) return a == b end")
+
+
+def same(a, b):
+    """The same Lua table? (lupa gives a new Python object for every access)"""
+    return bool(_same(a, b))
+stacks = fixture_stacks(lua)
+PINS = [6948, 6256, 211527]
+
+
+def build(extra=None, st=None):
+    c = ltable(lua, dict(pins=PINS, empties=[dict(kind="normal", free=23),
+                                             dict(kind="family32r", free=2, special=True, btype="herb", name="Herb Pouch")],
+                         **(extra or {})))
+    c.measure = MEASURE
+    return Lay.Build(ltable(lua, st or stacks), c)
+
+
+lay = build()
+cells = llist(lay.cells)
+W = lay.g.width
+check("layout: 11 columns of 37 px, 7 px apart, are 477 px", lay.g.cell == 37 and W == 11 * 44 - 7, f"{lay.g.cell} {W}")
+check("layout: every cell is inside the width", all(c.x >= 0 and c.x + lay.g.cell <= W for c in cells))
+over = [(a.group, b.group) for i, a in enumerate(cells) for b in cells[i + 1:] if Lay.Overlaps(lay, a, b)]
+check("layout: no two cells overlap", not over, str(over[:3]))
+blocks = llist(lay.blocks)
+check("layout: groups fit the width", all(b.x + b.w <= W for b in blocks))
+bover = [(a.group, b.group) for i, a in enumerate(blocks) for b in blocks[i + 1:]
+         if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h]
+check("layout: groups do not overlap", not bover, str(bover[:3]))
+check("layout: a group is as wide as its cells and not narrower than its label",
+      all(b.w == max(b.cols * lay.g.step - 7, len(b.label.encode()) * 3 + Lay.LABEL_PAD) for b in blocks if b.label)
+      and any(b.cols == 1 for b in blocks))
+
+
+def row_gaps(layout):
+    """The spaces between neighbours in the rows of small groups, in px."""
+    bl = llist(layout.blocks)
+    return [b.x - (a.x + a.w) for a, b in zip(bl, bl[1:]) if same(a.section, b.section) and a.y == b.y]
+
+
+check("layout: the space between two groups of a row is the same everywhere (14 px by default)",
+      row_gaps(lay) and set(row_gaps(lay)) == {14}, str(sorted(set(row_gaps(lay)))))
+wide = build(dict(groupGap=30))
+check("settings: the gap between groups - wider in a row, and the rows of groups further apart",
+      set(row_gaps(wide)) == {30} and Lay.RowGap(30) > Lay.RowGap(14) == 8 and wide.height > lay.height)
+rows = build(dict(sectionRows=dict(consumables=True)))
+cons_rows = [b for b in llist(rows.blocks) if b.section.id == "consumables"]
+check("settings: in a section set so, every group starts a new row; the other sections stay as they were",
+      len(cons_rows) > 1 and all(b.x == 0 for b in cons_rows) and len({b.y for b in cons_rows}) == len(cons_rows)
+      and any(b.x > 0 for b in llist(rows.blocks) if b.section.id != "consumables"))
+res = {}
+for c in cells:
+    if c.kind == "reserve":
+        res[c.group] = res.get(c.group, 0) + 1
+check("layout: one reserve cell in each group", all(res.get(b.group) == 1 for b in blocks) and len(res) == len(blocks))
+check("layout: the reserve is the last cell of its group",
+      all([c for c in cells if same(c.block, b)][-1].kind == "reserve" for b in blocks))
+secs = [s.id for s in llist(lay.sections)]
+check("layout: sections in the fixed order", secs == [b for b in llist(G.SECTIONS) if b in secs], str(secs))
+empty_groups = [b.group for b in blocks if b.group != "vendor" and not any(c.kind == "slot" for c in cells if same(c.block, b))]
+check("layout: no empty groups (except «For the vendor», the place to drop what to sell)", not empty_groups, str(empty_groups))
+pinned_keys = [p.key for p in llist(lay.pins) if p.kind == "slot"]
+grid_keys = [c.key for c in cells if c.kind == "slot"]
+check("layout: every stack is shown exactly once", sorted(pinned_keys + grid_keys) == sorted(s["key"] for s in stacks))
+pin_ids = [p.itemID for p in llist(lay.pins) if p.kind == "slot"]
+check("layout: «Pinned» keeps the player's order", pin_ids and pin_ids == sorted(pin_ids, key=PINS.index))
+check("layout: pinned items are not in the grid", not any(c.itemID in PINS for c in cells if c.kind == "slot"))
+check("layout: the strip ends with the «+» cell", llist(lay.pins)[-1].kind == "addpin")
+emp = llist(lay.empties)
+check("layout: one «Empty» cell per bag type", len(emp) == 2)
+check("layout: the free cell of a bag of another type knows the kind, the type and the name of its bag",
+      (emp[0].emptyKind, emp[0].btype, emp[0].free) == ("normal", None, 23)
+      and (emp[1].emptyKind, emp[1].btype, emp[1].free, emp[1].name) == ("family32r", "herb", 2, "Herb Pouch"))
+check("layout: «Sell» is drawn even with nothing to sell", "sell" in secs)
+
+per_group = {}
+for st in stacks:
+    if st["itemID"] not in PINS:
+        per_group[st["group"]] = per_group.get(st["group"], 0) + 1
+big, big_n = max(per_group.items(), key=lambda kv: kv[1])
+layf = build(dict(cols=big_n))
+check("layout: a group whose items fill its rows has no reserve (it would take a row for itself)",
+      big_n >= 6 and not any(c.kind == "reserve" and c.group == big for c in llist(layf.cells))
+      and all(sum(1 for c in llist(layf.cells) if c.kind == "reserve" and c.group == g) == 1
+              for g, n in per_group.items() if n % big_n))
+lay8 = build(dict(cols=8, cell=40))
+c8 = llist(lay8.cells)
+check("settings: 8 columns of 40 px", lay8.g.width == 8 * 47 - 7 and all(c.x + 40 <= lay8.g.width for c in c8)
+      and not any(Lay.Overlaps(lay8, a, b) for i, a in enumerate(c8) for b in c8[i + 1:]))
+layr = build(dict(reserve=False))
+check("settings: reserve off - no reserve cells except the empty «For the vendor»",
+      [c.group for c in llist(layr.cells) if c.kind == "reserve"] in ([], ["vendor"]))
+lo = build(dict(sectionOrder=["sell", "quest"], groupOrder=["food", "potions"]))
+los = [s.id for s in llist(lo.sections)]
+check("settings: section order", los[:2] == ["sell", "quest"], str(los))
+cons = next(s for s in llist(lo.sections) if s.id == "consumables")
+check("settings: group order", llist(cons.groups)[:2] == ["food", "potions"], str(llist(cons.groups)))
+
+
+def positions(layout):
+    return {(c.kind, c.key, c.group, c.x, c.y) for c in llist(layout.cells)}
+
+
+def rctx(norm_ids=()):
+    c = ltable(lua, {})
+    c.isPinned = lua.eval("function(id) return %s end" % " or ".join(f"id == {p}" for p in PINS))
+    c.groupOf = lua.eval("function(st) return st.group end")
+    c.hasNorm = lua.eval("function(id) return %s end" % (" or ".join(f"id == {i}" for i in norm_ids) or "false"))
+    return c
+
+
+before = positions(lay)
+gone = next(s for s in stacks if s["group"] == "potions")
+left = [s for s in stacks if s["key"] != gone["key"]]
+Lay.Reconcile(lay, ltable(lua, left), rctx())
+check("frozen: the cell of a used-up item stays as a gap", next(c for c in llist(lay.cells) if c.key == gone["key"]).state == "gap")
+check("frozen: no other cell moved", positions(lay) == before)
+reserve_pos = next((c.x, c.y) for c in llist(lay.cells) if c.kind == "reserve" and c.group == "potions")
+new1 = dict(key="9:1", bag=9, slot=1, itemID=118, count=3, name="Minor Healing Potion", ilvl=5, group="potions", order=999)
+cur = left + [new1]
+Lay.Reconcile(lay, ltable(lua, cur), rctx())
+check("frozen: a new item takes the reserve of its group, in place",
+      any(c.key == "9:1" and c.state == "item" and (c.x, c.y) == reserve_pos for c in llist(lay.cells)))
+check("frozen: still nothing moved", {(p[3], p[4]) for p in positions(lay)} == {(p[3], p[4]) for p in before})
+new2 = dict(key="9:2", bag=9, slot=2, itemID=858, count=1, name="Lesser Healing Potion", ilvl=10, group="potions", order=1000)
+cur = cur + [new2]
+Lay.Reconcile(lay, ltable(lua, cur), rctx())
+check("frozen: the next new item of the group takes its gap", any(c.key == "9:2" and c.state == "item" for c in llist(lay.cells)))
+new3 = dict(key="9:3", bag=9, slot=3, itemID=929, count=1, name="Healing Potion", ilvl=20, group="potions", order=1001)
+unpl = Lay.Reconcile(lay, ltable(lua, cur + [new3]), rctx())[0]
+check("frozen: with no reserve and no gap a new item waits in «New»",
+      [u.key for u in llist(unpl)] == ["9:3"] and not any(c.key == "9:3" for c in llist(lay.cells)))
+
+lay = build()
+food = next(s for s in stacks if s["group"] == "food")
+fid = food["itemID"]
+rest = [s for s in stacks if s["itemID"] != fid]
+Lay.Reconcile(lay, ltable(lua, rest), rctx([fid]))
+gcells = [c for c in llist(lay.cells) if c.itemID == fid]
+check("ghost: a used-up item with a stock level turns into a ghost", gcells and all(c.state == "ghost" for c in gcells))
+Lay.Reconcile(lay, ltable(lua, rest + [dict(food, key="9:9", slot=9, bag=9)]), rctx([fid]))
+check("ghost: the returned item stands where its ghost was",
+      any(c.key == "9:9" and c.state == "item" and (c.x, c.y) == (gcells[0].x, gcells[0].y) for c in llist(lay.cells)))
+lay2 = build(dict(ghosts=[dict(itemID=777, group="potions", name="Tonic", icon=1)]))
+check("ghost: an item with a stock level and none in the bags is drawn in its group",
+      any(c.kind == "ghost" and c.itemID == 777 and c.group == "potions" for c in llist(lay2.cells)))
+
+lay = build()
+first = llist(lay.sections)[0]
+below = [(c.key, c.kind, c.x, c.y) for c in llist(lay.cells) if not same(c.block.section, first)]
+col = ltable(lua, {first.id: True})
+Lay.Reflow(lay, col)
+moved = [(c.key, c.kind, c.x, c.y + first.bodyH + Lay.BODY_TOP) for c in llist(lay.cells) if not same(c.block.section, first)]
+check("collapse: the sections below move up by the collapsed body", below == moved)
+Lay.Reflow(lay, ltable(lua, {}))
+check("collapse: opening it again restores every cell", below == [(c.key, c.kind, c.x, c.y) for c in llist(lay.cells)
+                                                               if not same(c.block.section, first)])
+
+# ------------------------------------------------------------------ 3. store (pure)
+cdb = ltable(lua, dict(pins={}, norms={}))
+check("pins: by default only the hearthstone is pinned", llist(S.Pins(cdb, "bag")) == [6948])
+check("pins: the bank starts with none", llist(S.Pins(cdb, "bank")) == [])
+p = S.Pins(cdb, "bag")
+S.Pin(p, 2459)
+S.Pin(p, 6948)
+check("pins: a new pin goes to the end; pinning again moves it to the end", llist(p) == [2459, 6948])
+S.Unpin(p, 2459)
+check("pins: unpin removes it", llist(p) == [6948])
+
+norms = lua.table()
+check("stock: set", S.SetNorm(norms, 1710, "10", ltable(lua, dict(icon=5, name="Potion"))) == 10 and norms[1710].n == 10)
+frac, low = S.NormBar(4, 10)
+check("stock: the bar is 40% and red below the level", abs(frac - 0.4) < 1e-9 and low)
+frac, low = S.NormBar(12, 10)
+check("stock: full and green at the level or above", frac == 1 and not low)
+gh = llist(S.Ghosts(norms, ltable(lua, {}), None))
+check("stock: none left gives a ghost with the saved icon", len(gh) == 1 and gh[0].icon == 5)
+check("stock: no ghost while some are left", llist(S.Ghosts(norms, ltable(lua, {1710: 1}), None)) == [])
+S.SetNorm(norms, 1710, 0)
+check("stock: 0 removes the level", norms[1710] is None)
+
+sell_stacks = [
+    dict(key="a", bag=0, slot=1, itemID=1, count=3, group="vendor", sell=10),                       # grey with a price
+    dict(key="b", bag=0, slot=2, itemID=2, count=1, group="quest", sell=0),                         # grey without price
+    dict(key="c", bag=0, slot=3, itemID=3, count=1, group="vendor", sell=500),                      # moved by the player
+    dict(key="d", bag=0, slot=4, itemID=4, count=1, group="auction", sell=900),                     # for the auction
+    dict(key="e", bag=0, slot=5, itemID=5, count=1, group="vendor", sell=0, noValue=True),          # moved, no price
+    dict(key="f", bag=0, slot=6, itemID=6, count=1, group="vendor", sell=40, quest=True),           # quest item
+    dict(key="g", bag=0, slot=7, itemID=7, count=1, group="vendor", sell=40),                       # pinned
+    dict(key="h", bag=0, slot=8, itemID=8, count=1, group="vendor", sell=40, locked=True),          # locked
+    dict(key="i", bag=0, slot=9, itemID=9, count=1, group="vendor", sell=30, bind=4),               # quest bind
+]
+sctx = ltable(lua, {})
+sctx.groupOf = lua.eval("function(st) return st.group end")
+sctx.isPinned = lua.eval("function(id) return id == 7 end")
+lst, total = S.SellList(ltable(lua, sell_stacks), sctx)
+check("sell: grey with a price and what the player put into «For the vendor»", sorted(x.key for x in llist(lst)) == ["a", "c"])
+check("sell: the expected sum", total == 3 * 10 + 500)
+check("sell: a slot that changed is skipped",
+      not S.StillSellable(ltable(lua, dict(itemID=1)), ltable(lua, dict(itemID=2, sell=5)))
+      and not S.StillSellable(ltable(lua, dict(itemID=1)), None)
+      and not S.StillSellable(ltable(lua, dict(itemID=1)), ltable(lua, dict(itemID=1, sell=0)))
+      and S.StillSellable(ltable(lua, dict(itemID=1)), ltable(lua, dict(itemID=1, sell=5))))
+
+free = ltable(lua, [dict(bag=5, slot=1, family=32), dict(bag=1, slot=4, family=0)])
+check("move: a herb goes into the herb bag", S.FreeSlotFor(32, free).bag == 5)
+check("move: an ordinary item never goes into a profession bag", S.FreeSlotFor(0, free).bag == 1)
+check("move: no place for an ordinary item when only the herb bag is free",
+      S.FreeSlotFor(0, ltable(lua, [dict(bag=5, slot=1, family=32)])) is None)
+
+# ------------------------------------------------------------------ 4. bag types (pure)
+# The bag families are the ones the bags have in the game's own item table (ItemSparse, WoW Forever 1.60.1).
+BagType = ns.Scan.BagType
+FAMILY = {1: "ammo", 2: "ammo", 4: "soul", 8: "leather", 32: "herb", 64: "enchant", 1024: "mining", 33554432: "leather"}
+got = {f: BagType(f, False) for f in FAMILY}
+check("bag types: quiver, ammo pouch, soul, herb, enchanting, mining and leatherworking bags by their family", got == FAMILY, str(got))
+check("bag types: a bag that takes anything has no type, in the fifth slot it is the reagent bag",
+      BagType(0, False) is None and BagType(None, False) is None and BagType(0, True) == "reagent")
+check("bag types: a herb bag in the fifth slot is a herb bag", BagType(32, True) == "herb")
+check("bag types: the skinner's satchel (families 8 and 33554432 together) is a leatherworking bag",
+      BagType(8 + 33554432, False) == "leather")
+check("bag types: a family this add-on does not know is «other», never an ordinary bag",
+      BagType(128, False) == "other" and BagType(2048, True) == "other")
+
+# ------------------------------------------------------------------ 5. saved data and settings (pure)
+g = lua.globals()
+g.ShelfControlDB = ltable(lua, dict(version=1, pos=dict(bag=dict(point="CENTER", x=1, y=2)), unlocked=dict(bag=True),
+                                  settings=dict(profTint=False, cols=99, cell=5)))
+g.ShelfControlCharDB = None
+ns.InitDB()
+db = g.ShelfControlDB
+check("saved data: what 0.2.0 kept under «profTint» is the tint switch now",
+      db.settings.profTint is None and db.settings.bagTint is False and ns.Opt("bagTint") is False)
+check("saved data: a window place kept by 0.2.0 is dropped, with its list of unlocked windows",
+      db.version == 4 and list(db.pos.items()) == [] and db.unlocked is None)
+check("settings: a number outside its limits is brought inside", ns.Opt("cols") == 20 and ns.Opt("cell") == 28)
+g.ShelfControlDB = ltable(lua, dict(version=3, settings=dict(collapse=False), collapsed=dict(bag=dict(quest=True)),
+                                  folded=dict(bag=dict(potions=True))))
+ns.InitDB()
+off = g.ShelfControlDB
+g.ShelfControlDB = ltable(lua, dict(version=3, settings=dict(collapse=True), collapsed=dict(bag=dict(quest=True))))
+ns.InitDB()
+on = g.ShelfControlDB
+check("saved data: 0.3.0's switch «collapse» is gone - what was kept folded under a switch that was off is dropped "
+      "(the bag looks as it did), under one that was on it stays",
+      off.settings.collapse is None and list(off.collapsed.items()) == [] and list(off.folded.items()) == []
+      and on.settings.collapse is None and on.collapsed.bag.quest is True)
+g.ShelfControlDB = ltable(lua, dict(version=3, settings=dict(
+    customGroups=[dict(id="u1", name="A", section="other", types={"0:4": True, "0:7": True}, words=["x"])],
+    groupFilters=dict(potions=dict(types={"0:7": True, "0:8": True}), food=dict(types={"0:9": True}, words=["y"])))))
+ns.InitDB()
+was = g.ShelfControlDB.settings
+check("saved data: until 0.5.0 a group kept the item types ticked in it - each type has one group now, the first "
+      "that had it, the player's own first; the words stay",
+      dict(was.groupTypes.items()) == {"0:4": "u1", "0:7": "u1", "0:8": "potions", "0:9": "food"}
+      and was.customGroups[1].types is None and llist(was.customGroups[1].words) == ["x"]
+      and was.groupFilters.potions is None and was.groupFilters.food.types is None
+      and llist(was.groupFilters.food.words) == ["y"]
+      and G.TypeGroup("0:7") == "u1" and G.TypeGroup("0:8") == "potions")
+g.ShelfControlDB = ltable(lua, dict(version=4, settings=dict(cols=14, language="ruRU"), rules={5: "vendor"}, pos=dict(bag=dict(x=1)),
+                                  profiles=dict(p1=dict(name="Raid", settings=dict(cols=8, conditionGroups=dict(junk="misc")),
+                                                        rules={5: "gear"}),
+                                                p2="broken", p3=dict(settings={}))))
+g.ShelfControlCharDB = ltable(lua, dict(profile="p1"))
+ns.InitDB()
+check("profiles: a character on a profile has that profile's settings and moves; the windows' places and the "
+      "language are the account's",
+      ns.profile == "p1" and ns.Opt("cols") == 8 and ns.db.rules[5] == "gear" and G.ConditionGroup("junk") == "misc"
+      and ns.db.pos.bag.x == 1 and ns.language == "ruRU" and ns.Opt("language") == "ruRU"
+      and g.ShelfControlDB.settings.cols == 14 and g.ShelfControlDB.rules[5] == "vendor")
+ns.SetOpt("cols", 9)
+ns.SetOpt("language", "enUS")
+check("profiles: a setting changed on a profile is kept in it, the language in the account",
+      g.ShelfControlDB.profiles.p1.settings.cols == 9 and g.ShelfControlDB.settings.cols == 14
+      and g.ShelfControlDB.settings.language == "enUS" and g.ShelfControlDB.profiles.p1.settings.language is None)
+check("profiles: a profile saved without a name or as something else is dropped",
+      g.ShelfControlDB.profiles.p2 is None and g.ShelfControlDB.profiles.p3 is None)
+ns.UseProfile("standard")
+check("profiles: the standard profile is the account's own settings and moves",
+      ns.profile == "standard" and g.ShelfControlCharDB.profile is None and ns.Opt("cols") == 14
+      and ns.db.rules[5] == "vendor" and G.ConditionGroup("junk") == "vendor")
+g.ShelfControlCharDB = ltable(lua, dict(profile="p7"))
+ns.InitDB()
+check("profiles: a character whose profile is gone is on the standard one",
+      ns.profile == "standard" and g.ShelfControlCharDB.profile is None and ns.Opt("cols") == 14)
+g.ShelfControlDB = None
+g.ShelfControlCharDB = None
+ns.InitDB()
+check("settings: a new player has the defaults", ns.Opt("bagTint") is True and ns.Opt("cols") == 11 and ns.Opt("cell") == 37
+      and ns.Opt("scale") == 1 and ns.Opt("anchor") == "auto")
+ns.SetOpt("cols", 14)
+ns.SetOpt("cols", 9, "bank")
+check("settings: the bank has the bag's settings while «same as the bag» is on",
+      ns.Opt("cols") == 14 and ns.Opt("cols", "bank") == 14 and ns.SettingsOf("bank") == "bag")
+ns.SetOpt("bankSame", False)
+check("settings: with it off the bank may have its own columns, else it has the bag's",
+      ns.Opt("cols") == 14 and ns.Opt("cols", "bank") == 9 and ns.Opt("cell", "bank") == 37
+      and ns.SettingsOf("bank") == "bank")
+ns.SetOpt("bankSame", True)
+ns.SetOpt("cols", 11)
+check("settings: a value equal to the default is not kept", g.ShelfControlDB.settings.cols is None)
+
+ns.SetOpt("language", "ruRU")
+ns.InitDB()                                        # the language is taken when the saved data is loaded
+check("language: the player's choice wins over the game's language", ns.L.BAG_TITLE == ns.LOCALES.ruRU.BAG_TITLE
+      and ns.language == "ruRU" and G.GroupName("potions") == ns.LOCALES.ruRU["grp.potions"])
+ns.SetOpt("language", "auto")
+ns.InitDB()
+check("language: «auto» is the game's language", ns.L.BAG_TITLE == ns.LOCALES.enUS.BAG_TITLE and ns.language == "enUS")
+
+# ------------------------------------------------------------------ 6. speed (pure)
+# Opening the bag must cost nothing a player notices. What can be measured without the game: sorting the
+# items into groups (with the player's filters, the slow path) and laying them out. Measured 2026-12:
+# about 1 ms for 150 stacks; the limit is far above that so that a busy machine does not fail the check
+# and far below a frame of the game (16 ms).
+G.Configure(ltable(lua, dict(custom=[dict(id="u1", name="A", section="other", words=["scroll", "bandage"]),
+                                     dict(id="u2", name="B", section="other", words=["zzz", "yyy", "xxx"])],
+                             filters=dict(potions=dict(words=["qqq"]), food=dict(words=["www"])),
+                             types={"0:4": "u1", "0:9": "food"}, conditions=dict(junk="u2"))))
+many = [dict(s, key=f'{n}:{s["key"]}', bag=s["bag"] + 10 * n, id=s["itemID"]) for n in range(4) for s in stacks][:150]
+run = lua.eval("""function(G, Lay, list, ctx, n)
+  local t = os.clock()
+  for _ = 1, n do
+    for i = 1, #list do
+      local it = list[i]
+      it.lower = nil
+      G.GroupOf(nil, it, G.BaseGroup(it))
+    end
+    Lay.Build(list, ctx)
+  end
+  return (os.clock() - t) / n * 1000
+end""")
+ctx = ltable(lua, dict(pins=PINS, empties=[dict(kind="normal", free=23)]))
+ctx.measure = MEASURE
+ms = run(G, Lay, ltable(lua, many), ctx, 30)
+G.Configure(None)
+check("speed: 150 stacks are sorted into groups through four groups with words and laid out in under 8 ms", len(many) == 150 and ms < 8,
+      f"{ms:.2f} ms")
+
+# ------------------------------------------------------------------ 7. strings: every one the code shows exists, none is left over
+# (the files the .toc lists, without the strings themselves and the generated data)
+listed = [line.strip() for line in (Path(addon) / TOC).read_text(encoding="utf-8-sig").splitlines()
+          if line.strip().endswith(".lua") and not line.startswith("#")]
+code = {f: (Path(addon) / f.replace("\\", "/")).read_text(encoding="utf-8") for f in listed
+        if not f.startswith(("Locales\\", "Data\\"))}
+used = set()
+for text in code.values():
+    # the name this file gives the strings: «local L = ns.L», «local G, St, T = ns.Groups, ns.Style, ns.L»
+    names = set()
+    for left, right in re.findall(r"^local ([\w, ]+?) = (.+)$", text, re.M):
+        for name, value in zip(left.split(","), right.split(",")):
+            if value.strip() == "ns.L":
+                names.add(name.strip())
+    for name in names:
+        used.update(re.findall(r"\b%s\.([A-Z][A-Z0-9_]+)\b" % name, text))
+    used.update(re.findall(r"\bns\.L\.([A-Z][A-Z0-9_]+)\b", text))
+    # a key picked among several: T.F(on and "GROUP_LINE" or "GROUP_ONLY", ...)
+    used.update(k for k in re.findall(r'"([A-Z][A-Z0-9_]+)"', text) if en[k] is not None)
+used.discard("F")
+# strings whose key is put together in the code: T["BAGTYPE_" .. type], T["OPT_ANCHOR_" .. corner]
+BAG_TYPES = re.search(r"St\.BAG_TYPES = \{([^}]*)\}", code["UI\\Style.lua"]).group(1)
+built = ["BAGTYPE_" + t.upper() for t in re.findall(r'"(\w+)"', BAG_TYPES)]
+built += ["OPT_ANCHOR_" + a for a in ("AUTO", "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT")]
+check("strings: the settings name eight types of bags", len([b for b in built if b.startswith("BAGTYPE_")]) == 8, str(built))
+unknown = sorted(k for k in list(used) + built if en[k] is None)
+check("strings: every string the code shows is written", not unknown, str(unknown[:8]))
+plain = {k for k, _ in en.items() if re.fullmatch(r"[A-Z][A-Z0-9_]+", k)}
+unused = sorted(plain - used - set(built) - {"TITLE"})
+check("strings: no string is left that the code does not show", not unused, str(unused[:12]))
+
+print()
+if failures:
+    print(f"FAILED {len(failures)}")
+    sys.exit(1)
+print("all passed")
+
+

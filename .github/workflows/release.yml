@@ -1,0 +1,27 @@
+# Builds the add-on with the BigWigsMods packager when a version tag is pushed
+# (for example v0.1.0) and uploads it to CurseForge and to a GitHub release.
+# The packager reads "## Interface: 16001" and files the build for WoW Forever.
+# Secret needed in the repository settings: CF_API_KEY (a CurseForge API token).
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Clone the project
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Package and release
+        uses: BigWigsMods/packager@v2

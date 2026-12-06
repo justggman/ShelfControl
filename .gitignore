@@ -1,0 +1,7 @@
+# research material of the first version (screenshots, prototypes, data of one player): not part of the project
+docs/design/
+__pycache__/
+*.pyc
+.release/
+# the maintainer's own log of decisions: kept on his machine
+docs/HISTORY.md

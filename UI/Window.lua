@@ -1,0 +1,540 @@
+-- Window: one bag-style window (the bags, the bank). It reads its bags, lays the cells out by
+-- Logic\Layout.lua and keeps that layout frozen while it is open. This file: how a window is built, the
+-- frames it reuses, its data, and opening, closing and updating. The rest of a window:
+--   WindowPlace.lua  moving it, the lock, where it stands on the screen
+--   WindowDraw.lua   putting the frames where the layout says, and what they show
+--   WindowInput.lua  tooltips, clicks, drops, order by dragging, the stock level box
+-- The items are on the game's own item buttons (ItemButton.lua).
+--
+-- Combat: the item buttons are created before combat (WarmPool) and are moved, bound to another slot,
+-- shown or hidden only out of combat; in combat the window only repaints what the buttons already
+-- show and catches up at PLAYER_REGEN_ENABLED.
+local _, ns = ...
+local L, G, S, St, Scan, T = ns.Layout, ns.Groups, ns.Store, ns.Style, ns.Scan, ns.L
+local W = {}
+W.__index = W
+ns.Window = W
+
+-- Sizes of the window around the cells.
+W.PAD = 16
+W.TOP = 30          -- title bar
+W.TOOLBAR = 32
+W.FOOTER_H = 34
+local PAD, TOP, TOOLBAR, BUTTON = W.PAD, W.TOP, W.TOOLBAR, ns.BUTTON
+
+---------------------------------------------------------------- construction
+-- opts: key ("bag"/"bank"), name (global frame name), title, portrait, bags (function -> bag ids),
+--       buttons (function(win, add, frame) adding round buttons), onLabelClick(win, group),
+--       labelHint(win), decorateHeader(win, header, section), defaultPosition { point, x, y },
+--       newItems (the window shows the game's new-item glow), merge (function -> may stacks of one
+--       item be one cell now), onOpen, onClose
+function W.New(opts)
+  local self = setmetatable({ opts = opts, key = opts.key, pool = {}, cells = {}, labels = {}, headers = {},
+                              stacks = {}, units = {}, byKey = {}, totals = {}, rep = {}, query = "" }, W)
+  local f = CreateFrame("Frame", opts.name, UIParent)
+  self.frame = f
+  f:SetSize(L.Geometry().width + 2 * PAD, 400)
+  f:SetFrameStrata("HIGH")
+  f:SetToplevel(true)
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:SetClampedToScreen(true)
+  f:Hide()
+  if UISpecialFrames then table.insert(UISpecialFrames, opts.name) end
+  St.Window(f, opts.title, opts.portrait)
+  f.closeButton:SetScript("OnClick", function() self:Close() end)
+  f:SetScript("OnHide", function() ns.Safe("close", self.OnHidden, self) end)
+  self:Draggable(f)
+
+  -- Toolbar: search and round buttons.
+  local search = St.Search(f)
+  self.searchBox = search
+  local buttons = {}
+  local function Add(btn) table.insert(buttons, btn); return btn end
+  if opts.buttons then opts.buttons(self, Add, f) end
+  self.buttons = buttons
+  search:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -TOP - 4)
+  search:HookScript("OnTextChanged", function(box)
+    self.query = ns.Lower((box:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+    self:Paint()
+  end)
+  self:PlaceButtons()
+
+  -- «Pinned»: label and the strip (the strip is a drop target for pinning).
+  local pins = CreateFrame("Button", nil, f)
+  self.pinsFrame = pins
+  pins:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + L.PIN_LABEL_W, -(TOP + TOOLBAR + 6))
+  pins:SetSize(100, 36)
+  pins:RegisterForClicks("LeftButtonUp")
+  pins:SetScript("OnReceiveDrag", function() self:DropOnPins() end)
+  pins:SetScript("OnClick", function() self:DropOnPins() end)
+  self:Draggable(pins)
+  local pinLabel = St.Text(pins, St.FONT_SMALL, St.LABEL_SMALL)
+  pinLabel:SetPoint("TOPLEFT", pins, "TOPLEFT", -L.PIN_LABEL_W, -12)
+  pinLabel:SetText(T.PINNED)
+
+  -- The groups scroll inside the window when they do not fit the screen.
+  local scroll = CreateFrame("ScrollFrame", nil, f)
+  self.scroll = scroll
+  local content = CreateFrame("Button", nil, scroll)
+  content:SetSize(100, 100)
+  content:RegisterForClicks("LeftButtonUp")
+  scroll:SetScrollChild(content)
+  self.content = content
+  -- Dropping an item from «Pinned» onto the grid unpins it.
+  content:SetScript("OnReceiveDrag", function() self:DropOnContent() end)
+  content:SetScript("OnClick", function() self:DropOnContent() end)
+  self:Draggable(content)
+  scroll:EnableMouseWheel(true)
+  scroll:SetScript("OnMouseWheel", function(sf, delta)
+    if InCombatLockdown() then return end
+    local max = math.max(0, content:GetHeight() - sf:GetHeight())
+    sf:SetVerticalScroll(math.min(max, math.max(0, sf:GetVerticalScroll() - delta * 43)))
+  end)
+
+  local footer = St.Footer(f)
+  self.footer = footer
+  f.footer = footer
+  local lock = footer.lock
+  St.Tooltip(lock, function() return ns.IsLocked(self.key) and T.BTN_UNLOCK or T.BTN_LOCK end)
+  lock:SetScript("OnClick", function()
+    self:SetLocked(not ns.IsLocked(self.key))
+    if GameTooltip:IsOwned(lock) then lock:GetScript("OnEnter")(lock) end
+  end)
+  return self
+end
+
+-- Round buttons from the right edge; a hidden one (switched off in the settings) takes no place.
+function W:PlaceButtons()
+  local f, x = self.frame, -PAD + 2
+  for i = #self.buttons, 1, -1 do
+    local b = self.buttons[i]
+    if b:IsShown() then
+      b:ClearAllPoints()
+      b:SetPoint("TOPRIGHT", f, "TOPRIGHT", x, -TOP)
+      x = x - 32
+    end
+  end
+  self.searchBox:SetPoint("RIGHT", f, "TOPRIGHT", x - 4, 0)
+end
+
+---------------------------------------------------------------- item buttons
+local holderOf = setmetatable({}, { __mode = "k" })   -- item button -> its holder
+
+-- Overlay over a cell (never takes the mouse): search dimming, stock bar and the grey ghost icon with «0».
+local function MakeOverlay(parent, level)
+  local o = CreateFrame("Frame", nil, parent)
+  o:SetAllPoints(parent)
+  o:SetFrameLevel(level)
+  o.ghost = o:CreateTexture(nil, "ARTWORK", nil, 2)
+  o.ghost:SetPoint("TOPLEFT", 2, -2)
+  o.ghost:SetPoint("BOTTOMRIGHT", -2, 2)
+  o.ghost:SetDesaturated(true)
+  o.ghost:SetAlpha(0.45)
+  o.ghostText = St.Text(o, "NumberFontNormal")
+  o.ghostText:SetPoint("BOTTOMRIGHT", -3, 3)
+  o.ghostText:SetTextColor(0.83, 0.8, 0.72)
+  o.ghostText:SetText("0")
+  o.barBg = o:CreateTexture(nil, "OVERLAY", nil, 2)
+  o.barBg:SetColorTexture(0, 0, 0, 0.85)
+  o.barBg:SetPoint("BOTTOMLEFT", 4, 3)
+  o.barBg:SetPoint("BOTTOMRIGHT", -4, 3)
+  o.barBg:SetHeight(3)
+  o.bar = o:CreateTexture(nil, "OVERLAY", nil, 3)
+  o.bar:SetPoint("TOPLEFT", o.barBg, "TOPLEFT")
+  o.bar:SetPoint("BOTTOMLEFT", o.barBg, "BOTTOMLEFT")
+  o.dim = o:CreateTexture(nil, "OVERLAY", nil, 7)
+  o.dim:SetAllPoints()
+  o.dim:SetColorTexture(0, 0, 0, 0.72)
+  return o
+end
+
+function W:NewHolder()
+  if InCombatLockdown() then return nil end
+  local holder = CreateFrame("Frame", nil, self.content)
+  holder:SetSize(BUTTON, BUTTON)
+  local btn = ns.ItemButton(holder)
+  holder.button = btn
+  holderOf[btn] = holder
+  holder.overlay = MakeOverlay(holder, btn:GetFrameLevel() + 6)
+  -- The game's button builds its tooltip when the pointer comes and again several times a second while it
+  -- stays (its UpdateTooltip): the add-on's lines are added after both.
+  local function Extend(b) ns.Safe("tooltip", self.ExtendTooltip, self, holderOf[b]) end
+  btn:HookScript("OnEnter", function(b)
+    self.over = { kind = "item", frame = holderOf[b] }
+    Extend(b)
+  end)
+  btn:HookScript("OnLeave", function(b)
+    if self.over and self.over.frame == holderOf[b] then self.over = nil end
+  end)
+  if type(btn.UpdateTooltip) == "function" then hooksecurefunc(btn, "UpdateTooltip", Extend) end
+  btn:HookScript("PostClick", function(b, mouse)
+    if mouse == "RightButton" and ns.ModDown() then ns.Safe("menu", self.ItemMenu, self, holderOf[b].cell, b) end
+  end)
+  holder:Hide()
+  table.insert(self.pool, holder)
+  return holder
+end
+
+-- Builds enough item buttons for n slots before they are needed (the bag at login, the bank at its opening).
+function W:WarmPool(n)
+  while #self.pool < n do
+    if not self:NewHolder() then return false end
+  end
+  return true
+end
+
+---------------------------------------------------------------- plain cells
+-- Ghost, gap, reserve, «Empty», the «+» of the strip.
+function W:GetCell(i)
+  local c = self.cells[i]
+  if c then return c end
+  c = CreateFrame("Button", nil, self.content)
+  c:SetSize(BUTTON, BUTTON)
+  c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  c.bg = c:CreateTexture(nil, "BACKGROUND")
+  c.bg:SetAllPoints()
+  St.SlotBackground(c.bg)
+  c.shade = c:CreateTexture(nil, "BORDER")   -- darkens the background of a place that waits for an item
+  c.shade:SetAllPoints()
+  c.shade:SetColorTexture(0.035, 0.03, 0.027, 0.55)
+  c.shade:Hide()
+  c.icon = c:CreateTexture(nil, "ARTWORK")
+  c.icon:SetPoint("TOPLEFT", 2, -2)
+  c.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+  c.text = St.Text(c, "NumberFontNormal")
+  c.text:SetPoint("BOTTOMRIGHT", -3, 3)
+  c.plus = St.Text(c, "GameFontNormalLarge", { 0.84, 0.71, 0.47 })
+  c.plus:SetPoint("CENTER")
+  c.plus:SetText("+")
+  c.overlay = MakeOverlay(c, c:GetFrameLevel() + 2)
+  c:SetScript("OnEnter", function(cell)
+    self.over = { kind = "cell", frame = cell }
+    ns.Safe("tooltip", self.CellTooltip, self, cell)
+    ns.Safe("hover", self.SetHover, self, cell)
+  end)
+  c:SetScript("OnLeave", function(cell)
+    if self.over and self.over.frame == cell then self.over = nil end
+    GameTooltip:Hide()
+    ns.Safe("hover", self.SetHover, self, nil)
+  end)
+  c:SetScript("OnReceiveDrag", function(cell) self:DropOnCell(cell) end)
+  c:SetScript("OnClick", function(cell, mouse)
+    if mouse == "RightButton" and ns.ModDown() and cell.data and cell.data.itemID then
+      self:ItemMenu(cell.data, cell)
+    else
+      self:DropOnCell(cell)
+    end
+  end)
+  self.cells[i] = c
+  return c
+end
+
+-- Labels of small groups. A drop target (an item dropped on one moves to that group), a handle to drag
+-- the group to another place, and a click folds the group. The arrow shows on a folded one.
+function W:GetLabel(i)
+  local b = self.labels[i]
+  if b then return b end
+  b = CreateFrame("Button", nil, self.content)
+  b:SetHeight(L.LABEL_H)
+  b:RegisterForClicks("LeftButtonUp")
+  b.text = St.Text(b, St.FONT_SMALL, St.LABEL_SMALL)
+  b.text:SetPoint("TOPLEFT", 0, -1)
+  b.arrow = b:CreateTexture(nil, "ARTWORK")
+  b.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+  b.arrow:SetSize(10, 10)
+  b.arrow:SetPoint("LEFT", b.text, "RIGHT", 3, 0)
+  b.arrow:SetVertexColor(0.5, 0.41, 0.29)
+  b.arrow:Hide()
+  b:SetScript("OnReceiveDrag", function(lbl) self:DropOnGroup(lbl.group) end)
+  b:RegisterForDrag("LeftButton")
+  b:SetScript("OnDragStart", function(lbl) self:StartOrderDrag("group", lbl) end)
+  b:SetScript("OnDragStop", function() self:StopOrderDrag() end)
+  b:SetScript("OnClick", function(lbl, mouse) self:LabelClick(lbl.group, mouse) end)
+  b:SetScript("OnEnter", function(lbl)
+    self.over = { kind = "label", frame = lbl }
+    ns.Safe("tooltip", self.LabelTooltip, self, lbl)
+  end)
+  b:SetScript("OnLeave", function(lbl)
+    if self.over and self.over.frame == lbl then self.over = nil end
+    GameTooltip:Hide()
+  end)
+  self.labels[i] = b
+  return b
+end
+
+function W:GetHeader(i)
+  local h = self.headers[i]
+  if h then return h end
+  h = CreateFrame("Button", nil, self.content)
+  h:SetHeight(L.HEADER_H)
+  h:RegisterForClicks("LeftButtonUp")
+  h.text = St.Text(h, St.FONT, St.LABEL)
+  h.text:SetPoint("LEFT", 0, 0)
+  h.line = h:CreateTexture(nil, "ARTWORK")
+  h.line:SetColorTexture(St.LINE[1], St.LINE[2], St.LINE[3], 1)
+  h.line:SetHeight(1.5)
+  h.line:SetPoint("LEFT", h.text, "RIGHT", 15, 0)
+  h.arrow = h:CreateTexture(nil, "ARTWORK")
+  h.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+  h.arrow:SetSize(12, 12)
+  h.arrow:SetPoint("RIGHT", h, "RIGHT", 0, 0)
+  h.arrow:SetVertexColor(0.5, 0.41, 0.29)
+  h.line:SetPoint("RIGHT", h.arrow, "LEFT", -8, 0)
+  h:SetScript("OnClick", function(hdr, mouse) self:HeaderClick(hdr, mouse) end)
+  h:SetScript("OnReceiveDrag", function(hdr) if hdr.sec and hdr.sec.single then self:DropOnGroup(hdr.sec.groups[1]) end end)
+  h:RegisterForDrag("LeftButton")
+  h:SetScript("OnDragStart", function(hdr) self:StartOrderDrag("section", hdr) end)
+  h:SetScript("OnDragStop", function() self:StopOrderDrag() end)
+  self.headers[i] = h
+  return h
+end
+
+---------------------------------------------------------------- data
+function W:Measure(text)
+  if not self.measureFS then
+    self.measureFS = St.Text(self.frame, St.FONT_SMALL)
+    self.measureFS:Hide()
+  end
+  self.measureFS:SetText(text)
+  return self.measureFS:GetStringWidth() or 0
+end
+
+-- A setting as this window has it (the bank may have its own columns, scale, strip and corner).
+function W:Opt(key) return ns.Opt(key, self.key) end
+function W:Pins() return S.Pins(ns.cdb, self.key) end
+function W:PinsOn() return self:Opt("pins") end
+function W:IsPinned(itemID) return self:PinsOn() and S.IndexOf(self:Pins(), itemID) ~= nil end
+function W:NormsOn() return ns.Opt("norms") end
+function W:Collapsed() return ns.Collapsed(self.key) end
+function W:Folded() return ns.Folded(self.key) end
+-- May all the stacks of an item be one cell now (Features\Stacks.lua says when).
+function W:Merging() return self.opts.merge ~= nil and self.opts.merge() and true or false end
+
+-- What the group rules look at in an item (Logic\Groups.lua).
+local function RuleItem(st)
+  return { id = st.itemID, cls = st.cls, sub = st.sub, q = st.q, sell = st.sell, bind = st.bind, quest = st.quest,
+           slotless = st.slotless, name = st.name }
+end
+
+-- Reads the bags of this window and works out each stack's group: baseGroup by the built-in rules,
+-- homeGroup where it is without a move of the player's, group where it is shown.
+function W:Scan()
+  local stacks, empties, freeSlots, pending = Scan.Read(self.opts.bags())
+  local rules = ns.db.rules
+  self.byKey = {}
+  for _, st in ipairs(stacks) do
+    local it = RuleItem(st)
+    st.baseGroup = G.BaseGroup(it)
+    st.homeGroup = G.GroupOf(nil, it, st.baseGroup)
+    st.group = G.GroupOf(rules, it, st.baseGroup)
+    self.byKey[st.key] = st
+  end
+  self.stacks, self.empties, self.freeSlots, self.pending = stacks, empties, freeSlots, pending
+  self.totals = S.Totals(stacks)
+  self.units = self:MakeUnits()
+end
+
+-- What the layout places: one unit per filled slot, or - while the window merges stacks - one for all
+-- the stacks of an item that stacks. The unit of several stacks is the record of one of them (the cell is
+-- that slot's button: a click uses, moves or splits that very stack) with their sum in «total», how many
+-- they are in «merged» and the kinds of their bags in «kinds». Which stack: the one the cell stands for
+-- already while it lasts (self.rep, forgotten at every new layout), else the biggest - it lasts longest
+-- in a fight, where a button cannot be given another slot.
+function W:MakeUnits()
+  if not self:Merging() then
+    self.rep = {}
+    return self.stacks
+  end
+  local byItem, order = {}, {}
+  for _, st in ipairs(self.stacks) do
+    local key = st.stackable and st.itemID or st.key
+    if not byItem[key] then
+      byItem[key] = {}
+      table.insert(order, key)
+    end
+    table.insert(byItem[key], st)
+  end
+  local units, rep = {}, {}
+  for _, key in ipairs(order) do
+    local list = byItem[key]
+    local u = list[1]
+    if u.stackable then
+      local kept = self.rep[key] and self.byKey[self.rep[key]]
+      if kept and kept.itemID == key then
+        u = kept
+      else
+        for _, st in ipairs(list) do
+          if (st.count or 0) > (u.count or 0) then u = st end
+        end
+      end
+      rep[key] = u.key
+      if #list > 1 then
+        local total, kinds = 0, {}
+        for _, st in ipairs(list) do
+          total = total + (st.count or 0)
+          kinds[st.bagKind] = true
+        end
+        u.total, u.merged, u.kinds = total, #list, kinds
+      end
+    end
+    table.insert(units, u)
+  end
+  self.rep = rep
+  return units
+end
+
+-- What the group rules look at in an item that may not be in this window's bags (dropped from the other
+-- window, or a ghost).
+function W:RuleItemOf(itemID)
+  for _, w in ipairs({ self, ns.OtherWindow(self) }) do
+    for _, st in ipairs(w.stacks or {}) do
+      if st.itemID == itemID then return RuleItem(st) end
+    end
+  end
+  local d = Scan.ItemDetails(itemID)
+  return { id = itemID, cls = d.cls, sub = d.sub, q = d.q, sell = d.sell, bind = d.bind, slotless = d.slotless,
+           name = d.name }
+end
+
+-- The group an item's conditions and type give it, and the group it is in without a move of the player's.
+function W:GroupsOf(itemID)
+  local it = self:RuleItemOf(itemID)
+  local base = G.BaseGroup(it)
+  return base, G.GroupOf(nil, it, base)
+end
+
+function W:Context()
+  local rules = ns.db.rules
+  local norms = ns.cdb.norms
+  local normsOn = self:NormsOn()
+  return {
+    pins = self:PinsOn() and self:Pins() or {},
+    -- a ghost stands where the item would: by its saved class, subclass and name
+    ghosts = normsOn and S.Ghosts(norms, self.totals, function(id, norm)
+      return G.GroupOf(rules, { id = id, cls = norm.cls, sub = norm.sub, name = norm.name },
+                       norm.group or (self:GroupsOf(id)))
+    end) or {},
+    collapsed = self:Collapsed(),
+    folded = self:Folded(),
+    empties = self.empties,
+    emptyEach = ns.Opt("emptyEach"),
+    measure = function(t) return self:Measure(t) end,
+    cell = ns.Opt("cell"),
+    cols = self:Opt("cols"),
+    groupGap = ns.Opt("groupGap"),
+    sectionRows = ns.db.settings.sectionRows,
+    reserve = ns.Opt("reserve"),
+    sectionOrder = ns.db.settings.sectionOrder,
+    groupOrder = ns.db.settings.groupOrder,
+    isPinned = function(id) return self:IsPinned(id) end,
+    groupOf = function(u) return u.group end,
+    hasNorm = function(id) return normsOn and S.NormOf(norms, id) ~= nil end,
+  }
+end
+
+---------------------------------------------------------------- open, close, update
+function W:IsShown() return self.frame:IsShown() end
+
+function W:Open(opener)
+  if not self.frame:IsShown() then
+    self.opener = opener
+    self.openedAt = GetTime()
+    self:ApplyScale()
+    St.ApplyBackground(self.frame)
+    self.frame:Show()
+    if self.opts.onOpen then self.opts.onOpen(self) end
+    self:Relayout()
+    if self.reanchor then self:SavePosition() end
+  end
+end
+
+function W:Close()
+  self.frame:Hide()
+end
+
+function W:Toggle(opener)
+  if self.frame:IsShown() then self:Close() else self:Open(opener) end
+end
+
+function W:OnHidden()
+  self.opener = nil
+  self:StopMove()
+  if ns.normEditor then ns.normEditor:Hide() end
+  if self.opts.onClose then self.opts.onClose(self) end
+end
+
+-- The window's scale, and its place (kept in screen units, so it depends on the scale).
+function W:ApplyScale()
+  if not InCombatLockdown() then self.frame:SetScale(self:Opt("scale")) end
+  self:RestorePosition()
+end
+
+-- New layout: every time the window opens, and after the player moves or pins an item, folds a group
+-- or changes a setting. Everything is sorted again and the freed places close up.
+-- How long each part took is kept in self.perf (ms; /shelf perf shows the last one).
+local Clock = debugprofilestop or function() return 0 end
+function W:Relayout()
+  if not InCombatLockdown() then self.rep = {} end
+  local t0 = Clock()
+  self:Scan()
+  local t1 = Clock()
+  if InCombatLockdown() or not self:WarmPool(#self.units) then
+    -- A layout needs the buttons moved: after combat. Until then the old one (if any) is repainted.
+    if self.lay then self:Paint() end
+    self.relayoutLater = self.relayoutLater or function() if self:IsShown() then self:Relayout() end end
+    ns.AfterCombat("layout", self.relayoutLater)
+    return
+  end
+  self.lay = L.Build(self.units, self:Context())
+  local t2 = Clock()
+  self:Draw()
+  self.perf = { scan = t1 - t0, layout = t2 - t1, draw = Clock() - t2, items = #self.stacks }
+end
+
+-- A slot was locked or unlocked (picked up, being moved): nothing changes place, only the look.
+function W:LockChanged()
+  if not self:IsShown() then return end
+  self:Scan()
+  self:Paint()
+end
+
+-- Something in the bags changed: the frozen layout takes it in (or, in combat, only repaints).
+function W:Update(scanned)
+  if not self:IsShown() then return end
+  if not scanned then self:Scan() end
+  if not self.lay then return self:Relayout() end
+  if InCombatLockdown() then
+    self:Paint()
+    self.updateLater = self.updateLater or function() self:Update() end
+    ns.AfterCombat("update", self.updateLater)
+    return
+  end
+  local unplaced = L.Reconcile(self.lay, self.units, self:Context())
+  -- An item with no place left in its group would not be seen at all: the window lays out again.
+  if #unplaced > 0 then return self:Relayout() end
+  -- «Empty» is not part of the frozen grid: it follows the free slots
+  L.PlaceEmpties(self.lay, self.empties, ns.Opt("emptyEach"))
+  if not self:WarmPool(#self.units) then return end
+  self:Draw()
+end
+
+---------------------------------------------------------------- all the windows
+function ns.OtherWindow(w)
+  if w == ns.bag then return ns.bank end
+  return ns.bag
+end
+
+-- Every open window lays out again after a change of rules, pins or settings.
+function ns.RelayoutAll()
+  for _, w in ipairs(ns.windows or {}) do
+    if w:IsShown() then w:Relayout() end
+  end
+end
+
+-- Every open window shows again what does not change a place: money, cooldowns, colours, the lock.
+function ns.RepaintAll()
+  for _, w in ipairs(ns.windows or {}) do
+    if w:IsShown() then w:Paint() end
+  end
+end

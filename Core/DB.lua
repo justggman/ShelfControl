@@ -1,0 +1,201 @@
+-- DB: the saved data and the settings. Everything else reads a setting through ns.Opt and changes it
+-- through ns.SetOpt (or an action of Settings\Actions.lua); nothing else writes ShelfControlDB.
+--
+-- ShelfControlDB (the account):
+--   rules            itemID -> group id the player moved the item to
+--   pos              window -> { point (a corner), x, y } in screen units
+--   locked           window -> true while it may not be dragged
+--   collapsed        window -> { section id -> true }
+--   folded           window -> { group id -> true } groups shown as their label only
+--   settings         the values below that differ from ns.DEFAULTS, plus: bank (the bank's own values),
+--                    customGroups, customSeq, groupsOff, groupNames, sectionNames, groupOrder,
+--                    sectionOrder, groupFilters (the words the player gave built-in groups), groupTypes
+--                    (item type -> the group the player chose for it), conditionGroups (condition -> the group
+--                    the player chose for it), customSections,
+--                    sectionSeq, groupSections (built-in group -> the section the player put it in),
+--                    sectionRows (sections whose groups each start a new row), bagColors
+--   profiles         id ("p<n>") -> { name, settings, rules }: the profiles the player made; profileSeq
+-- ShelfControlCharDB (the character): pins (window -> itemIDs), norms (itemID -> stock level), currencies,
+--                    profile (the id of the profile this character uses; nil: the standard one).
+--
+-- A profile is one set of «settings» and «rules». The standard one is the account's own two tables above
+-- and is always there; the others are copies the player made and changed. ns.db is the saved data with
+-- the «settings» and «rules» of the profile in use (ns.UseProfile), so nothing else knows about profiles.
+-- The language is the account's, whatever the profile.
+local _, ns = ...
+
+ns.DEFAULTS = {
+  pins = true,          -- strip «Pinned»
+  reserve = true,       -- one reserve cell per group
+  newItems = true,      -- the game's glow on new items
+  norms = true,         -- stock levels and ghosts
+  bagTint = true,       -- free slots of a bag of another type (herb bag, quiver...) are tinted in its colour
+  sellButton = true,    -- «Sell all to vendor»
+  sellShow = "vendor",  -- when that button is seen: "vendor" (only while a vendor is open) or "always"
+  footerMoney = true,   -- money in the footer
+  merge = true,         -- stacks of one item are one cell (never while things are handed over: Features\Stacks.lua)
+  emptyEach = false,    -- every free slot is a cell of its own instead of one cell with their number
+  bankSame = true,      -- the bank has the bag's settings; off: its own (ns.PER_WINDOW)
+  cols = 11,
+  scale = 1,            -- the EllesmereUI bag's own scale is not taken: this bag shows everything at once,
+                        -- and enlarged like that one it may be taller than the screen
+  cell = 37,            -- the game's own item button size
+  groupGap = 14,        -- px between two groups that stand in one row (the rows of groups keep the same ratio)
+  countSize = 14,       -- the game's own size of the numbers on items
+  countFont = "game",   -- "game" or "eui" (the font chosen in EllesmereUI)
+  anchor = "auto",      -- the corner that stays put when the window grows: "auto" or a corner
+  bgOpacity = 100,      -- how solid the window background is, %
+  language = "auto",    -- "auto" (the game's language) or a locale of Locales\
+  modKey = "ALT",       -- the key held for what a window does or shows on top of the usual (ns.ModDown)
+}
+-- The keys «modKey» may be. Shift is not one of them: the game's own Shift+click on an item splits its
+-- stack or opens its sockets, and both would happen at once.
+ns.MOD_KEYS = { "ALT", "CTRL" }
+ns.LIMITS = { cols = { 6, 20, 1 }, scale = { 0.6, 1.6, 0.05 }, cell = { 28, 48, 1 }, countSize = { 8, 20, 1 },
+              groupGap = { 4, 40, 1 }, bgOpacity = { 0, 100, 5 } }
+-- Settings the bank may have a value of its own for, while «bankSame» is off (else it has the bag's).
+ns.PER_WINDOW = { cols = true, scale = true, pins = true, anchor = true }
+ns.CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
+
+local DB_VERSION = 4
+function ns.InitDB()
+  local db = ShelfControlDB
+  if type(db) ~= "table" then db = {} end
+  local was = tonumber(db.version) or 1
+  -- 0.2.0 kept a window's place as the game left it after a drag (any point, window units): not what
+  -- is kept now, and those windows could hardly be moved anyway
+  if was < 2 then db.pos = nil end
+  db.version = DB_VERSION
+  db.rules = type(db.rules) == "table" and db.rules or {}
+  db.pos = type(db.pos) == "table" and db.pos or {}
+  db.locked = type(db.locked) == "table" and db.locked or {}
+  db.unlocked = nil                                               -- 0.2.0: windows were locked unless listed here
+  db.collapsed = type(db.collapsed) == "table" and db.collapsed or {}
+  db.folded = type(db.folded) == "table" and db.folded or {}
+  db.settings = type(db.settings) == "table" and db.settings or {}
+  -- 0.2.0 called the tint of bags of another type «profTint»
+  if db.settings.profTint ~= nil then db.settings.bagTint, db.settings.profTint = db.settings.profTint, nil end
+  -- 0.3.0 had a switch «collapse»: off, nothing was shown folded whatever was kept. A click folds always
+  -- now, so what was kept under a switch that was off is dropped and the bag looks as it did.
+  if db.settings.collapse == false then db.collapsed, db.folded = {}, {} end
+  db.settings.collapse = nil
+  -- until 0.5.0 a group kept the item types ticked in it, and one type could be ticked in several
+  -- groups. A type has one group now (settings.groupTypes): the first that had it, the player's own first.
+  if was < 4 then
+    local s, types = db.settings, {}
+    local function Take(f, id)
+      if type(f) ~= "table" then return end
+      for key in pairs(type(f.types) == "table" and f.types or {}) do types[key] = types[key] or id end
+      f.types = nil
+    end
+    for _, c in ipairs(type(s.customGroups) == "table" and s.customGroups or {}) do Take(c, c.id) end
+    if type(s.groupFilters) == "table" then
+      for _, id in ipairs(ns.Groups.GROUPS) do
+        Take(s.groupFilters[id], id)
+        if type(s.groupFilters[id]) == "table" and s.groupFilters[id].words == nil then s.groupFilters[id] = nil end
+      end
+      if not next(s.groupFilters) then s.groupFilters = nil end
+    end
+    if next(types) then s.groupTypes = types end
+  end
+  db.profiles = type(db.profiles) == "table" and db.profiles or {}
+  for id, p in pairs(db.profiles) do
+    if type(p) ~= "table" or type(p.name) ~= "string" then
+      db.profiles[id] = nil
+    else
+      p.settings = type(p.settings) == "table" and p.settings or {}
+      p.rules = type(p.rules) == "table" and p.rules or {}
+    end
+  end
+  ShelfControlDB = db
+
+  local cdb = ShelfControlCharDB
+  if type(cdb) ~= "table" then cdb = {} end
+  cdb.version = DB_VERSION
+  cdb.pins = type(cdb.pins) == "table" and cdb.pins or {}         -- window -> ordered list of itemIDs
+  cdb.norms = type(cdb.norms) == "table" and cdb.norms or {}      -- itemID -> { n, icon, name, q, group, ilvl, cls, sub }
+  -- cdb.currencies: ordered currency ids shown in the footer (nil until the first look seeds it)
+  if type(cdb.currencies) ~= "table" then cdb.currencies = nil end
+  ShelfControlCharDB = cdb
+  ns.cdb = cdb
+  ns.SetLanguage(db.settings.language)
+  ns.UseProfile(cdb.profile)
+end
+
+-- The profile in use becomes «id» (one that is gone: the standard one). Open windows are not told here:
+-- Settings\Actions.lua does that when the player switches.
+ns.STANDARD = "standard"
+function ns.UseProfile(id)
+  local saved = ShelfControlDB
+  local p = id ~= ns.STANDARD and saved.profiles[id] or nil
+  ns.profile = p and id or ns.STANDARD
+  ns.cdb.profile = p and id or nil
+  ns.db = p and setmetatable({ settings = p.settings, rules = p.rules }, { __index = saved }) or saved
+  ns.ApplyGroupSettings()
+end
+
+-- What the player set up about groups and sections (his own ones, words, item types, conditions, the
+-- ones switched off, the names) reaches the group rules from here.
+function ns.ApplyGroupSettings()
+  local s = ns.db.settings
+  ns.Groups.Configure({ custom = s.customGroups, filters = s.groupFilters, types = s.groupTypes,
+                        conditions = s.conditionGroups, off = s.groupsOff, names = s.groupNames,
+                        sections = s.customSections, groupSections = s.groupSections, sectionNames = s.sectionNames })
+end
+
+-- The window whose settings a window has: the bank has the bag's until the player gives it its own.
+-- (The windows' places are never shared: ns.db.pos.)
+function ns.SettingsOf(win)
+  if win == "bank" and not ns.Opt("bankSame") then return "bank" end
+  return "bag"
+end
+
+-- A setting: the player's value, else the default (within its limits for numbers).
+-- win "bank": the bank's own value when it has one (see ns.SettingsOf), else the bag's.
+function ns.Opt(key, win)
+  local s = ns.db and ns.db.settings
+  if key == "language" then s = ShelfControlDB and ShelfControlDB.settings end
+  local v
+  if s and win == "bank" and ns.PER_WINDOW[key] and type(s.bank) == "table" and ns.SettingsOf(win) == "bank" then
+    v = s.bank[key]
+  end
+  if v == nil and s then v = s[key] end
+  if v == nil then v = ns.DEFAULTS[key] end
+  local lim = ns.LIMITS[key]
+  if lim and type(v) == "number" then v = math.max(lim[1], math.min(lim[2], v)) end
+  return v
+end
+
+function ns.SetOpt(key, value, win)
+  local s = key == "language" and ShelfControlDB.settings or ns.db.settings
+  if win == "bank" and ns.PER_WINDOW[key] then
+    s.bank = type(s.bank) == "table" and s.bank or {}
+    s.bank[key] = value
+  else
+    if value == ns.DEFAULTS[key] then value = nil end
+    s[key] = value
+  end
+  if ns.OnSettingChanged then ns.OnSettingChanged(key) end
+end
+
+-- Is the player's key held now? With it a right click on an item sets its stock level, a click on a group
+-- label moves the whole group between the bags and the bank, and the tooltips tell more.
+function ns.ModDown()
+  if ns.Opt("modKey") == "CTRL" then return IsControlKeyDown() and true or false end
+  return IsAltKeyDown() and true or false
+end
+
+-- The sections collapsed and the groups folded in a window (shared with the bag like its settings).
+function ns.Collapsed(win)
+  local key = ns.SettingsOf(win)
+  ns.db.collapsed[key] = ns.db.collapsed[key] or {}
+  return ns.db.collapsed[key]
+end
+function ns.Folded(win)
+  local key = ns.SettingsOf(win)
+  ns.db.folded[key] = ns.db.folded[key] or {}
+  return ns.db.folded[key]
+end
+
+function ns.IsLocked(win) return ns.db.locked[ns.SettingsOf(win)] and true or false end
+function ns.SetLockedState(win, locked) ns.db.locked[ns.SettingsOf(win)] = locked and true or nil end

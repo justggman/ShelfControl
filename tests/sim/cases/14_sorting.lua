@@ -1,0 +1,158 @@
+-- The sorting changed from the bag itself: the question after an item is dropped on the label of another
+-- group (this one or all like it), and the menu of an item under the player's key.
+local K = SC_KIT
+local ns = K.NS()
+local G, T = ns.Groups, ns.L
+
+local function GroupAt(bag, b, s) return K.Holders(bag)[b .. ":" .. s].cell.group end
+
+-- The text of the question as the game's popup shows it.
+local function Asked()
+  local d = K.Question()
+  return d and d:GetTextFontString():GetText() or nil
+end
+
+-- Alt+right click on an item button: its menu.
+local function OpenMenu(holder)
+  A_Admin.SetAltKeyDown(true)
+  holder.button:Click("RightButton")
+  A_Admin.SetAltKeyDown(false)
+  return K.MenuRows()
+end
+
+local function RowOf(rows, key)
+  for _, row in ipairs(rows or {}) do
+    if row.key == key then return row end
+  end
+end
+
+test("the question after a drop names the item, the group and what «all like it» is; «Cancel» moves nothing", function()
+  local bag = K.Reset()
+  local _, b, s, id = K.ItemOf(bag, "cloth")
+  local _, _, _, _, _, _, _, _, _, _, _, cls, sub = C_Item.GetItemInfo(id)
+  C_Container.PickupContainerItem(b, s)
+  K.Label(bag, "food"):Click()
+  local text = Asked()
+  assertNotNil(text)
+  assertNotNil(text:find(ns.ItemName(id), 1, true))
+  assertNotNil(text:find(G.GroupName("food"), 1, true))
+  assertNotNil(text:find(ns.TypeName(G.TypeKey(cls, sub)), 1, true))
+  K.Answer("cancel")
+  assertNil(K.Question())
+  assertNil(ShelfControlDB.rules[id])
+  assertNil(ShelfControlDB.settings.groupTypes)
+  assertEquals("cloth", GroupAt(bag, b, s))
+end)
+
+test("«All like it» moves the item's type: every item of it is in the new group, and no item has a move of its own", function()
+  local bag = K.Reset()
+  local _, b, s, id = K.ItemOf(bag, "cloth")
+  local _, _, _, _, _, _, _, _, _, _, _, cls, sub = C_Item.GetItemInfo(id)
+  local key = G.TypeKey(cls, sub)
+  C_Container.PickupContainerItem(b, s)
+  K.Label(bag, "food"):Click()
+  K.Answer("all")
+  assertNil(ShelfControlDB.rules[id])
+  assertEquals("food", ShelfControlDB.settings.groupTypes[key])
+  assertNil(K.Label(bag, "cloth"))                       -- nothing is left in «Cloth»
+  assertEquals("food", GroupAt(bag, b, s))
+  C_Container.PickupContainerItem(b, s)
+  K.Label(bag, "food"):Click()
+  assertNil(K.Question())                                -- on the group it is in: nothing to ask
+  assertNil(ShelfControlDB.rules[id])
+end)
+
+-- The condition that gives an item its group, if a condition does.
+local function ConditionOf(bag, itemID)
+  local kind, cond = G.Reason(bag:RuleItemOf(itemID))
+  return kind == "cond" and cond or nil
+end
+
+test("«All like it» for an item that is in its group by a condition moves the condition", function()
+  local bag = K.Reset()
+  local b, s, id, cond
+  for _, h in pairs(K.Holders(bag)) do
+    local c = not h.cell.pinned and h.cell.group ~= G.MISC and ConditionOf(bag, h.cell.itemID)
+    if c then b, s, id, cond = h:GetID(), h.button:GetID(), h.cell.itemID, c; break end
+  end
+  assertNotNil(cond)
+  C_Container.PickupContainerItem(b, s)
+  K.Label(bag, G.MISC):Click()
+  assertNotNil(Asked():find(T["cond." .. cond], 1, true))
+  K.Answer("all")
+  assertEquals(G.MISC, ShelfControlDB.settings.conditionGroups[cond])
+  assertNil(ShelfControlDB.rules[id])
+  for _, h in pairs(K.Holders(bag)) do
+    if not h.cell.pinned and ConditionOf(bag, h.cell.itemID) == cond then assertEquals(G.MISC, h.cell.group) end
+  end
+end)
+
+test("Alt+right click on an item opens its menu and does not use the item: stock levels, then every group, the item's own one marked", function()
+  local bag = K.Reset()
+  local h = K.ItemOf(bag, "potions")
+  local rows = OpenMenu(h)
+  assertNotNil(rows)
+  assertEquals(0, #SC_SIM.used)
+  assertEquals("norm", rows[1].key)
+  assertTrue(rows[2].header and rows[2].text == T.ITEM_TO_GROUP)
+  assertTrue(RowOf(rows, "potions").picked)
+  assertFalse(RowOf(rows, "food").picked)
+  local groups = 0
+  for _, row in ipairs(rows) do
+    if not row.header and row.key ~= "norm" then
+      groups = groups + 1
+      assertTrue(G.IsGroup(row.key) and G.IsOn(row.key))
+    end
+  end
+  assertEquals(#G.GROUPS, groups)
+  -- without the key it is the game's own click
+  ns.SettingsKit.CloseMenu()
+  h.button:Click("RightButton")
+  assertNil(K.MenuRows())
+  assertEquals(1, #SC_SIM.used)
+end)
+
+test("a group picked in the item's menu is the move of that item alone; the menu then offers the way back", function()
+  local bag = K.Reset()
+  local h, b, s, id = K.ItemOf(bag, "cloth")
+  local others = 0
+  for _, o in pairs(K.Holders(bag)) do
+    if o.cell.group == "cloth" and o.cell.itemID ~= id then others = others + 1 end
+  end
+  OpenMenu(h)
+  K.MenuRow("food"):Click()
+  assertNil(K.MenuRows())
+  assertNil(K.Question())                                -- the menu is about this item: nothing to ask
+  assertEquals("food", ShelfControlDB.rules[id])
+  assertEquals("food", GroupAt(bag, b, s))
+  assertNil(ShelfControlDB.settings.groupTypes)
+  local left = 0
+  for _, o in pairs(K.Holders(bag)) do
+    if o.cell.group == "cloth" then left = left + 1 end
+  end
+  assertEquals(others, left)
+  -- now the menu marks «Food» and has a row that takes the item back to «Cloth»
+  local rows = OpenMenu(K.Holders(bag)[b .. ":" .. s])
+  assertTrue(RowOf(rows, "food").picked)
+  local back = RowOf(rows, "cloth")
+  assertEquals(T.F("ITEM_BACK", G.GroupName("cloth")), back.text)
+  K.MenuRow("cloth"):Click()
+  assertNil(ShelfControlDB.rules[id])
+  assertEquals("cloth", GroupAt(bag, b, s))
+  assertTrue(RowOf(OpenMenu(K.Holders(bag)[b .. ":" .. s]), "cloth").picked)
+end)
+
+test("the item's menu takes a pinned item off the strip when it is given a group", function()
+  local bag = K.Reset()
+  local h, b, s, id = K.ItemOf(bag, "potions")
+  C_Container.PickupContainerItem(b, s)
+  bag.pinsFrame:GetScript("OnReceiveDrag")(bag.pinsFrame)
+  h = K.Holders(bag)[b .. ":" .. s]
+  assertTrue(h.cell.pinned == true)
+  OpenMenu(h)
+  K.MenuRow("food"):Click()
+  local now = K.Holders(bag)[b .. ":" .. s].cell
+  assertFalse(now.pinned == true)
+  assertEquals("food", now.group)
+  assertEquals("food", ShelfControlDB.rules[id])
+end)

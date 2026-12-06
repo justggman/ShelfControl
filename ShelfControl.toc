@@ -1,0 +1,41 @@
+## Interface: 16001
+## Title: Shelf Control
+## Notes: A bag and bank window with fixed groups, pinned items, stock levels and safe vendor selling. The look follows the EllesmereUI bag by Ellesmere — all credit for it to the original author. Works without EllesmereUI; not affiliated with or endorsed by it.
+## Notes-ruRU: Окно сумки и банка с постоянными группами, закреплёнными предметами, нормой запаса и безопасной продажей торговцу. Вид повторяет сумку EllesmereUI, автор Ellesmere — вся заслуга за него принадлежит ему. Работает без EllesmereUI, с ним не связан и им не одобрен.
+## Version: @project-version@
+## OptionalDeps: EllesmereUI
+## SavedVariables: ShelfControlDB
+## SavedVariablesPerCharacter: ShelfControlCharDB
+## X-Curse-Project-ID: 1856296
+## X-License: MIT
+
+# The order is the layers, bottom up: while it loads, a file uses only the ones above it (AGENTS.md).
+Locales\enUS.lua
+Locales\ruRU.lua
+Locales\Locales.lua
+Core\Core.lua
+Core\DB.lua
+Core\EllesmereUI.lua
+Data\ProfessionReagents.lua
+Data\ItemUses.lua
+Data\ItemTypes.lua
+Logic\Groups.lua
+Logic\Layout.lua
+Logic\Store.lua
+Game\Scan.lua
+UI\Style.lua
+UI\ItemButton.lua
+UI\Window.lua
+UI\WindowPlace.lua
+UI\WindowDraw.lua
+UI\WindowInput.lua
+Features\Stacks.lua
+Features\Sell.lua
+Features\Keyring.lua
+Features\MoveGroup.lua
+Features\Bag.lua
+Features\Bank.lua
+Settings\Actions.lua
+Settings\Pages.lua
+Settings\Widgets.lua
+Settings\Window.lua

@@ -1,0 +1,16 @@
+package-as: ShelfControl
+
+enable-nolib-creation: no
+
+ignore:
+  - tests
+  - tools
+  - docs
+  - README.ru.md
+  - AGENTS.md
+  - .github
+  - .gitignore
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

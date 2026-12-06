@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: Shelf Control test stand
+## Notes: Test stand for wow-ui-sim: bags with items, and helpers of the cases. Loaded before the add-on.
+
+BagData.lua
+Stub.lua
+Kit.lua
