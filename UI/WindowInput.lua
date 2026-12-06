@@ -149,8 +149,9 @@ end
 -- slot. The window asks what moves: this item alone (the move is kept for its itemID, ns.db.rules) or
 -- everything like it - the condition or the item type that gives the item its group (G.Reason).
 -- Dropped on the group it would be in anyway, the item only loses its own move, without a question.
+-- (the button texts are set at each showing: when this file loads, the player's language is not applied yet)
 StaticPopupDialogs.SHELFCONTROL_MOVE = {
-  text = "%s", button1 = T.MOVE_ONE, button2 = T.CANCEL, button3 = T.MOVE_ALL,
+  text = "%s",
   OnAccept = function(_, d)
     G.SetRule(ns.db.rules, d.item, d.group, d.home)
     ns.RelayoutAll()
@@ -178,6 +179,8 @@ function W:DropOnGroup(group)
   end
   local kind, reason = G.Reason(it)
   local what = kind == "cond" and T["cond." .. reason] or T.F("MOVE_TYPE", ns.TypeName(reason))
+  local dialog = StaticPopupDialogs.SHELFCONTROL_MOVE
+  dialog.button1, dialog.button2, dialog.button3 = T.MOVE_ONE, T.CANCEL, T.MOVE_ALL
   StaticPopup_Show("SHELFCONTROL_MOVE", T.F("MOVE_ASK", ns.ItemName(id), G.GroupName(group), what), nil,
                    { item = id, group = group, home = home, kind = kind, id = reason })
   return true
@@ -255,9 +258,8 @@ function W:HeaderClick(hdr, mouse)
 end
 
 ---------------------------------------------------------------- order by dragging
--- A section header or a group label dragged onto another one takes its place, as EllesmereUI orders its
--- bag categories by dragging. Groups move only within their section. The order is saved in the settings
--- (the settings page orders the same lists).
+-- A section header or a group label dragged onto another one takes its place. Groups move only within
+-- their section. The order is saved in the settings (the settings page orders the same lists).
 function W:StartOrderDrag(kind, frame)
   if self:CursorItem() or InCombatLockdown() then return end
   local id = kind == "section" and frame.sec and frame.sec.id or frame.group

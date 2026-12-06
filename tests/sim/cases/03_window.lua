@@ -26,9 +26,9 @@ local function Fresh(small)
   return ShelfControlBag
 end
 
--- The simulator's screen is as high as the player's (1200 units: his EllesmereUI scale of 0.64), and the
--- bag holds what his bags held. The EllesmereUI bag is enlarged by 1.25 there; this bag, which shows
--- everything at once, would be higher than the screen at that scale.
+-- The simulator's screen is as high as the player's (1200 units: his UI scale of 0.64), and the bag holds
+-- what his bags held. Enlarged by 1.25, this bag, which shows everything at once, would be higher than
+-- the screen.
 test("a new bag is at the game's own scale and shows everything at once: nothing to scroll", function()
   local f = Fresh()
   assertAlmostEquals(1, f:GetScale(), 0.001)
@@ -153,11 +153,14 @@ test("nothing is written under the groups: no line of hints", function()
   end
 end)
 
-test("the footer: for a player who has EllesmereUI the currencies ticked in its bag, then the money, then the lock", function()
+test("the footer: in the EllesmereUI theme, for a player who has EllesmereUI, the currencies ticked in its bag, then the money, then the lock", function()
   local f = Fresh()
   local footer = f.footer
   assertEquals("", footer.currencies:GetText() or "")     -- without EllesmereUI: the game's own tracked ones, none here
   SC_SIM.EllesmereUI(true)
+  ns.UseTheme(K.OtherTheme())
+  assertEquals(0, #ns.Style.DefaultCurrencies())          -- another theme takes nothing of EllesmereUI
+  ns.UseTheme("EllesmereUI")
   ns.RepaintAll()
   local cur = footer.currencies:GetText() or ""
   local honor, tokens = cur:find("6722", 1, true), cur:find("140", 1, true)
@@ -169,6 +172,27 @@ test("the footer: for a player who has EllesmereUI the currencies ticked in its 
   assertTrue(footer.currencies:GetLeft() < footer.money:GetLeft())
   assertTrue(footer.money:GetRight() <= footer.lock:GetLeft())
   SC_SIM.EllesmereUI(false)
+end)
+
+test("the numbers on items are in EllesmereUI's font only in the theme made for it, and only while EllesmereUI is installed", function()
+  Fresh()
+  local function Count()
+    local _, h = next(K.Holders(ns.bag))
+    return h.button.Count
+  end
+  local game = (NumberFontNormal:GetFont())
+  assertTrue(game ~= SC_SIM.EUI_FONT)
+  assertEquals(game, (Count():GetFont()))
+  SC_SIM.EllesmereUI(true)
+  Fresh()                                                 -- the cells take the font when they are laid out
+  assertEquals(SC_SIM.EUI_FONT, (Count():GetFont()))
+  ns.UseTheme(K.OtherTheme())
+  ns.Style.NumberFont(Count(), 14)
+  assertEquals(game, (Count():GetFont()))
+  ns.UseTheme("EllesmereUI")
+  SC_SIM.EllesmereUI(false)
+  Fresh()
+  assertEquals(game, (Count():GetFont()))
 end)
 
 test("the money can be taken off the footer", function()

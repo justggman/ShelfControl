@@ -1,7 +1,7 @@
 -- The stand of the simulator cases inside wow-ui-sim: the player's bags (the simulator has no item data).
 -- Everything else is the simulator's own copy of the game's UI. There is no EllesmereUI here: the add-on
--- runs without it, and the cases about what it takes from EllesmereUI put that add-on's two globals in
--- place themselves (SC_SIM.EllesmereUI).
+-- runs without it, and the cases about what the theme made for it takes from it put that add-on's two
+-- globals in place themselves (SC_SIM.EllesmereUI).
 -- SC_SIM is what the cases and scenes steer and read: new = { ["bag:slot"] = true } the slots the game
 -- calls new, removed = the ones the add-on or the game's button told the game to forget, chat and
 -- errors = what was written to the chat frame and to the red line at the top, used = the slots whose
@@ -9,14 +9,16 @@
 -- families = { [bag] = the bag family the game reports for it }: the fifth bag is the player's herb bag.
 SC_SIM = { new = {}, removed = {}, chat = {}, errors = {}, used = {}, sold = {}, families = {} }
 
--- on: the player has EllesmereUI - its font function, and the currencies he ticked in its bag for this
--- character ({ [currency id] = place }), which is all the add-on reads of it. Off: he has not.
+-- on: the player has EllesmereUI - its font function (SC_SIM.EUI_FONT, not the game's number font), and
+-- the currencies he ticked in its bag for this character ({ [currency id] = place }), which is all the
+-- add-on reads of it. Off: he has not.
+SC_SIM.EUI_FONT = "Fonts\\FRIZQT__.TTF"
 function SC_SIM.EllesmereUI(on)
   if not on then
     EllesmereUI, EllesmereUIDB = nil, nil
     return
   end
-  EllesmereUI = { GetFontPath = function() return "Fonts\\ARIALN.TTF" end }
+  EllesmereUI = { GetFontPath = function() return SC_SIM.EUI_FONT end }
   EllesmereUIDB = { chars = { [UnitGUID("player")] = { bagCurrency = { [1792] = 1, [3402] = 2 } } } }
 end
 

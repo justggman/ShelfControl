@@ -1,6 +1,6 @@
--- Keyring: a small panel above the bag, over its round button, as the EllesmereUI bag shows the keyring:
--- the keys in rows of four, on the game's own item buttons (a click uses the key). It is a part of the
--- bag window: it moves and scales with the bag and closes with it.
+-- Keyring: a small panel above the bag, over its round button: the keys in rows of four, on the game's
+-- own item buttons (a click uses the key). It is a part of the bag window: it moves and scales with the
+-- bag and closes with it.
 local _, ns = ...
 local St, Scan, L, T = ns.Style, ns.Scan, ns.Layout, ns.L
 
@@ -92,8 +92,8 @@ function ns.MakeKeyring(bag)
   f.empty = St.Text(f, "GameFontDisableSmall", St.FAINT)
   f.empty:SetPoint("CENTER")
   f.empty:SetText(T.KEYS_EMPTY)
-  -- over the title bar, up and to the left of its button, as in the EllesmereUI bag; a bag that reaches
-  -- the top of the screen leaves no room above it, so the game keeps the strip on the screen
+  -- over the title bar, up and to the left of its button; a bag that reaches the top of the screen
+  -- leaves no room above it, so the game keeps the strip on the screen
   f:SetPoint("BOTTOMRIGHT", bag.keysButton, "TOPLEFT", -4, 6)
   f:SetClampedToScreen(true)
   f:SetScript("OnShow", function() ns.Safe("keys", ns.RefreshKeyring) end)
@@ -111,4 +111,5 @@ function ns.ToggleKeyring()
   else
     k:SetShown(not k:IsShown())
   end
+  if k:IsShown() then bag.bagSlots:Hide() end   -- one strip over the bag at a time
 end

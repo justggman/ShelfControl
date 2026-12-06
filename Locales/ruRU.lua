@@ -4,7 +4,6 @@ ns.LOCALES = ns.LOCALES or {}
 
 ns.LOCALES.ruRU = {
   NAME = "Shelf Control",
-  CREDIT = "Вид окон повторяет EllesmereUI, автор Ellesmere.",
   PAGE_BAG = "Сумка",
   PAGE_BANK = "Банк",
   PAGE_GROUPS = "Группы",
@@ -61,6 +60,7 @@ ns.LOCALES.ruRU = {
   ["cond.alchemy"] = "Прочие материалы для рецептов алхимии",
   -- что попадает во встроенную группу (страница «Группы»)
 
+  BTN_BAGS = "Сумки",
   BTN_KEYS = "Связка ключей",
   BTN_SELL = "Продать всё торговцу",
   BTN_MERGE = "Группировка одинаковых предметов",
@@ -136,9 +136,8 @@ ns.LOCALES.ruRU = {
   OPT_BG_OPACITY = "Непрозрачность фона",
   OPT_GROUP_GAP = "Расстояние между группами",
   OPT_COUNT_SIZE = "Размер чисел",
-  OPT_COUNT_FONT = "Шрифт чисел",
-  OPT_FONT_GAME = "Шрифт игры",
-  OPT_FONT_EUI = "Шрифт EllesmereUI",
+  OPT_THEME = "Тема",
+  OPT_THEME_RELOAD = "Тема сменится после перезагрузки интерфейса.",
   OPT_LANGUAGE = "Язык",
   OPT_LANGUAGE_AUTO = "Как в игре",
   OPT_LANGUAGE_RELOAD = "Язык сменится после перезагрузки интерфейса.",

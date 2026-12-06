@@ -14,12 +14,15 @@ changes its place.
 
 1. **No code from EllesmereUI or Baganator.** Both are "all rights reserved" (Baganator also forbids AI
    use). Reading them to learn how the game's API behaves is fine; copying or adapting their code is not.
-   Art is the game's own; no EllesmereUI media is used. Our code is MIT. One file, `Core\EllesmereUI.lua`,
-   reads two things of an installed EllesmereUI (its font, the currencies ticked in its bag); nothing
-   else names that add-on, and nothing may need it.
-2. **The look is credited to Ellesmere.** The windows follow the look of the EllesmereUI bag. The credit
-   line (`CREDIT` in the locales, the `.toc` Notes, the top of both READMEs) stays. Nothing presents the
-   add-on as a part of EllesmereUI, and nothing names its own authors.
+   Art is the game's own; no EllesmereUI media is used. Our code is MIT. Only the theme made for
+   EllesmereUI (`Themes\`) reads two things of an installed EllesmereUI (its font, the currencies ticked
+   in its bag), and only while that theme is chosen; nothing may need it.
+2. **The look is WoW Forever's own style.** The windows are drawn with the game's art and fonts; no
+   other add-on or author is credited for the look, and nothing names the add-on's own authors. What a
+   window is drawn with comes from a theme (`Themes\`, one file each, picked in the settings). A theme
+   made for another add-on is the only file that names that add-on; elsewhere only the file's line in the
+   `.toc`, rule 1, the list of bag add-ons this one gives way to (`ns.CONFLICTS`), the README's install
+   step and the stand's fake of it name it.
 3. **Item cells are the game's secure buttons** (`ContainerFrameItemButtonTemplate`), so a click does
    what the game does, also in combat. They are created before a fight and are moved, bound to another
    slot, shown or hidden **only out of combat**; in combat a window only repaints what its buttons
@@ -27,8 +30,8 @@ changes its place.
    game is never replaced: it is hooked with `hooksecurefunc`, and the game's own windows are parked
    under a hidden parent instead of being hidden.
 4. **Every text the player sees is a key in both `Locales\enUS.lua` and `Locales\ruRU.lua`.** No text in
-   the code, except each language's own name. The stand fails when a key is missing in one of them or
-   is not used.
+   the code, except each language's own name and each theme's name (in its file). The stand fails when
+   a key is missing in one of them or is not used.
 5. **Saved keys are stable.** Group and section ids (`potions`, `sell`...), setting keys and the layout of
    `ShelfControlDB` are in players' saved files: rename nothing; when a meaning changes, convert the old
    value in `ns.InitDB`.
@@ -88,7 +91,7 @@ What is on screen
 
 - One bag in which everything is visible at once, in labelled groups with fixed places. No tabs, no
   side panel, no row "New", no "why is this item here" line in tooltips.
-- The look follows the original EllesmereUI bag in its WoW Forever style.
+- The look is WoW Forever's own style (rule 2); another look is another theme, picked under «Theme».
 - The window is sorted anew **every time it opens** and stays frozen while it is open. There is no
   "lay out again" button.
 - **The sorting is the player's: all of it is shown and all of it can be changed.** The maintainer:
@@ -109,7 +112,7 @@ What is on screen
 - **Profiles**, as in Forever++: the profile "Standard" is the add-on's own sorting and settings, always
   there, never renamed or deleted; a player who wants another one copies the profile in use under a
   name of his own (or makes a clean one) and changes that. A profile holds the settings and all the
-  sorting; each character uses one. Pins, stock levels and the language are not in a profile.
+  sorting; each character uses one. Pins, stock levels, the language and the theme are not in a profile.
 - How an item finds its group, first match wins: the player's move of that item → a group that names
   a word of its name → a condition (quest item, grey, loot inside, tool...) → its item type. Conditions
   and types each have one group: the one they came with or the one the player moved them to.
@@ -125,17 +128,18 @@ What is on screen
 - The bank has the bag's settings unless the player turns that off.
 - "Sell all to vendor" never sells an item without a vendor price, a quest item or a pinned item.
 - The settings window is the add-on's own and must not look like the game's default options (a page of
-  default checkboxes was rejected in 0.1.0), nor copy the EllesmereUI panel. Its logic stays: pages as
+  default checkboxes was rejected in 0.1.0), nor copy another add-on's panel. Its logic stays: pages as
   tabs, rows of two controls.
 
 ### An add-on of its own
 
-- The add-on works without EllesmereUI: no dependency (`## OptionalDeps`), a settings window of its own
-  (`Settings\Window.lua`, `Settings\Widgets.lua`), everything that reads EllesmereUI in
-  `Core\EllesmereUI.lua`.
-- The look it has is the theme "EllesmereUI": everything a window is drawn with comes from the table
-  `ns.Style` (`UI\Style.lua`). A second theme is another table with the same members and a setting that
-  picks one; do not build that choice before there is a second theme.
+- The add-on needs no other add-on: no dependency in the `.toc`, a settings window of its own
+  (`Settings\Window.lua`, `Settings\Widgets.lua`). What a theme takes from an add-on it is made for is
+  read in that theme's file, and only while that theme is chosen and that add-on is installed.
+- Everything a window is drawn with (fonts, colours, art) comes from the theme in use: `UI\Style.lua`
+  draws, and the theme's members are read as members of `ns.Style` (`St.FONT`, `St.UI`...). Like the
+  language, the theme is the account's and is taken when the interface loads, so a file reads a theme's
+  value when it draws, never into a local while the file loads (the saved choice is not known then).
 - The name is **Shelf Control** (the maintainer's choice): the folder and `.toc` are `ShelfControl`, the
   saved variables `ShelfControlDB` and `ShelfControlCharDB`, the frame prefix `ShelfControl`, the command
   `/shelf`, the stand's globals `SC_`. The game keeps the saved variables in files named after the
@@ -152,11 +156,12 @@ local.
 | Folder | What is in it |
 |---|---|
 | `Locales\` | every text, per language; `ns.L` |
-| `Core\` | the shared table `ns`, chat, events, start-up, the saved data and the settings, what is read of EllesmereUI |
+| `Core\` | the shared table `ns`, chat, events, start-up, the saved data and the settings |
 | `Data\` | tables generated from the game's data. **Never edited by hand** |
 | `Logic\` | the rules, pure Lua without the game's API: groups, layout, the player's lists |
 | `Game\` | reading the bags from the game |
-| `UI\` | the look and one bag-style window: frames, drawing, input |
+| `UI\` | the drawing of the look and one bag-style window: frames, drawing, input |
+| `Themes\` | the looks a player can pick: fonts, colours, art, one theme per file |
 | `Features\` | what a window is used for: the bag, the bank, stacks, selling, keys, moving a group |
 | `Settings\` | the actions that change a setting, what the settings pages hold, and the window that draws them |
 
@@ -172,7 +177,6 @@ description too: `Settings\Pages.lua` draws nothing and does not know what draws
   start-up (`ns.OnLoaded`, `ns.OnStart`), the list of bag add-ons this one gives way to, the slash command.
 - `Core\DB.lua` — `ns.DEFAULTS`, `ns.LIMITS`, `ns.Opt`, `ns.SetOpt`, `ns.InitDB`, the player's key
   (`ns.MOD_KEYS`, `ns.ModDown`); its header describes the saved data.
-- `Core\EllesmereUI.lua` — `ns.EUI`: the number font and the bag currencies of a player who has EllesmereUI.
 - `Data\ProfessionReagents.lua` — which profession's recipes use a reagent. `Data\ItemUses.lua` — what an
   item is for where its class does not say it (tools and gadgets, camp items). `Data\ItemTypes.lua` —
   the game's item classes and subclasses with their names, for the filter of a group.
@@ -182,14 +186,18 @@ description too: `Settings\Pages.lua` draws nothing and does not know what draws
   section collapses.
 - `Logic\Store.lua` — the pinned strip, stock levels and ghosts, what "Sell all" sells, the slot a moved item goes to.
 - `Game\Scan.lua` — the content of a set of bags (`C_Container`, `C_Item`), the bag types.
-- `UI\Style.lua` — the theme: the window chrome from the game's art, fonts, colours (`St.UI`: the settings
-  window's), round buttons, the footer.
+- `UI\Style.lua` — the themes (`ns.RegisterTheme`, `ns.UseTheme`) and the drawing with the one in use:
+  the window chrome from the game's art, round buttons, the footer and its first currencies, the font of
+  the numbers on items.
 - `UI\ItemButton.lua` — the game's item button in a frame of ours.
 - `UI\Window.lua` — a window: its parts, its data, opening, closing, updating. `WindowPlace.lua` — moving,
   the lock, the place on the screen. `WindowDraw.lua` — frames put where the layout says (`Draw`, out of
   combat) and what they show (`Paint`, any time). `WindowInput.lua` — tooltips (all of them behind the
   key, see rule 9), clicks, drops, order by dragging, the menu of an item, the stock level box.
-- `Features\Bag.lua` — the bag window, taking over the game's bag opening, the game's events.
+- `Themes\` — one theme per file: its name, fonts, colours (`UI`: the settings window's), art, and what
+  it takes from an add-on it is made for. The header of the first one lists the members.
+- `Features\Bag.lua` — the bag window, taking over the game's bag opening, the game's events, the strip
+  of bag slots (the bank's too).
   `Bank.lua` — the bank window and its buttons. `Stacks.lua` — when stacks are one cell. `Sell.lua` —
   "Sell all to vendor". `Keyring.lua` — the keys panel. `MoveGroup.lua` — the key + a click on a label
   moves a group between bags and bank.
@@ -217,6 +225,11 @@ do not draw every character: stay with letters, digits, usual punctuation, « »
 before `Locales\Locales.lua`, and add the code to `ns.LANGUAGES` and `ns.LANGUAGE_NAMES` in
 `Locales\Locales.lua`. For the names of the item types add the code to `LANGUAGES` in
 `tools\build_item_types.py` and build `Data\ItemTypes.lua` again.
+
+**A theme.** A file in `Themes\` that calls `ns.RegisterTheme(id, theme)` with the members of the first
+theme (its header says which may be left out), and its line in the `.toc` after the themes already there:
+the game loads only the files the `.toc` lists. The settings page «Bag» then offers it under «Theme»; the
+first theme the `.toc` lists is the default. The id is in players' saved settings (rule 5).
 
 **A setting.** Its default in `ns.DEFAULTS` (`Core\DB.lua`; a number also in `ns.LIMITS`; in
 `ns.PER_WINDOW` if the bank may have its own value), a row on a page of `Settings\Pages.lua`
@@ -274,10 +287,10 @@ powershell -ExecutionPolicy Bypass -File tools\sim.ps1
 
 The windows on the game's own templates in [wow-ui-sim](https://github.com/Osso/wow-ui-sim) (its
 Forever build), with a fixed bag content and no other add-on (`tests\sim\cases`, the stand
-`tests\sim\stand`; a case that needs a player with EllesmereUI calls `SC_SIM.EllesmereUI(true)`). The
-settings are checked twice: what the pages hold, told to a builder that only keeps the rows
-(`12_settings_pages.lua`), and the window itself, used as a player uses it (`13_settings_window.lua`).
-Skipped when the simulator is not installed.
+`tests\sim\stand`; a case about what a theme takes from another add-on puts that add-on in place with a
+helper of `tests\sim\stand\Stub.lua`). The settings are checked twice: what the pages hold, told to a
+builder that only keeps the rows (`12_settings_pages.lua`), and the window itself, used as a player uses
+it (`13_settings_window.lua`). Skipped when the simulator is not installed.
 
 A picture of a scene (`tests\sim\scenes\<scene>.lua`), to look at a change of the look; `-Wide` gives
 the whole screen, which the settings window (the `settings-*` scenes, in Russian) needs:

@@ -21,7 +21,7 @@
 -- A profile is one set of «settings» and «rules». The standard one is the account's own two tables above
 -- and is always there; the others are copies the player made and changed. ns.db is the saved data with
 -- the «settings» and «rules» of the profile in use (ns.UseProfile), so nothing else knows about profiles.
--- The language is the account's, whatever the profile.
+-- The language and the theme are the account's, whatever the profile.
 local _, ns = ...
 
 ns.DEFAULTS = {
@@ -37,15 +37,15 @@ ns.DEFAULTS = {
   emptyEach = false,    -- every free slot is a cell of its own instead of one cell with their number
   bankSame = true,      -- the bank has the bag's settings; off: its own (ns.PER_WINDOW)
   cols = 11,
-  scale = 1,            -- the EllesmereUI bag's own scale is not taken: this bag shows everything at once,
-                        -- and enlarged like that one it may be taller than the screen
+  scale = 1,            -- the game's own scale: this bag shows everything at once, and enlarged it may be
+                        -- taller than the screen
   cell = 37,            -- the game's own item button size
   groupGap = 14,        -- px between two groups that stand in one row (the rows of groups keep the same ratio)
   countSize = 14,       -- the game's own size of the numbers on items
-  countFont = "game",   -- "game" or "eui" (the font chosen in EllesmereUI)
   anchor = "auto",      -- the corner that stays put when the window grows: "auto" or a corner
   bgOpacity = 100,      -- how solid the window background is, %
   language = "auto",    -- "auto" (the game's language) or a locale of Locales\
+  -- theme: the first theme the .toc lists (set by ns.RegisterTheme, UI\Style.lua)
   modKey = "ALT",       -- the key held for what a window does or shows on top of the usual (ns.ModDown)
 }
 -- The keys «modKey» may be. Shift is not one of them: the game's own Shift+click on an item splits its
@@ -56,6 +56,9 @@ ns.LIMITS = { cols = { 6, 20, 1 }, scale = { 0.6, 1.6, 0.05 }, cell = { 28, 48, 
 -- Settings the bank may have a value of its own for, while «bankSame» is off (else it has the bag's).
 ns.PER_WINDOW = { cols = true, scale = true, pins = true, anchor = true }
 ns.CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
+
+-- The settings of the account, whatever the profile.
+local ACCOUNT = { language = true, theme = true }
 
 local DB_VERSION = 4
 function ns.InitDB()
@@ -154,7 +157,7 @@ end
 -- win "bank": the bank's own value when it has one (see ns.SettingsOf), else the bag's.
 function ns.Opt(key, win)
   local s = ns.db and ns.db.settings
-  if key == "language" then s = ShelfControlDB and ShelfControlDB.settings end
+  if ACCOUNT[key] then s = ShelfControlDB and ShelfControlDB.settings end
   local v
   if s and win == "bank" and ns.PER_WINDOW[key] and type(s.bank) == "table" and ns.SettingsOf(win) == "bank" then
     v = s.bank[key]
@@ -167,7 +170,7 @@ function ns.Opt(key, win)
 end
 
 function ns.SetOpt(key, value, win)
-  local s = key == "language" and ShelfControlDB.settings or ns.db.settings
+  local s = ACCOUNT[key] and ShelfControlDB.settings or ns.db.settings
   if win == "bank" and ns.PER_WINDOW[key] then
     s.bank = type(s.bank) == "table" and s.bank or {}
     s.bank[key] = value

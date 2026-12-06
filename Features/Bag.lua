@@ -1,9 +1,91 @@
 -- Bag: the bag window - what it is made of, taking over the game's bag opening, and the game events
--- that every open window follows.
+-- that every open window follows. Also the strip of bag slots, which the bank window has too.
 local _, ns = ...
 local W, St, Scan, T = ns.Window, ns.Style, ns.Scan, ns.L
 
 ns.bankOpen = false
+
+---------------------------------------------------------------- bag slots
+-- A strip over a window with the slots its bags sit in (the bag's, the bank's). list() gives each slot as
+-- { bought, icon, hasBag, pickup, tooltip, free }. A click, a drag or a drop calls pickup: as on the game's
+-- own bag slot, the bag on the cursor goes into the slot (the game swaps it with the one there) or the bag
+-- there is picked up.
+function ns.BagSlots(win, list)
+  local p = CreateFrame("Frame", nil, win.frame)
+  p:SetFrameLevel(win.frame:GetFrameLevel() + 60)
+  p:EnableMouse(true)
+  p:SetClampedToScreen(true)
+  local bg = p:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints()
+  bg:SetColorTexture(0.04, 0.035, 0.03, 0.97)
+  p.slots = {}
+  p:Hide()
+  p:SetPoint("BOTTOMRIGHT", win.frame, "TOPRIGHT", 0, 4)
+  function p.Refresh()
+    if not p:IsShown() then return end
+    local slots = list()
+    for i, d in ipairs(slots) do
+      local b = p.slots[i]
+      if not b then
+        b = CreateFrame("Button", nil, p)
+        b:SetSize(36, 36)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:RegisterForDrag("LeftButton")
+        b.bg = b:CreateTexture(nil, "BACKGROUND")
+        b.bg:SetAllPoints()
+        St.SlotBackground(b.bg)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetAllPoints()
+        b.count = St.Text(b, "NumberFontNormal")
+        b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+        local function Pick(self) if self.data and self.data.bought then self.data.pickup() end end
+        b:SetScript("OnClick", Pick)
+        b:SetScript("OnDragStart", Pick)
+        b:SetScript("OnReceiveDrag", Pick)
+        -- a bag shows its own tooltip, a slot not bought yet says so, an empty bought one says nothing
+        b:SetScript("OnEnter", function(self)
+          if self.data.bought and not self.data.hasBag then return end
+          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+          if self.data.hasBag then self.data.tooltip(self) else GameTooltip:SetText(T.NOT_PURCHASED, 0.62, 0.62, 0.62) end
+          GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        p.slots[i] = b
+      end
+      b.data = d
+      b.icon:SetTexture(d.icon)
+      b.icon:SetShown(d.icon ~= nil)
+      b.bg:SetDesaturated(not d.bought)
+      b:SetAlpha(d.bought and 1 or 0.4)
+      b.count:SetText(d.free or "")
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", p, "TOPLEFT", 10 + (i - 1) * 43, -10)
+      b:Show()
+    end
+    for i = #slots + 1, #p.slots do p.slots[i]:Hide() end
+    p:SetSize(math.max(1, #slots) * 43 + 13, 56)
+  end
+  p:SetScript("OnShow", p.Refresh)
+  return p
+end
+
+-- A bag slot that is an inventory slot of the character. bag: the container it holds, for its free slots.
+function ns.InventoryBagSlot(inv, bought, bag)
+  local icon = GetInventoryItemTexture("player", inv)
+  return { bought = bought, icon = icon, hasBag = icon ~= nil,
+    pickup = function() if CursorHasItem() then PutItemInBag(inv) else PickupBagFromSlot(inv) end end,
+    tooltip = function() GameTooltip:SetInventoryItem("player", inv) end,
+    free = icon and bag and C_Container.GetContainerNumFreeSlots(bag) or nil }
+end
+
+-- The character's bag slots: bags 1-4 and the reagent bag (the backpack has no slot).
+local function PlayerBagSlots()
+  local list = {}
+  for bag = 1, Scan.LAST_BAG do
+    table.insert(list, ns.InventoryBagSlot(C_Container.ContainerIDToInventoryID(bag), true, bag))
+  end
+  return list
+end
 
 ---------------------------------------------------------------- the window
 local function MakeBag()
@@ -18,6 +100,12 @@ local function MakeBag()
     defaultPosition = { point = "BOTTOMRIGHT", x = -80, y = 110 },
     decorateHeader = ns.DecorateSellHeader,
     buttons = function(win, add, f)
+      win.bagSlots = ns.BagSlots(win, PlayerBagSlots)
+      local b = add(St.RoundButton(f, "Interface\\Icons\\INV_Misc_Bag_10", T.BTN_BAGS))
+      b:SetScript("OnClick", function()
+        ns.HideKeyring()   -- one strip over the bag at a time: the two would lie over each other
+        win.bagSlots:SetShown(not win.bagSlots:IsShown())
+      end)
       if Scan.KEYRING then
         local k = add(St.RoundButton(f, "Interface\\Icons\\INV_Misc_Key_14", T.BTN_KEYS))
         k:SetScript("OnClick", function() ns.ToggleKeyring() end)
@@ -46,6 +134,7 @@ local function MakeBag()
         end
       end
       ns.HideKeyring()
+      win.bagSlots:Hide()
     end,
   })
   ns.MakeKeyring(bag)
@@ -127,8 +216,12 @@ local function BagsChanged()
   WarmUp()
   if ns.bag:IsShown() then ns.bag:Update() end
   if ns.KeyringShown() then ns.RefreshKeyring() end
+  ns.bag.bagSlots.Refresh()
 end
-ns.On("BAG_UPDATE_DELAYED", function() if ns.active and ns.bag then ns.NextFrame("bags", BagsChanged) end end)
+-- (BAG_CONTAINER_UPDATE: a bag was put into a bag slot or taken out)
+for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BAG_CONTAINER_UPDATE" }) do
+  ns.On(e, function() if ns.active and ns.bag then ns.NextFrame("bags", BagsChanged) end end)
+end
 
 local function LockChanged()
   ns.bag:LockChanged()

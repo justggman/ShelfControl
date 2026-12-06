@@ -1,8 +1,6 @@
 # Shelf Control
 
-> **The look of the windows follows the EllesmereUI bag by Ellesmere — all credit for it to the original author. The add-on works without EllesmereUI and is not affiliated with or endorsed by it.**
-
-A bag and bank window in the look of the EllesmereUI bag (WoW Forever style) that shows everything at once in small labelled groups and never shuffles your items while the bag is open.
+A bag and bank window in WoW Forever's own style that shows everything at once in small labelled groups and never shuffles your items while the bag is open.
 
 [Русская версия](README.ru.md)
 
@@ -34,13 +32,13 @@ _Screenshots will be added here._
 - **Right click works as in the game**: use, equip, sell at a vendor, put into the bank. The item cells are the game's own secure item buttons, so this works in combat.
 - **Bank** with the same groups and look, in sync with the bag's settings unless you give it its own. Buttons: buy a bank slot, bank bags. **Alt + click a group label** while the bank is open moves the whole group between bags and bank.
 - **Nothing extra under the pointer.** The windows say nothing of their own until you hold the modifier key (Alt, or Ctrl if you choose so): with it tooltips show the add-on's lines (stacks, stock, what a group holds), and the extra clicks work (the menu of an item, moving a whole group to the bank).
-- Movable window with a lock in its bottom bar, money and the currencies you choose, keyring button.
+- Movable window with a lock in its bottom bar, money and the currencies you choose, keyring button. The bags button shows your bag slots: drop a bag on one to put it in or swap it.
 - English and Russian, whatever the language of the game.
 
 ## Requirements
 
 - **WoW Forever** (interface 16001). Other clients are not supported yet.
-- No other add-on. If you have EllesmereUI, you can choose its font for the numbers, and the bottom bar starts with the currencies ticked in its bag.
+- No other add-on.
 
 ## Install
 
@@ -52,7 +50,7 @@ _Screenshots will be added here._
 
 The settings are a window of the add-on's own. `/shelf` opens it; so do the round button on the bag and the button on the page Esc → Options → AddOns → Shelf Control.
 
-- **Bag:** items (grouping of identical items, every free slot, glow on new items, reserve cell, stock levels, pinned strip, the modifier key); selling to a vendor (the button, and whether it is shown only at a vendor or always); look (columns, cell size, scale, background opacity, space between groups, size and font of the numbers, language); special bags (the tint and a color per bag type); the bottom bar of the window (money, currencies); the lock and the place of the window.
+- **Bag:** items (grouping of identical items, every free slot, glow on new items, reserve cell, stock levels, pinned strip, the modifier key); selling to a vendor (the button, and whether it is shown only at a vendor or always); look (columns, cell size, scale, background opacity, space between groups, size of the numbers, theme, language); special bags (the tint and a color per bag type); the bottom bar of the window (money, currencies); the lock and the place of the window.
 - **Bank:** "Sync with the bag's settings" is on at first. Turn it off to give the bank its own columns, scale, pinned strip, lock and anchor; its sections and groups then collapse apart from the bag's.
 - **Groups:** the column at the left lists every section with its groups; pick one and the page is about it, drag a row to change the order. A section: its name, shown or hidden, collapsed, every group on a new row. A group: its name, its section, shown or hidden, collapsed, and what goes into it: the words of the name, the conditions and item types (each can be sent to another group), the single items you moved there. "Create a group" makes a new one in the section of the picked row, "Create a section" a new section.
 - **Profiles:** the profile of this character, its name, "Copy to a new profile", "Create a profile from scratch", "Delete the profile".
@@ -71,7 +69,7 @@ The add-on is played by its author on WoW Forever; the menu of an item is checke
 
 Plain Lua 5.1, no libraries. [AGENTS.md](AGENTS.md) is the guide for anyone who changes the add-on, a person or a coding agent: the rules, the layers and files, where to change what, and how to check a change.
 
-- `Logic\` holds the rules (groups, layout) as pure Lua; `UI\` is one bag-style window; `Features\` is what the bag and the bank do with it; `Settings\` is what the settings pages hold and the window that draws them.
+- `Logic\` holds the rules (groups, layout) as pure Lua; `UI\` is one bag-style window, drawn in a theme of `Themes\`; `Features\` is what the bag and the bank do with it; `Settings\` is what the settings pages hold and the window that draws them.
 - `tools\test.ps1` checks the rules in real Lua 5.1 through [lupa](https://pypi.org/project/lupa/); `tools\sim.ps1` runs the windows on the game's own templates in [wow-ui-sim](https://github.com/Osso/wow-ui-sim); `tools\audit_groups.py` runs the group rules over every item of the game.
 - `tools\deploy.ps1` copies the add-on into a local WoW Forever for testing; it refuses while the game is running.
 - Releases: a tag `v*` builds with the BigWigsMods packager and uploads to CurseForge (`.github/workflows/release.yml`, secret `CF_API_KEY`).

@@ -54,7 +54,7 @@ Copy-Item (Join-Path $proj 'tests\sim\cases\*.lua') (Join-Path $dst 'tests') -Fo
 # The stand loads first: the copy of the add-on names it as a dependency.
 $utf8 = New-Object Text.UTF8Encoding($false)
 $tocDst = Join-Path $dst $toc.Name
-$text = [IO.File]::ReadAllText($tocDst, [Text.Encoding]::UTF8) -replace '(?m)^## OptionalDeps: .*$', '## Dependencies: !SC_Stand'
+$text = [IO.File]::ReadAllText($tocDst, [Text.Encoding]::UTF8) -replace '(?m)^(## Interface: [^\r\n]*)', ('$1' + "`r`n## Dependencies: !SC_Stand")
 [IO.File]::WriteAllText($tocDst, $text, $utf8)
 $env:PYTHONIOENCODING = 'utf-8'
 $bags = Join-Path $proj 'tests\fixtures\bagdata.json'

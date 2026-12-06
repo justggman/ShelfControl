@@ -5,7 +5,6 @@
 -- page in the game's Options open it.
 local _, ns = ...
 local St, T, Kit = ns.Style, ns.L, ns.SettingsKit
-local UI = St.UI
 
 local WIDTH, HEIGHT = 820, 700
 local PAD, TOP, TABS_H, FOOT_H = 22, 34, 30, 36
@@ -211,7 +210,7 @@ local function MakeHalf(kind)
   local h = CreateFrame(kind == "toggle" and "Button" or "Frame", nil, win.content)
   h:SetHeight(ROW_H)
   h:EnableMouse(true)
-  h.label = St.Text(h, "GameFontHighlight", UI.text)
+  h.label = St.Text(h, "GameFontHighlight", St.UI.text)
   h.label:SetPoint("LEFT", 0, 0)
   h.label:SetJustifyH("LEFT")
   h:SetScript("OnEnter", ShowTip)
@@ -227,7 +226,7 @@ local function MakeTitle()
   local f = CreateFrame("Frame", nil, win.content)
   f.text = St.Text(f, "GameFontNormalLarge", St.GOLD)
   f.text:SetPoint("TOPLEFT", 0, 0)
-  f.sub = St.Text(f, "GameFontHighlightSmall", UI.dim)
+  f.sub = St.Text(f, "GameFontHighlightSmall", St.UI.dim)
   f.sub:SetPoint("TOPLEFT", 0, -22)
   return f
 end
@@ -248,14 +247,17 @@ end
 
 local function MakeNote()
   local f = CreateFrame("Frame", nil, win.content)
-  f.text = St.Text(f, "GameFontHighlightSmall", UI.dim)
+  f.text = St.Text(f, "GameFontHighlightSmall", St.UI.dim)
   f.text:SetPoint("TOPLEFT", 0, 0)
   f.text:SetJustifyH("LEFT")
   f.text:SetSpacing(2)
   return f
 end
 
-local DIM = string.format("|cff%02x%02x%02x", UI.dim[1] * 255, UI.dim[2] * 255, UI.dim[3] * 255)
+local function Dim()
+  local c = St.UI.dim
+  return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255)
+end
 
 local function MakeItem()
   local f = CreateFrame("Frame", nil, win.content)
@@ -263,7 +265,7 @@ local function MakeItem()
   f.icon = f:CreateTexture(nil, "ARTWORK")
   f.icon:SetSize(16, 16)
   f.icon:SetPoint("LEFT", 0, 0)
-  f.text = St.Text(f, "GameFontHighlightSmall", UI.text)
+  f.text = St.Text(f, "GameFontHighlightSmall", St.UI.text)
   f.text:SetJustifyH("LEFT")
   f.text:SetWordWrap(false)
   f.move = Kit.Drop(f)
@@ -350,7 +352,7 @@ local function Builder(width)
       f.text:ClearAllPoints()
       f.text:SetPoint("LEFT", it.icon ~= false and 24 or 0, 0)
       f.text:SetPoint("RIGHT", list.move and -182 or -24, 0)
-      f.text:SetText(it.note and (it.text .. " — " .. DIM .. it.note .. "|r") or it.text or "")
+      f.text:SetText(it.note and (it.text .. " — " .. Dim() .. it.note .. "|r") or it.text or "")
       St.Tooltip(f.remove, list.removeTip)
       self.y = self.y + ITEM_H
     end
@@ -393,19 +395,19 @@ local function NavRow(i)
   r:SetHeight(NAV_ROW)
   r.picked = r:CreateTexture(nil, "BACKGROUND")
   r.picked:SetAllPoints()
-  r.picked:SetColorTexture(UI.picked[1], UI.picked[2], UI.picked[3], UI.picked[4])
+  r.picked:SetColorTexture(St.UI.picked[1], St.UI.picked[2], St.UI.picked[3], St.UI.picked[4])
   r.bar = r:CreateTexture(nil, "ARTWORK")
-  r.bar:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 1)
+  r.bar:SetColorTexture(St.UI.accent[1], St.UI.accent[2], St.UI.accent[3], 1)
   r.bar:SetPoint("TOPLEFT")
   r.bar:SetPoint("BOTTOMLEFT")
   r.bar:SetWidth(2)
   local hl = r:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints()
-  hl:SetColorTexture(UI.hover[1], UI.hover[2], UI.hover[3], UI.hover[4])
+  hl:SetColorTexture(St.UI.hover[1], St.UI.hover[2], St.UI.hover[3], St.UI.hover[4])
   -- under the pointer a row shows a grip at its right: it can be dragged
   for line = -1, 1 do
     local grip = r:CreateTexture(nil, "HIGHLIGHT")
-    grip:SetColorTexture(UI.dim[1], UI.dim[2], UI.dim[3], 1)
+    grip:SetColorTexture(St.UI.dim[1], St.UI.dim[2], St.UI.dim[3], 1)
     grip:SetSize(8, 1)
     grip:SetPoint("RIGHT", -6, line * 3)
   end
@@ -461,7 +463,7 @@ local function PaintNav()
       r.text:SetPoint("LEFT", 10 + (it.level or 0) * 14, 0)
       r.text:SetPoint("RIGHT", -20, 0)
       r.text:SetText(it.text or "")
-      local c = it.level == 0 and St.LABEL or UI.text
+      local c = it.level == 0 and St.LABEL or St.UI.text
       r.text:SetTextColor(c[1], c[2], c[3])
       r.picked:SetShown(it.key == now)
       r.bar:SetShown(it.key == now)
@@ -485,7 +487,7 @@ local function PaintTabs()
   for i, page in ipairs(pages) do
     local tab = win.tabs[i]
     local on = page == current
-    local c = on and St.GOLD or UI.dim
+    local c = on and St.GOLD or St.UI.dim
     tab.text:SetTextColor(c[1], c[2], c[3])
     tab.line:SetShown(on)
   end
@@ -592,19 +594,19 @@ local function Make()
   local x = 56
   for i, page in ipairs(pages) do
     local tab = CreateFrame("Button", nil, f)
-    tab.text = St.Text(tab, St.FONT, UI.dim)
+    tab.text = St.Text(tab, St.FONT, St.UI.dim)
     tab.text:SetPoint("CENTER")
     tab.text:SetText(page.title)
     tab:SetSize((tab.text:GetStringWidth() or 60) + 24, TABS_H - 4)
     tab:SetPoint("TOPLEFT", f, "TOPLEFT", x, -(TOP + 2))
     tab.line = tab:CreateTexture(nil, "ARTWORK")
-    tab.line:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 1)
+    tab.line:SetColorTexture(St.UI.accent[1], St.UI.accent[2], St.UI.accent[3], 1)
     tab.line:SetHeight(2)
     tab.line:SetPoint("BOTTOMLEFT", 8, 0)
     tab.line:SetPoint("BOTTOMRIGHT", -8, 0)
     local hl = tab:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
-    hl:SetColorTexture(UI.hover[1], UI.hover[2], UI.hover[3], UI.hover[4])
+    hl:SetColorTexture(St.UI.hover[1], St.UI.hover[2], St.UI.hover[3], St.UI.hover[4])
     tab:SetScript("OnClick", function() SetPage(page.id) end)
     f.tabs[i] = tab
     x = x + tab:GetWidth() + 4
@@ -620,7 +622,7 @@ local function Make()
   f.nav = nav
   nav:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(TOP + TABS_H + 12))
   nav:SetSize(NAV_W, NavHeight())
-  Kit.Fill(nav, UI.panel)
+  Kit.Fill(nav, St.UI.panel)
   Kit.Edge(nav)
   nav.rows, nav.offset = {}, 0
   nav:EnableMouseWheel(true)
@@ -635,7 +637,7 @@ local function Make()
     PaintNav()
   end
   nav.mark = nav:CreateTexture(nil, "OVERLAY")
-  nav.mark:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 1)
+  nav.mark:SetColorTexture(St.UI.accent[1], St.UI.accent[2], St.UI.accent[3], 1)
   nav.mark:SetHeight(2)
   nav.mark:Hide()
   nav.buttons = {}
@@ -666,15 +668,12 @@ local function Make()
   f.bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, 0)
   f.bar.onScroll = ScrollTo
 
-  -- the bottom bar: whose look this is, and the page's quiet buttons
+  -- the bottom bar: the page's quiet buttons
   local foot = f:CreateTexture(nil, "ARTWORK")
   foot:SetColorTexture(St.LINE[1], St.LINE[2], St.LINE[3], 1)
   foot:SetHeight(1)
   foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, FOOT_H)
   foot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -PAD, FOOT_H)
-  local credit = St.Text(f, "GameFontDisableSmall")
-  credit:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, 13)
-  credit:SetText(T.CREDIT)
   f.footButtons = {}
 
   f.dialog = Kit.Dialog(f)
@@ -719,14 +718,9 @@ local function RegisterGamePage()
   local title = St.Text(panel, "GameFontHighlightHuge")
   title:SetPoint("TOPLEFT", 16, -16)
   title:SetText(T.NAME)
-  local credit = St.Text(panel, "GameFontDisableSmall")
-  credit:SetPoint("TOPLEFT", 16, -44)
-  credit:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
-  credit:SetJustifyH("LEFT")
-  credit:SetText(T.CREDIT)
   local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   open:SetSize(220, 26)
-  open:SetPoint("TOPLEFT", 16, -70)
+  open:SetPoint("TOPLEFT", 16, -50)
   open:SetText(T.OPEN_SETTINGS)
   open:SetScript("OnClick", function()
     if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then pcall(HideUIPanel, SettingsPanel) end

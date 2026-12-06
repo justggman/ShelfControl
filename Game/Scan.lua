@@ -8,10 +8,10 @@ local function NumSlots(bag)
 end
 
 -- The character's bags: backpack 0, bags 1-4 and the reagent bag 5 when the client has one.
+Scan.LAST_BAG = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or NUM_BAG_SLOTS or 4
 function Scan.PlayerBags()
-  local last = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or NUM_BAG_SLOTS or 4
   local list = {}
-  for bag = 0, last do
+  for bag = 0, Scan.LAST_BAG do
     if NumSlots(bag) > 0 then table.insert(list, bag) end
   end
   return list

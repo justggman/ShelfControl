@@ -1,0 +1,72 @@
+-- Theme «EllesmereUI»: the windows in WoW Forever's own style (the game's art and fonts, the browns of its
+-- bags), made for players of EllesmereUI. For a player who has EllesmereUI installed it takes two things of
+-- it; without it the theme is the same, with the game's number font:
+--   the font picked there, for the numbers on items (its public function GetFontPath)
+--   the currencies he ticked in its bag, as the footer's currencies until he picks his own (its saved
+--   data, read only: EllesmereUIDB.chars[character].bagCurrency = { [currency id] = place })
+-- No code or media of EllesmereUI is used, and no other file of the add-on reads it.
+--
+-- Adding a theme: a file in this folder that calls ns.RegisterTheme(id, theme) with the members below, and
+-- its line in ShelfControl.toc after the themes already there - the game loads only the files the .toc
+-- lists. The settings page «Bag» then offers it under «Theme»; the first theme the .toc lists is the
+-- default. The id is kept in the players' saved settings: never rename it. NumberFontFile and
+-- TrackedCurrencies may be left out.
+local _, ns = ...
+
+local function FontPath()
+  local eui = EllesmereUI
+  if type(eui) ~= "table" or type(eui.GetFontPath) ~= "function" then return nil end
+  local ok, path = pcall(eui.GetFontPath)
+  return ok and type(path) == "string" and path ~= "" and path or nil
+end
+
+-- Currency ids in the order of that bag; nothing when there is no such data.
+local function Currencies()
+  local ids = {}
+  local db = EllesmereUIDB
+  local guid = UnitGUID and UnitGUID("player")
+  local char = type(db) == "table" and type(db.chars) == "table" and guid and db.chars[guid]
+  local tracked = type(char) == "table" and char.bagCurrency
+  if type(tracked) ~= "table" then return ids end
+  local list = {}
+  for id, place in pairs(tracked) do
+    if type(id) == "number" and place then table.insert(list, { id = id, place = tonumber(place) or 0 }) end
+  end
+  table.sort(list, function(a, b)
+    if a.place ~= b.place then return a.place < b.place end
+    return a.id < b.id
+  end)
+  for _, e in ipairs(list) do table.insert(ids, e.id) end
+  return ids
+end
+
+ns.RegisterTheme("EllesmereUI", {
+  name = "EllesmereUI",                   -- what the settings list shows
+  FONT = "GameFontNormal",
+  FONT_SMALL = "GameFontNormalSmall",
+  GOLD = { 1, 0.82, 0 },
+  LABEL = { 0.89, 0.78, 0.58 },           -- section and group labels
+  LABEL_SMALL = { 0.78, 0.68, 0.52 },
+  LINE = { 0.32, 0.24, 0.15 },
+  FAINT = { 0.52, 0.48, 0.41 },
+  -- The settings window: plain dark surfaces and thin lines in the bag's own browns, gold for what is on
+  -- or picked.
+  UI = {
+    panel = { 0.05, 0.04, 0.035, 0.6 },   -- a surface on the window's background (the column of a page)
+    menu = { 0.07, 0.06, 0.05, 1 },       -- a surface over the window (a list, a dialog)
+    field = { 0.1, 0.085, 0.07, 1 },      -- a control's own background
+    on = { 0.36, 0.27, 0.07 },            -- the background of a switch that is on
+    edge = { 0.32, 0.24, 0.15, 1 },
+    hover = { 1, 0.82, 0, 0.08 },
+    picked = { 1, 0.82, 0, 0.13 },
+    accent = { 1, 0.82, 0 },
+    text = { 0.93, 0.89, 0.8 },
+    dim = { 0.6, 0.55, 0.47 },
+  },
+  EMPTY_SLOT = "Interface\\PaperDoll\\UI-Backpack-EmptySlot",
+  ROCK = "Interface\\FrameGeneral\\UI-Background-Rock",
+  ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask",
+  LOCK_ATLAS = "QuestSharing-Padlock",
+  NumberFontFile = FontPath,              -- the font file of the numbers on items; nil: the game's number font
+  TrackedCurrencies = Currencies,         -- currency ids the footer starts with, before the game's own
+})

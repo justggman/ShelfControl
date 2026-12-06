@@ -156,3 +156,20 @@ test("the item's menu takes a pinned item off the strip when it is given a group
   assertEquals("food", now.group)
   assertEquals("food", ShelfControlDB.rules[id])
 end)
+
+-- Seen in the game: on a Russian client with the add-on in English the question's buttons were Russian,
+-- read when the file loaded, before the add-on's language was applied.
+test("the question's buttons are in the add-on's language, not the game's", function()
+  local bag = K.Reset()
+  local _, b, s = K.ItemOf(bag, "cloth")
+  local was = ns.language
+  ns.SetLanguage("ruRU")
+  C_Container.PickupContainerItem(b, s)
+  K.Label(bag, "food"):Click()
+  local d = K.Question()
+  local one, all = d.button1:GetText(), d.button3:GetText()
+  K.Answer("cancel")
+  ns.SetLanguage(was)
+  assertEquals(ns.LOCALES.ruRU.MOVE_ONE, one)
+  assertEquals(ns.LOCALES.ruRU.MOVE_ALL, all)
+end)

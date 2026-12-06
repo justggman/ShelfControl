@@ -1,6 +1,7 @@
--- The keyring. 0.2.0 showed a far window with empty cells: its buttons came from the game's template,
--- which is hidden until shown, and nobody showed them. Now it is a strip of the bag, as in the
--- EllesmereUI bag: over the title bar, by the key button.
+-- The keyring and the bag slots, the two strips over the bag.
+-- The keyring: 0.2.0 showed a far window with empty cells: its buttons came from the game's template,
+-- which is hidden until shown, and nobody showed them. Now it is a strip of the bag: over the title
+-- bar, by the key button.
 local K = SC_KIT
 local ns = K.NS()
 local KEY = Enum.BagIndex.Keyring
@@ -82,4 +83,41 @@ async_test("the strip follows the keyring while it is open", function(done)
       OpenWithKeys(THREE)
     end)
   end)
+end)
+
+-- He asked for it: in the bag there was nowhere to put a new bag or swap one.
+test("the bags button shows the bag slots over the bag: a bag goes in, a bag comes out, one strip at a time", function()
+  local strip, keysButton = OpenWithKeys(THREE)
+  local bag = ns.bag
+  local slots, button = bag.bagSlots, bag.buttons[1]
+  assertFalse(slots:IsShown())
+  button:Click()
+  assertTrue(slots:IsVisible())
+  assertEquals(bag.frame, slots:GetParent())
+  assertTrue(slots:GetBottom() >= ShelfControlBag:GetTop())
+  local shown = 0
+  for _, b in ipairs(slots.slots) do if b:IsShown() then shown = shown + 1 end end
+  assertEquals(ns.Scan.LAST_BAG, shown)      -- bags 1-4 and the reagent bag, empty slots too
+  -- a click with a bag on the cursor puts it into the slot; without one it picks the bag there up
+  local put, picked = {}, {}
+  local realPut, realPick, realHas = PutItemInBag, PickupBagFromSlot, CursorHasItem
+  PutItemInBag = function(inv) put[#put + 1] = inv end
+  PickupBagFromSlot = function(inv) picked[#picked + 1] = inv end
+  CursorHasItem = function() return true end
+  slots.slots[1]:Click()
+  CursorHasItem = function() return false end
+  slots.slots[2]:Click()
+  PutItemInBag, PickupBagFromSlot, CursorHasItem = realPut, realPick, realHas
+  assertEquals(C_Container.ContainerIDToInventoryID(1), put[1])
+  assertEquals(C_Container.ContainerIDToInventoryID(2), picked[1])
+  -- the keys and the bag slots would lie over each other: the one opened hides the other
+  keysButton:Click()
+  assertTrue(strip:IsShown())
+  assertFalse(slots:IsShown())
+  button:Click()
+  assertFalse(strip:IsShown())
+  assertTrue(slots:IsShown())
+  K.CloseBag()
+  K.OpenBag()
+  assertFalse(slots:IsShown())
 end)

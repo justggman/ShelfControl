@@ -120,8 +120,18 @@ local function CurrencyShown(id)
   return false
 end
 
--- The language of the add-on's own texts. The windows and these pages took their texts when they were
--- built, so the new language shows after the interface is loaded again: the player is asked at once.
+-- A setting the windows and these pages take when they are built (the language, the theme): the new value
+-- shows after the interface is loaded again, so the player is asked at once.
+local function SetThenReload(key, title, text)
+  return function(v)
+    if v == ns.Opt(key) then return end
+    ns.SetOpt(key, v)
+    ns.SettingsUI.Confirm({ title = title, text = text, yes = T.OPT_RELOAD,
+                            onYes = function() (C_UI and C_UI.Reload or ReloadUI)() end })
+  end
+end
+
+-- The language of the add-on's own texts.
 local function Language()
   local values, order = { auto = T.OPT_LANGUAGE_AUTO }, { "auto" }
   for _, code in ipairs(ns.LANGUAGES) do
@@ -129,23 +139,18 @@ local function Language()
     table.insert(order, code)
   end
   return { kind = "choice", text = T.OPT_LANGUAGE, values = values, order = order, get = Opt("language"),
-           set = function(v)
-             if v == ns.Opt("language") then return end
-             ns.SetOpt("language", v)
-             ns.SettingsUI.Confirm({ title = T.OPT_LANGUAGE, text = T.OPT_LANGUAGE_RELOAD, yes = T.OPT_RELOAD,
-                                     onYes = function() (C_UI and C_UI.Reload or ReloadUI)() end })
-           end }
+           set = SetThenReload("language", T.OPT_LANGUAGE, T.OPT_LANGUAGE_RELOAD) }
 end
 
--- The font of the numbers on cells: the game's, or - for a player who has EllesmereUI - the one chosen there.
-local function CountFont()
-  local values, order = { game = T.OPT_FONT_GAME }, { "game" }
-  if ns.EUI.FontPath() then
-    values.eui = T.OPT_FONT_EUI
-    table.insert(order, "eui")
-  end
-  return { kind = "choice", text = T.OPT_COUNT_FONT, values = values, order = order,
-           get = function() local v = ns.Opt("countFont"); return values[v] and v or "game" end, set = Set("countFont") }
+-- The look of the windows: one of the themes of Themes\. A saved theme whose file is gone is not in the
+-- list: the default one is in use instead.
+local function Theme()
+  return { kind = "choice", text = T.OPT_THEME, values = ns.THEME_NAMES, order = ns.THEMES,
+           get = function()
+             local v = ns.Opt("theme")
+             return ns.THEME_NAMES[v] and v or ns.DEFAULTS.theme
+           end,
+           set = SetThenReload("theme", T.OPT_THEME, T.OPT_THEME_RELOAD) }
 end
 
 -- The key held for what the windows do and show on top of the usual.
@@ -189,7 +194,7 @@ local function BuildBag(P)
   P:Row(Slider(T.OPT_COLS, "cols"), Slider(T.OPT_CELL, "cell"))
   P:Row(Slider(T.OPT_SCALE, "scale"), Slider(T.OPT_BG_OPACITY, "bgOpacity"))
   P:Row(Slider(T.OPT_GROUP_GAP, "groupGap"), Slider(T.OPT_COUNT_SIZE, "countSize"))
-  P:Row(CountFont(), Language())
+  P:Row(Theme(), Language())
 
   -- bags that take only some things: the tint, and a colour for every type of them
   P:Header(T.OPT_SPECIAL)

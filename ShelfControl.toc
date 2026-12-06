@@ -1,9 +1,8 @@
 ## Interface: 16001
 ## Title: Shelf Control
-## Notes: A bag and bank window with fixed groups, pinned items, stock levels and safe vendor selling. The look follows the EllesmereUI bag by Ellesmere — all credit for it to the original author. Works without EllesmereUI; not affiliated with or endorsed by it.
-## Notes-ruRU: Окно сумки и банка с постоянными группами, закреплёнными предметами, нормой запаса и безопасной продажей торговцу. Вид повторяет сумку EllesmereUI, автор Ellesmere — вся заслуга за него принадлежит ему. Работает без EllesmereUI, с ним не связан и им не одобрен.
+## Notes: A bag and bank window with fixed groups, pinned items, stock levels and safe vendor selling.
+## Notes-ruRU: Окно сумки и банка с постоянными группами, закреплёнными предметами, нормой запаса и безопасной продажей торговцу.
 ## Version: @project-version@
-## OptionalDeps: EllesmereUI
 ## SavedVariables: ShelfControlDB
 ## SavedVariablesPerCharacter: ShelfControlCharDB
 ## X-Curse-Project-ID: 1856296
@@ -15,7 +14,6 @@ Locales\ruRU.lua
 Locales\Locales.lua
 Core\Core.lua
 Core\DB.lua
-Core\EllesmereUI.lua
 Data\ProfessionReagents.lua
 Data\ItemUses.lua
 Data\ItemTypes.lua
@@ -29,6 +27,7 @@ UI\Window.lua
 UI\WindowPlace.lua
 UI\WindowDraw.lua
 UI\WindowInput.lua
+Themes\EllesmereUI.lua
 Features\Stacks.lua
 Features\Sell.lua
 Features\Keyring.lua

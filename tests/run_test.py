@@ -532,9 +532,12 @@ check("profiles: a character on a profile has that profile's settings and moves;
       and g.ShelfControlDB.settings.cols == 14 and g.ShelfControlDB.rules[5] == "vendor")
 ns.SetOpt("cols", 9)
 ns.SetOpt("language", "enUS")
-check("profiles: a setting changed on a profile is kept in it, the language in the account",
+ns.SetOpt("theme", "Other")
+check("profiles: a setting changed on a profile is kept in it, the language and the theme in the account",
       g.ShelfControlDB.profiles.p1.settings.cols == 9 and g.ShelfControlDB.settings.cols == 14
-      and g.ShelfControlDB.settings.language == "enUS" and g.ShelfControlDB.profiles.p1.settings.language is None)
+      and g.ShelfControlDB.settings.language == "enUS" and g.ShelfControlDB.profiles.p1.settings.language is None
+      and g.ShelfControlDB.settings.theme == "Other" and g.ShelfControlDB.profiles.p1.settings.theme is None
+      and ns.Opt("theme") == "Other")
 check("profiles: a profile saved without a name or as something else is dropped",
       g.ShelfControlDB.profiles.p2 is None and g.ShelfControlDB.profiles.p3 is None)
 ns.UseProfile("standard")

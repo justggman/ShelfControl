@@ -1,48 +1,51 @@
--- Style: the look of the add-on's windows. Today there is one look, the theme «EllesmereUI»: the window
--- chrome that EllesmereUI gives its bag in the WoW Forever style, drawn with the game's own art (the
--- NineSlice layout "HeldBagLayout" with the portrait, the search box, coin box and red close button
--- atlases) and the game's fonts. No EllesmereUI code or media is used, and nothing here needs EllesmereUI
--- to be installed. Every art piece is optional: a client without it gets a plain fallback.
--- Everything a window is drawn with comes from this table, so another theme is another table with the
--- same members, picked by a setting once there are two.
+-- Style: draws the add-on's windows in WoW Forever's own style, with the theme the player chose (Themes\,
+-- one file each): the theme gives the fonts, colours and art, this file the window chrome from the game's
+-- own art (the NineSlice layout "HeldBagLayout" with the portrait, the search box, coin box and red close
+-- button atlases). Every art piece is optional: a client without it gets a plain fallback.
+-- The members of the theme in use are read through this table (St.FONT, St.GOLD, St.UI...). The theme is
+-- picked once the saved settings are read and stays until the interface is loaded again, so a file reads
+-- them when it draws, never into a local while it loads.
 local _, ns = ...
 local St = {}
 ns.Style = St
 
-St.FONT = "GameFontNormal"
-St.FONT_SMALL = "GameFontNormalSmall"
-St.GOLD = { 1, 0.82, 0 }
-St.LABEL = { 0.89, 0.78, 0.58 }        -- section and group labels
-St.LABEL_SMALL = { 0.78, 0.68, 0.52 }
-St.LINE = { 0.32, 0.24, 0.15 }
-St.FAINT = { 0.52, 0.48, 0.41 }
+---------------------------------------------------------------- themes
+-- The registered themes: ids in the order the .toc lists their files, and the names the settings show.
+ns.THEMES, ns.THEME_NAMES = {}, {}
+local themes, meta = {}, {}
+setmetatable(St, meta)
+
+-- A theme file calls this while it loads. The first theme is the default, and the one in use until the
+-- saved settings are read.
+function ns.RegisterTheme(id, theme)
+  themes[id] = theme
+  table.insert(ns.THEMES, id)
+  ns.THEME_NAMES[id] = theme.name
+  if not meta.__index then
+    meta.__index = theme
+    ns.DEFAULTS.theme = id
+  end
+end
+
+-- The theme of this session: «id», or the default one when no theme has that id (its file was removed).
+function ns.UseTheme(id)
+  if not themes[id] then id = ns.DEFAULTS.theme end
+  ns.theme, meta.__index = id, themes[id]
+end
+ns.On("ADDON_LOADED", function(_, name)
+  if name == ns.ADDON then ns.UseTheme(ns.Opt("theme")) end
+end)
+
 -- Bags that take only some things, by type (Scan.BagType), in the order of the settings page. A free
 -- slot of such a bag is the ordinary slot art multiplied by the colour of its type (white changes
--- nothing, a paler colour tints less); these are the colours until the player picks his own.
+-- nothing, a paler colour tints less); these are the colours until the player picks his own. They are
+-- the defaults of that setting, not a part of a theme.
 St.BAG_TYPES = { "herb", "enchant", "mining", "leather", "soul", "ammo", "reagent", "other" }
 St.BAG_COLORS = {
   herb = { 0.62, 1.00, 0.55 }, enchant = { 0.60, 0.74, 1.00 }, mining = { 1.00, 0.62, 0.52 },
   leather = { 1.00, 0.80, 0.50 }, soul = { 0.78, 0.60, 1.00 }, ammo = { 1.00, 0.95, 0.50 },
   reagent = { 0.55, 0.95, 0.95 }, other = { 1.00, 0.66, 0.90 },
 }
--- The settings window: plain dark surfaces and thin lines in the bag's own browns, gold for what is on
--- or picked.
-St.UI = {
-  panel = { 0.05, 0.04, 0.035, 0.6 },     -- a surface on the window's background (the column of a page)
-  menu = { 0.07, 0.06, 0.05, 1 },         -- a surface over the window (a list, a dialog)
-  field = { 0.1, 0.085, 0.07, 1 },        -- a control's own background
-  on = { 0.36, 0.27, 0.07 },              -- the background of a switch that is on
-  edge = { 0.32, 0.24, 0.15, 1 },
-  hover = { 1, 0.82, 0, 0.08 },
-  picked = { 1, 0.82, 0, 0.13 },
-  accent = { 1, 0.82, 0 },
-  text = { 0.93, 0.89, 0.8 },
-  dim = { 0.6, 0.55, 0.47 },
-}
-St.EMPTY_SLOT = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
-St.ROCK = "Interface\\FrameGeneral\\UI-Background-Rock"
-St.ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-St.LOCK_ATLAS = "QuestSharing-Padlock"
 
 local function HasAtlas(name)
   return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
@@ -57,13 +60,13 @@ function St.Text(parent, font, color, layer)
   return fs
 end
 
--- The numbers on items: the game's own number font, or - for a player who has EllesmereUI and chose so -
--- the font picked there, at «size».
+-- The numbers on items, at «size»: the theme's font for them when it gives one (a theme made for another
+-- add-on may take that add-on's font, there only while it is installed), else the game's number font.
 function St.NumberFont(fs, size)
   if not (fs and fs.SetFont) then return end
   local path, _, flags
   if NumberFontNormal and NumberFontNormal.GetFont then path, _, flags = NumberFontNormal:GetFont() end
-  if ns.Opt("countFont") == "eui" then path = ns.EUI.FontPath() or path end
+  if St.NumberFontFile then path = St.NumberFontFile() or path end
   fs:SetFont(path or "Fonts\\ARIALN.TTF", size, flags or "OUTLINE")
 end
 
@@ -315,10 +318,10 @@ function St.Money(copper)
 end
 
 ---------------------------------------------------------------- currencies of the footer
--- What the player tracks already, before he chose anything in the settings: the currencies he ticked in
--- the EllesmereUI bag if he has that add-on, then the ones shown on the game's backpack.
+-- What the player tracks already, before he chose anything in the settings: the currencies the theme
+-- takes from the add-on it is made for, if any, then the ones shown on the game's backpack.
 function St.DefaultCurrencies()
-  local ids, seen = ns.EUI.Currencies(), {}
+  local ids, seen = St.TrackedCurrencies and St.TrackedCurrencies() or {}, {}
   for _, id in ipairs(ids) do seen[id] = true end
   if C_CurrencyInfo and C_CurrencyInfo.GetBackpackCurrencyInfo then
     for i = 1, 10 do

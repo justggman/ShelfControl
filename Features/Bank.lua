@@ -82,80 +82,10 @@ local function BankBagSlots()
   elseif BankButtonIDToInvSlotID and NUM_BANKBAGSLOTS then
     local owned = GetNumBankSlots and GetNumBankSlots() or 0
     for i = 1, NUM_BANKBAGSLOTS do
-      local inv = BankButtonIDToInvSlotID(i, 1)
-      local icon = GetInventoryItemTexture("player", inv)
-      table.insert(list, { bought = i <= owned, icon = icon, hasBag = icon ~= nil,
-        pickup = function() if CursorHasItem() then PutItemInBag(inv) else PickupBagFromSlot(inv) end end,
-        tooltip = function() GameTooltip:SetInventoryItem("player", inv) end })
+      table.insert(list, ns.InventoryBagSlot(BankButtonIDToInvSlotID(i, 1), i <= owned))
     end
   end
   return list
-end
-
-local bagsPopup
-local function RefreshBankBags()
-  local p = bagsPopup
-  if not p or not p:IsShown() then return end
-  local list = BankBagSlots()
-  for i, d in ipairs(list) do
-    local b = p.slots[i]
-    if not b then
-      b = CreateFrame("Button", nil, p)
-      b:SetSize(36, 36)
-      b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-      b:RegisterForDrag("LeftButton")
-      b.bg = b:CreateTexture(nil, "BACKGROUND")
-      b.bg:SetAllPoints()
-      St.SlotBackground(b.bg)
-      b.icon = b:CreateTexture(nil, "ARTWORK")
-      b.icon:SetAllPoints()
-      b.count = St.Text(b, "NumberFontNormal")
-      b.count:SetPoint("BOTTOMRIGHT", -2, 2)
-      local function Pick(self) if self.data and self.data.bought then self.data.pickup() end end
-      b:SetScript("OnClick", Pick)
-      b:SetScript("OnDragStart", Pick)
-      b:SetScript("OnReceiveDrag", Pick)
-      -- a bag shows its own tooltip, a slot not bought yet says so, an empty bought one says nothing
-      b:SetScript("OnEnter", function(self)
-        if self.data.bought and not self.data.hasBag then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if self.data.hasBag then self.data.tooltip(self) else GameTooltip:SetText(T.NOT_PURCHASED, 0.62, 0.62, 0.62) end
-        GameTooltip:Show()
-      end)
-      b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-      p.slots[i] = b
-    end
-    b.data = d
-    b.icon:SetTexture(d.icon)
-    b.icon:SetShown(d.icon ~= nil)
-    b.bg:SetDesaturated(not d.bought)
-    b:SetAlpha(d.bought and 1 or 0.4)
-    b.count:SetText(d.free or "")
-    b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", p, "TOPLEFT", 10 + (i - 1) * 43, -10)
-    b:Show()
-  end
-  for i = #list + 1, #p.slots do p.slots[i]:Hide() end
-  p:SetSize(math.max(1, #list) * 43 + 13, 56)
-end
-
-local function ToggleBankBags(win)
-  if not bagsPopup then
-    local p = CreateFrame("Frame", nil, win.frame)
-    p:SetFrameLevel(win.frame:GetFrameLevel() + 60)
-    p:EnableMouse(true)
-    local bg = p:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.04, 0.035, 0.03, 0.97)
-    p.slots = {}
-    p:Hide()
-    p:SetScript("OnShow", RefreshBankBags)
-    bagsPopup = p
-  end
-  if bagsPopup:IsShown() then bagsPopup:Hide(); return end
-  bagsPopup:ClearAllPoints()
-  bagsPopup:SetPoint("BOTTOMRIGHT", win.frame, "TOPRIGHT", 0, 4)
-  bagsPopup:Show()
 end
 
 ---------------------------------------------------------------- the window
@@ -169,14 +99,15 @@ local function MakeBank()
     defaultPosition = { point = "TOPLEFT", x = 40, y = -100 },
     buttons = function(win, add, f)
       MakeBuyButton(win, add, f)
+      win.bagSlots = ns.BagSlots(win, BankBagSlots)
       local bb = add(St.RoundButton(f, "Interface\\Icons\\INV_Misc_Bag_10", T.BTN_BANK_BAGS))
-      bb:SetScript("OnClick", function() ToggleBankBags(win) end)
+      bb:SetScript("OnClick", function() win.bagSlots:SetShown(not win.bagSlots:IsShown()) end)
     end,
     onLabelClick = function(win, group) ns.MoveGroup(win, group) end,
     labelHint = function() return T.CLICK_TO_BAGS end,
-    onClose = function()
+    onClose = function(win)
       ns.StopMoveGroup()
-      if bagsPopup then bagsPopup:Hide() end
+      win.bagSlots:Hide()
       if ns.bankOpen then
         if C_Bank and C_Bank.CloseBankFrame then C_Bank.CloseBankFrame() elseif CloseBankFrame then CloseBankFrame() end
       end
@@ -235,7 +166,7 @@ ns.On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
 end)
 
 local function UpdateBank()
-  if ns.bank:IsShown() then ns.bank:Update(); RefreshBankBags() end
+  if ns.bank:IsShown() then ns.bank:Update(); ns.bank.bagSlots.Refresh() end
 end
 local function BankChanged()
   if ns.active and ns.bank and ns.bank:IsShown() then ns.NextFrame("bank", UpdateBank) end

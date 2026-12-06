@@ -153,14 +153,16 @@ local function Wipe(t)
 end
 
 -- Everything as a new player has it, with the bags as they were at the start: nothing saved, the standard
--- profile and no other, no fight, no vendor, no bank, no key held, nothing under the pointer, no question
--- and no list open, no EllesmereUI, the settings window closed; the bag open (opened anew, so laid out anew).
+-- profile and no other, the default theme, no fight, no vendor, no bank, no key held, nothing under the
+-- pointer, no question and no list open, no EllesmereUI, the settings window closed; the bag open (opened
+-- anew, so laid out anew).
 function K.Reset()
   local ns = K.NS()
   A_Admin.SetInCombat(false)
   A_Admin.SetAltKeyDown(false)
   A_Admin.SetShiftKeyDown(false)
   SC_SIM.EllesmereUI(false)
+  ns.UseTheme(ns.DEFAULTS.theme)
   A_Admin.SetMouseOverFrame(nil)
   GameTooltip:Hide()
   if ShelfControlSettings and ShelfControlSettings:IsShown() then ShelfControlSettings:Hide() end
@@ -179,6 +181,14 @@ function K.Reset()
   ns.UseProfile(ns.STANDARD)
   K.OpenBag()
   return ns.bag
+end
+
+-- A second theme beside the add-on's own, for the cases about the choice of a theme: a name and nothing
+-- else, so it takes nothing from any add-on. Registered at the first call; its id.
+function K.OtherTheme()
+  local ns = K.NS()
+  if not ns.THEME_NAMES.Plain then ns.RegisterTheme("Plain", { name = "Plain" }) end
+  return "Plain"
 end
 
 -- The item buttons a window shows now, by slot: ["bag:slot"] = the cell's frame (its .button is the game's

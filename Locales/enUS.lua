@@ -4,7 +4,6 @@ ns.LOCALES = ns.LOCALES or {}
 
 ns.LOCALES.enUS = {
   NAME = "Shelf Control",
-  CREDIT = "The look follows EllesmereUI by Ellesmere.",
   PAGE_BAG = "Bag",
   PAGE_BANK = "Bank",
   PAGE_GROUPS = "Groups",
@@ -64,6 +63,7 @@ ns.LOCALES.enUS = {
   -- what a built-in group takes (page «Groups»): the text follows «What goes here: »
 
   -- buttons and tooltips
+  BTN_BAGS = "Bags",
   BTN_KEYS = "Keyring",
   BTN_SELL = "Sell all to vendor",
   BTN_MERGE = "Grouping of identical items",
@@ -141,9 +141,8 @@ ns.LOCALES.enUS = {
   OPT_BG_OPACITY = "Background opacity",
   OPT_GROUP_GAP = "Space between groups",
   OPT_COUNT_SIZE = "Number size",
-  OPT_COUNT_FONT = "Number font",
-  OPT_FONT_GAME = "Game font",
-  OPT_FONT_EUI = "EllesmereUI font",
+  OPT_THEME = "Theme",
+  OPT_THEME_RELOAD = "The theme changes after the interface is reloaded.",
   OPT_LANGUAGE = "Language",
   OPT_LANGUAGE_AUTO = "As in the game",
   OPT_LANGUAGE_RELOAD = "The language changes after the interface is reloaded.",

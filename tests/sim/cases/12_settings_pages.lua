@@ -469,7 +469,28 @@ test("the bank's own settings are idle while it is in step with the bag, and its
   assertEquals(11, cols.get())
 end)
 
-test("the key of the windows' extras is a setting: Alt until the player picks Ctrl, and the font of EllesmereUI is offered only to a player who has it", function()
+test("the theme is picked from the registered themes, the first one until the player picks another; the choice is the account's and asks to reload", function()
+  K.Reset()
+  local other = K.OtherTheme()
+  local theme = Find(Page("bag"), T.OPT_THEME, "choice")
+  assertEquals("EllesmereUI", theme.values.EllesmereUI)
+  assertEquals("EllesmereUI", theme.order[1])
+  assertEquals("EllesmereUI", theme.get())
+  assertEquals("Plain", theme.values[other])
+  local ui, asked = ns.SettingsUI, nil
+  local confirm = ui.Confirm
+  ui.Confirm = function(q) asked = q end                -- the answer would reload the interface
+  local ok, err = pcall(theme.set, other)
+  ui.Confirm = confirm
+  if not ok then error(err, 0) end
+  assertEquals(other, ShelfControlDB.settings.theme)
+  assertEquals(other, theme.get())
+  assertEquals(T.OPT_THEME_RELOAD, asked.text)
+  assertEquals(T.OPT_RELOAD, asked.yes)
+  assertEquals("EllesmereUI", ns.theme)                 -- in use until the interface is loaded again
+end)
+
+test("the key of the windows' extras is a setting: Alt until the player picks Ctrl", function()
   K.Reset()
   local rows = Page("bag")
   local key = Find(rows, T.OPT_MOD, "choice")
@@ -479,8 +500,4 @@ test("the key of the windows' extras is a setting: Alt until the player picks Ct
   key.set("CTRL")
   assertFalse(ns.ModDown())
   A_Admin.SetAltKeyDown(false)
-  local font = Find(rows, T.OPT_COUNT_FONT, "choice")
-  assertEquals(1, #font.order)
-  SC_SIM.EllesmereUI(true)
-  assertEquals(2, #Find(Page("bag"), T.OPT_COUNT_FONT, "choice").order)
 end)

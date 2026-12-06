@@ -25,7 +25,8 @@ end
 
 -- A setting changed (key: which one, nil: any of them). ns.SetOpt calls this.
 function ns.OnSettingChanged(key)
-  if key == "language" then return end     -- the texts change when the interface is loaded again
+  -- the texts and the look change when the interface is loaded again
+  if key == "language" or key == "theme" then return end
   if key == "bagColors" or key == "bgOpacity" then   -- changes many times while it is being picked: no new layout
     for _, w in ipairs(ns.windows or {}) do
       if w:IsShown() then
@@ -468,7 +469,7 @@ function ns.AddProfile(name, clean)
   saved.profileSeq = (tonumber(saved.profileSeq) or 0) + 1
   local id = "p" .. saved.profileSeq
   local p = { name = ok, settings = clean and {} or Copy(ns.db.settings), rules = clean and {} or Copy(ns.db.rules) }
-  p.settings.language = nil
+  p.settings.language, p.settings.theme = nil, nil
   saved.profiles[id] = p
   ns.SwitchProfile(id)
   return id
@@ -550,13 +551,13 @@ end
 -- Every setting back to its default (the panel's Reset button): the switches and sizes, the order and
 -- visibility of groups, the footer, what is folded, the places and locks of the windows. What the player
 -- made stays: his groups and sections, their words, item types, conditions and names, his moves, pins
--- and stock levels - and the language.
+-- and stock levels - and the language and the theme.
 function ns.ResetSettings()
   local s = ns.db.settings
   local keep = { customGroups = s.customGroups, customSeq = s.customSeq, groupFilters = s.groupFilters,
                  groupTypes = s.groupTypes, conditionGroups = s.conditionGroups, customSections = s.customSections,
                  sectionSeq = s.sectionSeq, groupSections = s.groupSections,
-                 groupNames = s.groupNames, sectionNames = s.sectionNames, language = s.language }
+                 groupNames = s.groupNames, sectionNames = s.sectionNames, language = s.language, theme = s.theme }
   Wipe(s)
   for k, v in pairs(keep) do s[k] = v end
   Wipe(ns.db.locked)

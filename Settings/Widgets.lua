@@ -3,7 +3,6 @@
 -- button, a scroll bar and the dialog. None of them knows a setting: the window (Settings\Window.lua) binds them.
 local _, ns = ...
 local St, T = ns.Style, ns.L
-local UI = St.UI
 local Kit = {}
 ns.SettingsKit = Kit
 
@@ -21,7 +20,7 @@ end
 
 -- A thin line around a frame.
 function Kit.Edge(f, c)
-  c = c or UI.edge
+  c = c or St.UI.edge
   for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" },
                           { "TOPRIGHT", "BOTTOMRIGHT" } }) do
     local t = f:CreateTexture(nil, "BORDER")
@@ -35,7 +34,7 @@ end
 local function Hover(f)
   local hl = f:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints()
-  hl:SetColorTexture(UI.hover[1], UI.hover[2], UI.hover[3], UI.hover[4])
+  hl:SetColorTexture(St.UI.hover[1], St.UI.hover[2], St.UI.hover[3], St.UI.hover[4])
   return hl
 end
 
@@ -44,13 +43,13 @@ end
 function Kit.Button(parent, quiet)
   local b = CreateFrame("Button", nil, parent)
   b:SetHeight(Kit.CONTROL_H)
-  b.text = St.Text(b, "GameFontHighlightSmall", quiet and UI.dim or UI.text)
+  b.text = St.Text(b, "GameFontHighlightSmall", quiet and St.UI.dim or St.UI.text)
   b.text:SetPoint("CENTER")
   if quiet then
-    b:SetScript("OnEnter", function(self) self.text:SetTextColor(UI.accent[1], UI.accent[2], UI.accent[3]) end)
-    b:SetScript("OnLeave", function(self) self.text:SetTextColor(UI.dim[1], UI.dim[2], UI.dim[3]) end)
+    b:SetScript("OnEnter", function(self) self.text:SetTextColor(St.UI.accent[1], St.UI.accent[2], St.UI.accent[3]) end)
+    b:SetScript("OnLeave", function(self) self.text:SetTextColor(St.UI.dim[1], St.UI.dim[2], St.UI.dim[3]) end)
   else
-    Kit.Fill(b, UI.field)
+    Kit.Fill(b, St.UI.field)
     Kit.Edge(b)
     Hover(b)
   end
@@ -65,7 +64,7 @@ end
 function Kit.Switch(parent)
   local s = CreateFrame("Frame", nil, parent)
   s:SetSize(34, 16)
-  s.bg = Kit.Fill(s, UI.field)
+  s.bg = Kit.Fill(s, St.UI.field)
   Kit.Edge(s)
   s.knob = s:CreateTexture(nil, "ARTWORK")
   s.knob:SetSize(13, 10)
@@ -73,12 +72,12 @@ function Kit.Switch(parent)
     self.knob:ClearAllPoints()
     if on then
       self.knob:SetPoint("RIGHT", -3, 0)
-      self.knob:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 1)
-      self.bg:SetColorTexture(UI.on[1], UI.on[2], UI.on[3], 1)
+      self.knob:SetColorTexture(St.UI.accent[1], St.UI.accent[2], St.UI.accent[3], 1)
+      self.bg:SetColorTexture(St.UI.on[1], St.UI.on[2], St.UI.on[3], 1)
     else
       self.knob:SetPoint("LEFT", 3, 0)
-      self.knob:SetColorTexture(UI.dim[1], UI.dim[2], UI.dim[3], 1)
-      self.bg:SetColorTexture(UI.field[1], UI.field[2], UI.field[3], 1)
+      self.knob:SetColorTexture(St.UI.dim[1], St.UI.dim[2], St.UI.dim[3], 1)
+      self.bg:SetColorTexture(St.UI.field[1], St.UI.field[2], St.UI.field[3], 1)
     end
   end
   return s
@@ -106,15 +105,15 @@ function Kit.Slider(parent)
   track:SetHeight(4)
   track:SetPoint("LEFT")
   track:SetPoint("RIGHT")
-  track:SetColorTexture(UI.edge[1], UI.edge[2], UI.edge[3], 1)
+  track:SetColorTexture(St.UI.edge[1], St.UI.edge[2], St.UI.edge[3], 1)
   s.fill = s:CreateTexture(nil, "BORDER")
   s.fill:SetHeight(4)
   s.fill:SetPoint("LEFT")
-  s.fill:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 0.7)
+  s.fill:SetColorTexture(St.UI.accent[1], St.UI.accent[2], St.UI.accent[3], 0.7)
   s.knob = s:CreateTexture(nil, "ARTWORK")
   s.knob:SetSize(8, 16)
-  s.knob:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 1)
-  s.value = St.Text(s, "GameFontHighlightSmall", UI.text)
+  s.knob:SetColorTexture(St.UI.accent[1], St.UI.accent[2], St.UI.accent[3], 1)
+  s.value = St.Text(s, "GameFontHighlightSmall", St.UI.text)
   s.value:SetPoint("LEFT", s, "RIGHT", 8, 0)
   function s:Setup(min, max, step, onChange)
     self.min, self.max, self.step, self.onChange = min, max, step, onChange
@@ -157,9 +156,9 @@ function Kit.ScrollBar(parent)
   bar:SetWidth(5)
   local track = bar:CreateTexture(nil, "BACKGROUND")
   track:SetAllPoints()
-  track:SetColorTexture(UI.edge[1], UI.edge[2], UI.edge[3], 0.3)
+  track:SetColorTexture(St.UI.edge[1], St.UI.edge[2], St.UI.edge[3], 0.3)
   bar.thumb = bar:CreateTexture(nil, "ARTWORK")
-  bar.thumb:SetColorTexture(UI.dim[1], UI.dim[2], UI.dim[3], 0.75)
+  bar.thumb:SetColorTexture(St.UI.dim[1], St.UI.dim[2], St.UI.dim[3], 0.75)
   bar.range, bar.h = 0, 1
   -- height: of the bar itself; view: how much is seen, all: how much there is, at: how far it is scrolled
   function bar:Set(height, view, all, at)
@@ -205,7 +204,7 @@ function Kit.Input(parent)
   box:SetFontObject("GameFontHighlightSmall")
   box:SetJustifyH("LEFT")
   box:SetTextInsets(7, 7, 0, 0)
-  Kit.Fill(box, UI.field)
+  Kit.Fill(box, St.UI.field)
   Kit.Edge(box)
   box.hint = St.Text(box, "GameFontDisableSmall")
   box.hint:SetPoint("LEFT", 7, 0)
@@ -275,10 +274,10 @@ end
 function Kit.Drop(parent)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(Kit.CONTROL_W, Kit.CONTROL_H)
-  Kit.Fill(b, UI.field)
+  Kit.Fill(b, St.UI.field)
   Kit.Edge(b)
   Hover(b)
-  b.text = St.Text(b, "GameFontHighlightSmall", UI.text)
+  b.text = St.Text(b, "GameFontHighlightSmall", St.UI.text)
   b.text:SetPoint("LEFT", 8, 0)
   b.text:SetPoint("RIGHT", -20, 0)
   b.text:SetJustifyH("LEFT")
@@ -288,7 +287,7 @@ function Kit.Drop(parent)
   b.arrow:SetSize(10, 10)
   b.arrow:SetPoint("RIGHT", -6, 0)
   b.arrow:SetRotation(-math.pi / 2)
-  b.arrow:SetVertexColor(UI.dim[1], UI.dim[2], UI.dim[3])
+  b.arrow:SetVertexColor(St.UI.dim[1], St.UI.dim[2], St.UI.dim[3])
   return b
 end
 
@@ -307,7 +306,7 @@ local function MenuRow(m, i)
   r.box = CreateFrame("Frame", nil, r)
   r.box:SetSize(12, 12)
   r.box:SetPoint("LEFT", 8, 0)
-  Kit.Fill(r.box, UI.field)
+  Kit.Fill(r.box, St.UI.field)
   Kit.Edge(r.box)
   r.tick = r.box:CreateTexture(nil, "ARTWORK")
   r.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
@@ -315,7 +314,7 @@ local function MenuRow(m, i)
   r.tick:SetPoint("CENTER")
   r.icon = r:CreateTexture(nil, "ARTWORK")
   r.icon:SetSize(14, 14)
-  r.text = St.Text(r, "GameFontHighlightSmall", UI.text)
+  r.text = St.Text(r, "GameFontHighlightSmall", St.UI.text)
   r.text:SetJustifyH("LEFT")
   r.text:SetWordWrap(false)
   r.text:SetPoint("RIGHT", -8, 0)
@@ -340,7 +339,7 @@ local function MakeMenu()
   m:SetFrameLevel(catcher:GetFrameLevel() + 5)
   m:EnableMouse(true)
   m:EnableMouseWheel(true)
-  Kit.Fill(m, UI.menu)
+  Kit.Fill(m, St.UI.menu)
   Kit.Edge(m)
   m.catcher, m.rows, m.offset, m.query = catcher, {}, 0, ""
   m.search = Kit.Input(m)
@@ -401,7 +400,7 @@ local function MakeMenu()
         r.text:SetPoint("LEFT", x, 0)
         r.text:SetPoint("RIGHT", -8, 0)
         r.text:SetText(row.text or "")
-        local c = (row.header and UI.dim) or (row.picked and UI.accent) or UI.text
+        local c = (row.header and St.UI.dim) or (row.picked and St.UI.accent) or St.UI.text
         r.text:SetTextColor(c[1], c[2], c[3])
         r:EnableMouse(not row.header)
       end
@@ -460,11 +459,11 @@ function Kit.Dialog(owner)
   d:SetWidth(400)
   d:SetPoint("CENTER")
   d:EnableMouse(true)
-  Kit.Fill(d, UI.menu)
+  Kit.Fill(d, St.UI.menu)
   Kit.Edge(d)
   d.title = St.Text(d, St.FONT, St.GOLD)
   d.title:SetPoint("TOPLEFT", 16, -14)
-  d.text = St.Text(d, "GameFontHighlight", UI.text)
+  d.text = St.Text(d, "GameFontHighlight", St.UI.text)
   d.text:SetPoint("TOPLEFT", 16, -38)
   d.text:SetWidth(368)
   d.text:SetJustifyH("LEFT")

@@ -1,6 +1,5 @@
 -- Core: the namespace every file shares, chat, events, start-up, the slash command.
--- A bag add-on of its own: it needs no other add-on. Its look follows EllesmereUI (UI\Style.lua); it is
--- not the EllesmereUI author's "EllesmereUI Bags" module.
+-- A bag add-on of its own: it needs no other add-on.
 local ADDON, ns = ...
 local L = ns.L
 ns.ADDON = ADDON

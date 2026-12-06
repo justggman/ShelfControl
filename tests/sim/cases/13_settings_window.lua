@@ -43,7 +43,6 @@ test("the slash command opens the settings window on the page «Bag» and closes
   assertTrue(win:IsShown())
   assertNotNil(K.HasText(win, T.OPT_ITEMS))
   assertNotNil(K.HasText(win, T.OPT_MERGE))
-  assertNotNil(K.HasText(win, T.CREDIT))
   assertEquals("Shelf Control", win.title:GetText())
   SlashCmdList.SHELFCONTROL("")
   assertFalse(win:IsShown())
