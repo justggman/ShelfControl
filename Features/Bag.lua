@@ -218,6 +218,12 @@ local function BagsChanged()
   if ns.KeyringShown() then ns.RefreshKeyring() end
   ns.bag.bagSlots.Refresh()
 end
+-- A fight begins. The game sends this while buttons can still be moved: a bag that is not open is laid
+-- out now, hidden, so that opened in the fight it shows the items. In a fight no layout can be made
+-- (W:Relayout), and a bag not opened since the login stayed empty.
+ns.On("PLAYER_REGEN_DISABLED", function()
+  if ns.active and ns.bag and not ns.bag:IsShown() then ns.bag:Relayout() end
+end)
 -- (BAG_CONTAINER_UPDATE: a bag was put into a bag slot or taken out)
 for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BAG_CONTAINER_UPDATE" }) do
   ns.On(e, function() if ns.active and ns.bag then ns.NextFrame("bags", BagsChanged) end end)

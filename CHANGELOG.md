@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4
+
+- The bag opened in a fight shows its items even when it was not opened since the login: it is laid out as the fight begins.
+
 ## 0.7.3
 
 - An item of the type «Quest» goes to «Quest items» while a quest in the log asks for it (its name in the quest's objectives), and to «Miscellaneous» after.

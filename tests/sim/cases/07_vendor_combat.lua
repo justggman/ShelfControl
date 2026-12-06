@@ -142,3 +142,22 @@ async_test("an item that comes in a fight is drawn in its group when the fight e
     end)
   end)
 end)
+
+-- Seen in the game: the bag opened in a fight was empty when it had not been opened since the login,
+-- so a potion could not be drunk from it.
+test("a bag first opened in a fight shows its items: it was laid out as the fight began", function()
+  local bag = K.Reset()
+  local expected = #K.BagButtons()
+  K.CloseBag()
+  bag.lay = nil                                  -- not opened since the login: nothing laid out
+  for _, h in ipairs(bag.pool) do h:Hide(); h.cell = nil end
+  A_Admin.FireEvent("PLAYER_REGEN_DISABLED")     -- comes while buttons can still be moved
+  A_Admin.SetInCombat(true)
+  K.OpenBag()
+  local shown = #K.BagButtons()
+  A_Admin.SetInCombat(false)
+  A_Admin.FireEvent("PLAYER_REGEN_ENABLED")
+  K.Run()
+  assertTrue(ShelfControlBag:IsShown())
+  assertEquals(expected, shown)
+end)
