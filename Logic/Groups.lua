@@ -178,10 +178,11 @@ local BIND_ON_EQUIP, BIND_QUEST = 2, 4
 -- What an item is besides its type, checked before the type in this order (text «cond.<id>»). Each
 -- sends the item to the group it came with, until the player moves it to another one:
 --   camp, tools, open   what the item is for (Data\ItemUses.lua)
---   quest               bound to a quest, or marked in its bag slot as a quest item or the start of a
---                       quest (the game's gold border or «!»). Only these go to «Quest items»: what the
---                       game files under quests but marks as nothing (a leftover, a key) is not for a quest
---                       now and goes by its type to «Miscellaneous»
+--   quest               bound to a quest, marked in its bag slot as a quest item or the start of a quest
+--                       (the game's gold border or «!»), or of the type «Quest» and asked for by a quest in
+--                       the log (its name in an objective). Only these go to «Quest items»: what the game
+--                       files under quests and no quest of the log needs (a leftover, a key) goes by its
+--                       type to «Miscellaneous»
 --   noprice             grey without a vendor price, not a weapon or armor: never junk
 --   junk                grey with a vendor price
 --   boe                 a weapon or a piece of armor of green quality or better that binds when equipped
@@ -218,9 +219,9 @@ function G.TypeGroup(key)
   return G.DefaultTypeGroup(key)
 end
 
--- it: { id, cls, sub, q, sell, bind, quest, slotless } - class and subclass, quality, vendor price in
--- copper, bind type, whether the bag slot says it is a quest item, and whether a weapon or a piece of
--- armor has no slot to wear it in.
+-- it: { id, cls, sub, q, sell, bind, quest, needed, slotless } - class and subclass, quality, vendor price
+-- in copper, bind type, whether the bag slot says it is a quest item, whether a quest in the log asks for
+-- it, and whether a weapon or a piece of armor has no slot to wear it in.
 -- Returns the group the item's conditions and type give it, and what decided: "cond" and the
 -- condition's id, or "type" and the type's key.
 local function Base(it)
@@ -231,7 +232,7 @@ local function Base(it)
   local cg = condGroup
   if use == "camp" then return cg.camp, "cond", "camp" end
   if use == "tools" then return cg.tools, "cond", "tools" end
-  if it.bind == BIND_QUEST or it.quest then return cg.quest, "cond", "quest" end
+  if it.bind == BIND_QUEST or it.quest or (it.needed and c == QUESTITEM) then return cg.quest, "cond", "quest" end
   if use == "open" then return cg.open, "cond", "open" end
   if q == 0 and c ~= QUESTITEM then
     if sell > 0 then return cg.junk, "cond", "junk" end

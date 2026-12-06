@@ -107,6 +107,21 @@ C_Container.GetContainerItemQuestInfo = function(bag, slot)
            isActive = it and it.questActive or false }
 end
 C_Container.GetContainerItemCooldown = function() return 0, 0, 0 end
+
+-- The quest log: SC_SIM.quests = { { id = quest id, objectives = { { type, text } } } }, empty at first.
+SC_SIM.quests = {}
+C_QuestLog = C_QuestLog or {}
+C_QuestLog.GetNumQuestLogEntries = function() return #SC_SIM.quests, #SC_SIM.quests end
+C_QuestLog.GetInfo = function(i)
+  local q = SC_SIM.quests[i]
+  return q and { questID = q.id, isHeader = false } or nil
+end
+C_QuestLog.GetQuestObjectives = function(id)
+  for _, q in ipairs(SC_SIM.quests) do
+    if q.id == id then return q.objectives end
+  end
+  return {}
+end
 local BAG_NAMES = { [0] = "Backpack", [32] = "Herb Pouch", [64] = "Enchanted Mageweave Pouch", [4] = "Soul Pouch" }
 C_Container.GetBagName = function(bag)
   if bag == 0 then return BAG_NAMES[0] end

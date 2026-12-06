@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3
+
+- An item of the type «Quest» goes to «Quest items» while a quest in the log asks for it (its name in the quest's objectives), and to «Miscellaneous» after.
+
 ## 0.7.2
 
 - Stacks of one item are one cell again after the bank: closing the bank window no longer waits for the game to say the bank closed.

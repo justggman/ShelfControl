@@ -213,3 +213,23 @@ test("an item that starts a quest not taken yet shows «!», as in the game's ow
   assertEquals(bang, mark)
   assertEquals(border, taken)
 end)
+
+-- The game names no item in a quest's objective, only its text: «Мягкий пушистый хвост: 2/5».
+async_test("an item of the type «Quest» goes to «Quest items» while a quest in the log asks for it", function(done)
+  SC_SIM.quests = { { id = 1, objectives = { { type = "item", text = "Мягкий пушистый хвост: 2/5" },
+                                             { type = "monster", text = "Ключ Ламоры: 0/1" } } } }
+  A_Admin.FireEvent("QUEST_LOG_UPDATE")
+  local bag = K.Reset()
+  local group = {}
+  for _, h in pairs(K.Holders(bag)) do group[h.cell.itemID] = h.cell.group end
+  SC_SIM.quests = {}
+  A_Admin.FireEvent("QUEST_LOG_UPDATE")
+  bag = K.Reset()
+  local after = {}
+  for _, h in pairs(K.Holders(bag)) do after[h.cell.itemID] = h.cell.group end
+  done(function()
+    assertEquals("quest", group[4582])     -- asked for
+    assertEquals("misc", group[268520])    -- named only in an objective that is not an item
+    assertEquals("misc", after[4582])      -- the quest is gone from the log
+  end)
+end)

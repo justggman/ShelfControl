@@ -99,6 +99,10 @@ for it in pool:
 check(f"groups: {len(pool)} items of the study match the reference rules", not bad, "; ".join(bad[:4]))
 check("groups: grey without a price is «Miscellaneous», never for the vendor",
       G.BaseGroup(ltable(lua, dict(id=1, cls=15, sub=0, q=0, sell=0))) == "misc")
+check("groups: an item of the type «Quest» is a quest item only while a quest in the log asks for it",
+      G.BaseGroup(ltable(lua, dict(id=4582, cls=12, sub=0, q=1, sell=745, needed=True))) == "quest"
+      and G.BaseGroup(ltable(lua, dict(id=4582, cls=12, sub=0, q=1, sell=745))) == "misc"
+      and G.BaseGroup(ltable(lua, dict(id=2589, cls=7, sub=5, q=1, sell=13, needed=True))) == "cloth")
 check("groups: grey with a price is for the vendor", G.BaseGroup(ltable(lua, dict(id=1, cls=15, sub=0, q=0, sell=5))) == "vendor")
 check("groups: a grey thing without a price that can be worn is gear, not a quest item",
       G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=1, q=0, sell=0, bind=1))) == "gear"

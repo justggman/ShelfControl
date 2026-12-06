@@ -314,7 +314,7 @@ function W:Merging() return self.opts.merge ~= nil and self.opts.merge() and tru
 -- What the group rules look at in an item (Logic\Groups.lua).
 local function RuleItem(st)
   return { id = st.itemID, cls = st.cls, sub = st.sub, q = st.q, sell = st.sell, bind = st.bind, quest = st.quest,
-           slotless = st.slotless, name = st.name }
+           needed = st.needed, slotless = st.slotless, name = st.name }
 end
 
 -- Reads the bags of this window and works out each stack's group: baseGroup by the built-in rules,
