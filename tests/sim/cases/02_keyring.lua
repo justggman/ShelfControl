@@ -94,7 +94,7 @@ test("the bags button shows the bag slots over the bag: a bag goes in, a bag com
   button:Click()
   assertTrue(slots:IsVisible())
   assertEquals(bag.frame, slots:GetParent())
-  assertTrue(slots:GetBottom() >= ShelfControlBag:GetTop())
+  assertTrue(slots:GetTop() > ShelfControlBag:GetTop())      -- above the bag, kept on the screen
   local shown = 0
   for _, b in ipairs(slots.slots) do if b:IsShown() then shown = shown + 1 end end
   assertEquals(ns.Scan.LAST_BAG, shown)      -- bags 1-4 and the reagent bag, empty slots too

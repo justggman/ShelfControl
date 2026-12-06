@@ -9,7 +9,7 @@ _Screenshots will be added here._
 
 ## What it does
 
-- **One window, fixed groups.** Items are sorted into small groups (Potions, Food and drink, Herbs, Metal and stone, Cooking, Recipes, Quest items, Tools, Camp, Chests, For the vendor...) inside sections (Consumables, Crafting, Sell...). A group goes by what the item is for: the game's item class and subclass, the profession whose recipes use a reagent, and the game's own data on tools and camp items (to the game the Philosopher's Stone is armor; here it is a tool). Empty groups are not drawn.
+- **One window, fixed groups.** Items are sorted into small groups (Potions, Food and drink, Herbs, Metal and stone, Cooking, Recipes, Quest items, Tools, Camp, Chests, For the vendor...) inside sections (Consumables, Crafting, Junk...). A group goes by what the item is for: the game's item class and subclass, the profession whose recipes use a reagent, and the game's own data on tools and camp items (to the game the Philosopher's Stone is armor; here it is a tool). Empty groups are not drawn.
 - **Nothing moves while the bag is open.** A used-up stack leaves an empty place; new loot goes into the one reserve cell at the end of its group. The bag is sorted anew every time it opens.
 - **Identical items are grouped.** All stacks of an item show as one cell with their sum. While the bank, a trade, the mailbox or the auction house is open, every stack has its own cell, so you can hand over a part or split a stack. The round button on the bag switches it at any time.
 - **Collapse what you do not need.** Click a section header or a group label: only its name and the number of its items stay.

@@ -2,7 +2,9 @@
 as fine_group of the design study (build_bagdata.py, 2026-12-04) without its item lists of one player;
 since 0.4.0 they go by what an item is for: `use` is the item's entry in Data/ItemUses.lua (generated
 from the game's tables), the rest is the game's item class and subclass. Since 0.6.0 what an item is
-(for the camp, a tool, a quest item, with loot inside, grey) is asked before its type."""
+(for the camp, a tool, a quest item, with loot inside, grey) is asked before its type. Since 0.7.2 only
+what the game marks for a quest is a quest item: the type «Quest» alone, and grey without a price, are
+«Разное»."""
 TRADE = {1: "Детали", 5: "Ткань", 6: "Кожа", 7: "Металл и камень", 8: "Для готовки", 9: "Травы", 10: "Стихии",
          12: "Для наложения чар"}
 def fine_group(it, use=None):
@@ -14,9 +16,8 @@ def fine_group(it, use=None):
     if use == "open": return ("Прочее", "Сундуки")
     if q == 0 and c != 12:
         if sell > 0: return ("Продать", "Торговцу")
-        if c not in (2, 4): return ("Задания", "Задания")       # grey but unsellable: never junk
+        if c not in (2, 4): return ("Прочее", "Разное")         # grey but unsellable: never junk
     if c == 13 or (c == 2 and s in (14, 20)): return ("Инструменты", "Инструменты")
-    if c == 12: return ("Задания", "Задания")
     if c == 0 and s == 1: return ("Расходники", "Зелья")
     if c == 0 and (s in (2, 3)): return ("Расходники", "Эликсиры и усиления")
     if c == 0 and s == 5: return ("Расходники", "Еда и питьё")

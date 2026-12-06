@@ -102,7 +102,9 @@ end
 C_Container.GetContainerItemQuestInfo = function(bag, slot)
   local s = content[bag] and content[bag][slot]
   local it = s and DATA.items[s.id]
-  return { isQuestItem = it and it.quest or false, questID = nil, isActive = false }
+  -- questStart, questActive: set by a case (the bag data has no quest that an item starts)
+  return { isQuestItem = it and it.quest or false, questID = it and it.questStart or nil,
+           isActive = it and it.questActive or false }
 end
 C_Container.GetContainerItemCooldown = function() return 0, 0, 0 end
 local BAG_NAMES = { [0] = "Backpack", [32] = "Herb Pouch", [64] = "Enchanted Mageweave Pouch", [4] = "Soul Pouch" }

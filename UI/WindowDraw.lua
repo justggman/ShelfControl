@@ -219,7 +219,11 @@ function W:Paint()
           if CooldownFrame_Set then CooldownFrame_Set(btn.Cooldown, s, d, e) end
         end
         if btn.IconQuestTexture then
-          if st.quest then
+          -- as the game's own bag: «!» on an item that starts a quest not taken yet, the gold border on the rest
+          if st.start then
+            btn.IconQuestTexture:SetTexture(TEXTURE_ITEM_QUEST_BANG or "Interface\\ContainerFrame\\UI-Icon-QuestBang")
+            btn.IconQuestTexture:Show()
+          elseif st.quest then
             btn.IconQuestTexture:SetTexture(TEXTURE_ITEM_QUEST_BORDER or "Interface\\ContainerFrame\\UI-Icon-QuestBorder")
             btn.IconQuestTexture:Show()
           else

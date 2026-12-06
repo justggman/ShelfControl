@@ -107,6 +107,28 @@ async_test("walking away from the banker closes the bank for the add-on: the sta
   end)
 end)
 
+-- Seen in the game after 0.7.1: the stacks stayed apart after the bank, the round button grey. Closing the
+-- bank window asked the game to close the bank and waited for its BANKFRAME_CLOSED, which does not come
+-- when the game has ended the bank already.
+async_test("closing the bank window ends the bank for the add-on, though the game says nothing more", function(done)
+  local bag = K.Reset()
+  local _, items = ByItem()
+  A_Admin.FireEvent("BANKFRAME_OPENED")
+  K.Soon(function()
+    local realClose = C_Bank and C_Bank.CloseBankFrame
+    if realClose then C_Bank.CloseBankFrame = function() end end
+    ns.bank:Close()
+    if realClose then C_Bank.CloseBankFrame = realClose end
+    K.OpenBag()
+    done(function()
+      assertFalse(ns.bankOpen)
+      assertFalse(ns.HandingOver())
+      assertEquals(items, #K.BagButtons())
+      assertFalse(bag.mergeButton.icon:IsDesaturated())
+    end)
+  end)
+end)
+
 test("the stack a merged cell stands for runs out: the cell stays where it is with what is left", function()
   local bag = K.Reset()
   local by = ByItem()

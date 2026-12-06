@@ -89,6 +89,8 @@ local function BankBagSlots()
 end
 
 ---------------------------------------------------------------- the window
+local BankClosed
+
 local function MakeBank()
   return W.New({
     key = "bank",
@@ -109,6 +111,9 @@ local function MakeBank()
       ns.StopMoveGroup()
       win.bagSlots:Hide()
       if ns.bankOpen then
+        -- the window closed is the bank closed: the game's BANKFRAME_CLOSED is not waited for, it does not
+        -- come when the game has ended the bank already, and the bag kept every stack apart after it
+        BankClosed()
         if C_Bank and C_Bank.CloseBankFrame then C_Bank.CloseBankFrame() elseif CloseBankFrame then CloseBankFrame() end
       end
     end,
@@ -140,7 +145,7 @@ ns.On("BANKFRAME_OPENED", function()
   end)
 end)
 
-local function BankClosed()
+function BankClosed()
   if not ns.active or not ns.bankOpen then return end
   ns.bankOpen = false
   ns.StopMoveGroup()

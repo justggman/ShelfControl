@@ -23,7 +23,7 @@ ns.LOCALES.enUS = {
   ["sec.quest"] = "Quests",
   ["sec.crafting"] = "Crafting",
   ["sec.class"] = "Class",
-  ["sec.sell"] = "Sell",
+  ["sec.sell"] = "Junk",
   ["sec.other"] = "Other",
   -- small groups
   ["grp.potions"] = "Potions",

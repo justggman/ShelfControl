@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.2
+
+- Stacks of one item are one cell again after the bank: closing the bank window no longer waits for the game to say the bank closed.
+- «Quest items» holds only what the game marks for a quest. Items of the type «Quest» without that mark, and grey items without a price, go to «Miscellaneous».
+- An item that starts a quest shows «!», as in the game's own bag.
+- The section «Sell» is called «Junk».
+
 ## 0.7.1
 
 First public version.

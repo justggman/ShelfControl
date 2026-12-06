@@ -107,17 +107,18 @@ function Scan.Read(bags)
       if info and info.itemID then
         local d = Scan.ItemDetails(info.itemID, info.hyperlink)
         if d.pending then pending = true end
-        local quest = false
+        local quest, start = false, false
         if C_Container.GetContainerItemQuestInfo then
           local qi = C_Container.GetContainerItemQuestInfo(bag, slot)
           quest = qi and (qi.isQuestItem or (qi.questID ~= nil)) or false
+          start = qi and qi.questID ~= nil and not qi.isActive or false   -- it starts a quest not taken yet
         end
         table.insert(stacks, {
           key = bag .. ":" .. slot, bag = bag, slot = slot, order = order,
           itemID = info.itemID, count = info.stackCount or 1, icon = info.iconFileID, link = info.hyperlink,
           q = info.quality or d.q or 1, locked = info.isLocked, noValue = info.hasNoValue,
           name = d.name or ("#" .. info.itemID), ilvl = d.ilvl, sell = d.sell or 0, cls = d.cls, sub = d.sub,
-          bind = d.bind, quest = quest, slotless = d.slotless, special = special, btype = btype, family = family,
+          bind = d.bind, quest = quest, start = start, slotless = d.slotless, special = special, btype = btype, family = family,
           bagKind = kind,
           typeName = d.typeName, subName = d.subName, stackable = (d.maxStack or 1) > 1,
         })

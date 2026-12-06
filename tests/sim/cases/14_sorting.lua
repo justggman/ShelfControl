@@ -173,3 +173,43 @@ test("the question's buttons are in the add-on's language, not the game's", func
   assertEquals(ns.LOCALES.ruRU.MOVE_ONE, one)
   assertEquals(ns.LOCALES.ruRU.MOVE_ALL, all)
 end)
+
+-- He asked for it: «в задания только активное». The tail and the key are of the game's type «Quest», but
+-- the game marks neither (no gold border): no quest needs them now.
+test("only what the game marks for a quest is in «Quest items»", function()
+  local bag = K.Reset()
+  local group = {}
+  for _, h in pairs(K.Holders(bag)) do group[h.cell.itemID] = h.cell.group end
+  assertEquals("misc", group[4582])      -- Soft Bushy Tail: the type «Quest», with a vendor price
+  assertEquals("misc", group[268520])    -- a key of that type, bound when picked up
+  assertEquals("quest", group[3248])     -- bound to a quest
+end)
+
+-- Seen in the game: a necklace that starts a quest had no «!», though a click offered the quest.
+test("an item that starts a quest not taken yet shows «!», as in the game's own bag", function()
+  local item = SC_SIM_BAGDATA.items[5825]
+  item.questStart = 1
+  local bag = K.Reset()
+  local mark
+  for _, h in pairs(K.Holders(bag)) do
+    local q = h.button.IconQuestTexture
+    if h.cell.itemID == 5825 and q:IsShown() then mark = tostring(q:GetTexture()) end
+  end
+  item.questActive = true
+  bag = K.Reset()
+  local taken
+  for _, h in pairs(K.Holders(bag)) do
+    local q = h.button.IconQuestTexture
+    if h.cell.itemID == 5825 and q:IsShown() then taken = tostring(q:GetTexture()) end
+  end
+  item.questStart, item.questActive = nil, nil
+  K.Reset()
+  -- the textures as the game's own bag sets them
+  local probe = UIParent:CreateTexture()
+  probe:SetTexture(TEXTURE_ITEM_QUEST_BANG or "Interface\\ContainerFrame\\UI-Icon-QuestBang")
+  local bang = tostring(probe:GetTexture())
+  probe:SetTexture(TEXTURE_ITEM_QUEST_BORDER or "Interface\\ContainerFrame\\UI-Icon-QuestBorder")
+  local border = tostring(probe:GetTexture())
+  assertEquals(bang, mark)
+  assertEquals(border, taken)
+end)

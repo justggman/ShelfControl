@@ -178,14 +178,17 @@ local BIND_ON_EQUIP, BIND_QUEST = 2, 4
 -- What an item is besides its type, checked before the type in this order (text «cond.<id>»). Each
 -- sends the item to the group it came with, until the player moves it to another one:
 --   camp, tools, open   what the item is for (Data\ItemUses.lua)
---   quest               bound to a quest, or marked as a quest item in its bag slot
+--   quest               bound to a quest, or marked in its bag slot as a quest item or the start of a
+--                       quest (the game's gold border or «!»). Only these go to «Quest items»: what the
+--                       game files under quests but marks as nothing (a leftover, a key) is not for a quest
+--                       now and goes by its type to «Miscellaneous»
 --   noprice             grey without a vendor price, not a weapon or armor: never junk
 --   junk                grey with a vendor price
 --   boe                 a weapon or a piece of armor of green quality or better that binds when equipped
 --   cooking, alchemy    a reagent of that profession's recipes whose type has no group of its own
 --                       (Data\ProfessionReagents.lua: raw fish, vials)
 G.CONDITIONS = { "camp", "tools", "quest", "open", "noprice", "junk", "boe", "cooking", "alchemy" }
-G.CONDITION_GROUP = { camp = "camp", tools = "tools", quest = "quest", open = "chests", noprice = "quest",
+G.CONDITION_GROUP = { camp = "camp", tools = "tools", quest = "quest", open = "chests", noprice = "misc",
                       junk = "vendor", boe = "auction", cooking = "cooking", alchemy = "alchemy" }
 -- The group a condition sends an item to now.
 function G.ConditionGroup(id) return condGroup[id] end
@@ -200,7 +203,7 @@ local TYPE_GROUP = {
   ["15:1"] = "reagents",                           -- spell reagents
 }
 local CLASS_GROUP = { [0] = "consumables", [1] = "bags", [2] = "gear", [4] = "gear", [5] = "reagents", [6] = "reagents",
-                      [7] = "materials", [9] = "recipes", [11] = "bags", [12] = "quest", [13] = "tools" }
+                      [7] = "materials", [9] = "recipes", [11] = "bags", [12] = "misc", [13] = "tools" }
 
 -- The key of an item type: "<class>:<subclass>".
 function G.TypeKey(cls, sub) return (cls or -1) .. ":" .. (sub or 0) end

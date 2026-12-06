@@ -97,8 +97,8 @@ for it in pool:
     if got != exp_group or G.SectionOf(got) != exp_section:
         bad.append(f'{it["id"]} {it["name"]}: {got}/{G.SectionOf(got)} vs {exp_group}/{exp_section}')
 check(f"groups: {len(pool)} items of the study match the reference rules", not bad, "; ".join(bad[:4]))
-check("groups: grey without a price is a quest item, never for the vendor",
-      G.BaseGroup(ltable(lua, dict(id=1, cls=15, sub=0, q=0, sell=0))) == "quest")
+check("groups: grey without a price is «Miscellaneous», never for the vendor",
+      G.BaseGroup(ltable(lua, dict(id=1, cls=15, sub=0, q=0, sell=0))) == "misc")
 check("groups: grey with a price is for the vendor", G.BaseGroup(ltable(lua, dict(id=1, cls=15, sub=0, q=0, sell=5))) == "vendor")
 check("groups: a grey thing without a price that can be worn is gear, not a quest item",
       G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=1, q=0, sell=0, bind=1))) == "gear"
@@ -333,7 +333,7 @@ check("layout: one «Empty» cell per bag type", len(emp) == 2)
 check("layout: the free cell of a bag of another type knows the kind, the type and the name of its bag",
       (emp[0].emptyKind, emp[0].btype, emp[0].free) == ("normal", None, 23)
       and (emp[1].emptyKind, emp[1].btype, emp[1].free, emp[1].name) == ("family32r", "herb", 2, "Herb Pouch"))
-check("layout: «Sell» is drawn even with nothing to sell", "sell" in secs)
+check("layout: «Junk» is drawn even with nothing to sell", "sell" in secs)
 
 per_group = {}
 for st in stacks:
