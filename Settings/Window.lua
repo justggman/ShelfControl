@@ -362,24 +362,39 @@ local function Builder(width)
 end
 
 ---------------------------------------------------------------- the column of a page
--- The row of the column under the pointer, other than «but».
-local function RowUnder(but)
+local PaintNav          -- the drag below scrolls the column, which is painted further down
+
+-- The row of the column under the pointer, other than the held one. The frames show other things once the
+-- column scrolls, so the held row is known by its key (nav.drag), not by its frame.
+local function RowUnder()
   for _, r in ipairs(win.nav.rows) do
-    if r ~= but and r:IsShown() and r:IsMouseOver() then return r end
+    if r.key ~= win.nav.drag and r:IsShown() and r:IsMouseOver() then return r end
   end
 end
 
 -- While a row is dragged a line shows where it would go: above the row under the pointer when that row is
--- higher up, below it when it is lower down. No line: the page would not take the row there.
-local function DragMark(self)
+-- higher up, below it when it is lower down. No line: the page would not take the row there. Held within
+-- a row of the column's top or bottom (or past it), the list goes that way by itself, a row at a time.
+-- Runs on the column, not on the row: a frame the scroll hides would get no OnUpdate.
+local function DragMark(self, elapsed)
+  local _, y = GetCursorPosition()
+  y = y / self:GetEffectiveScale()
+  local step = y > self:GetTop() - NAV_ROW and -1 or y < self:GetBottom() + NAV_ROW and 1
+  self.wait = self.wait - elapsed
+  if step and self.wait <= 0 then
+    self.wait = 0.06
+    self.offset = self.offset + step
+    PaintNav()
+  end
   local mark = win.nav.mark
-  local onto = RowUnder(self)
+  local onto = RowUnder()
   local nav = current.nav
-  if not (onto and nav.canMove and nav.canMove(self.key, onto.key)) then
+  if not (onto and nav.canMove and nav.canMove(self.drag, onto.key)) then
     mark:Hide()
     return
   end
-  local edge = onto.index < self.index and "TOP" or "BOTTOM"
+  -- by the places in the list: the frames' own numbers say nothing once it has scrolled
+  local edge = onto.index + self.offset < self.dragAt and "TOP" or "BOTTOM"
   mark:ClearAllPoints()
   mark:SetPoint("LEFT", onto, edge .. "LEFT", 0, 0)
   mark:SetPoint("RIGHT", onto, edge .. "RIGHT", 0, 0)
@@ -419,21 +434,24 @@ local function NavRow(i)
   r:SetScript("OnClick", function(self) if self.key then current.nav.set(self.key) end end)
   -- a row let go over another one takes its place, if the page lets it
   r:SetScript("OnDragStart", function(self)
+    nav.drag, nav.dragAt, nav.wait = self.key, self.index + nav.offset, 0
     self:SetAlpha(0.4)
-    self:SetScript("OnUpdate", DragMark)
+    nav:SetScript("OnUpdate", DragMark)
   end)
-  r:SetScript("OnDragStop", function(self)
-    self:SetScript("OnUpdate", nil)
+  r:SetScript("OnDragStop", function()
+    nav:SetScript("OnUpdate", nil)
     nav.mark:Hide()
-    self:SetAlpha(self.dim and 0.45 or 1)
-    local onto = RowUnder(self)
-    if onto and current.nav.move then current.nav.move(self.key, onto.key) end
+    local key, onto = nav.drag, RowUnder()
+    nav.drag = nil
+    -- the held row may stand in another frame by now: every row gets its own look back
+    PaintNav()
+    if key and onto and current.nav.move then current.nav.move(key, onto.key) end
   end)
   nav.rows[i] = r
   return r
 end
 
-local function PaintNav()
+function PaintNav()
   local nav = win.nav
   local items = current.nav.items()
   local now = current.nav.get()
@@ -467,7 +485,7 @@ local function PaintNav()
       r.text:SetTextColor(c[1], c[2], c[3])
       r.picked:SetShown(it.key == now)
       r.bar:SetShown(it.key == now)
-      r:SetAlpha(it.dim and 0.45 or 1)
+      r:SetAlpha(it.key == nav.drag and 0.4 or it.dim and 0.45 or 1)
     end
   end
   for i = visible + 1, #nav.rows do nav.rows[i]:Hide() end
@@ -586,6 +604,11 @@ local function Make()
   f:SetScript("OnHide", function()
     Kit.CloseMenu()
     f.dialog.veil:Hide()
+    -- closed with a row held, the game may never say that the drag ended: nothing of it waits for the
+    -- next opening
+    f.nav.drag = nil
+    f.nav:SetScript("OnUpdate", nil)
+    f.nav.mark:Hide()
   end)
 
   pages = ns.SettingsPages()

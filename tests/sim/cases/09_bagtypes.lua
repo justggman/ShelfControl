@@ -80,7 +80,6 @@ test("the free cell of a bag of another type is the ordinary slot art, multiplie
   assertTrue(herb.bg:IsShown())
   assertFalse(normal.shade:IsShown())
   assertFalse(herb.shade:IsShown())
-  assertFalse(herb.icon:IsShown())
   assertAlmostEquals(normal.bg:GetAlpha(), herb.bg:GetAlpha(), 0.001)
   assertAlmostEquals(normal:GetWidth(), herb:GetWidth(), 0.01)
   -- the ordinary cell: the art as it is; the herb bag's: the art in the herb colour

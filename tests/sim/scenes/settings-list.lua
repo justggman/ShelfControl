@@ -3,7 +3,7 @@ local K = SC_KIT
 local ns = K.NS()
 ns.SetLanguage("ruRU")
 ns.OpenSettings("groups")
-ns.SettingsPages()[3].nav.set("g:potions")
+ns.SettingsPages()[4].nav.set("g:potions")
 K.Run(0.2)
 K.Walk(ShelfControlSettings, function(f)
   if f:IsVisible() and f.control and f.control.text == ns.L.OPT_SECTION then f.drop:Click() end

@@ -1,9 +1,9 @@
 -- WindowDraw: the frames of a window put where its layout says (Draw, only out of combat), and what
 -- they show (Paint, at any time).
 local _, ns = ...
-local L, G, S, St, T = ns.Layout, ns.Groups, ns.Store, ns.Style, ns.L
+local L, G, St, T = ns.Layout, ns.Groups, ns.Style, ns.L
 local W = ns.Window
-local PAD, TOP, TOOLBAR, FOOTER_H, BUTTON = W.PAD, W.TOP, W.TOOLBAR, W.FOOTER_H, ns.BUTTON
+local PAD, TOP, TOOLBAR, FOOTER_H = W.PAD, W.TOP, W.TOOLBAR, W.FOOTER_H
 
 ---------------------------------------------------------------- drawing (out of combat)
 function W:Draw()
@@ -88,23 +88,20 @@ function W:Draw()
     hdr.sec = sec
     hdr:ClearAllPoints()
     if lay.compact then
-      -- the start of the label line of the section's first group
-      hdr:SetSize(sec.headW, L.LABEL_H)
+      -- over the section's groups in the row where it starts; a collapsed one is as wide as its text
+      hdr:SetSize(sec.headW, sec.headH)
       hdr:SetPoint("TOPLEFT", content, "TOPLEFT", sec.x, -sec.y)
     else
       hdr:SetSize(g.width, L.HEADER_H)
       hdr:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -sec.y)
     end
-    hdr.line:SetShown(not lay.compact)
+    -- compact: no line on a collapsed section, nor where it would be a stub between the text and the arrow
+    hdr.line:SetShown(not lay.compact or (not sec.collapsed and sec.headW - sec.headMin >= 50))
     hdr.arrow:SetRotation(sec.collapsed and 0 or -math.pi / 2)
-    if self.opts.decorateHeader then self.opts.decorateHeader(self, hdr, sec) end
     hdr:Show()
   end
   for _, blk in ipairs(lay.blocks) do
-    if not blk.section.collapsed and blk.label then
-      local lx = blk.labelX or 0
-      PlaceLabel(blk, blk.label, blk.x + lx, blk.y, blk.w - lx)
-    end
+    if not blk.section.collapsed and blk.label then PlaceLabel(blk, blk.label, blk.x, blk.y, blk.w) end
   end
   for _, cell in ipairs(lay.cells) do
     cell.holder, cell.plain = nil, nil
@@ -114,6 +111,12 @@ function W:Draw()
   -- «Empty»
   PlaceLabel(nil, T.EMPTY, lay.emptyX, lay.emptyY, 120)
   for _, e in ipairs(lay.empties) do PlaceCell(e, content, e.x, e.y) end
+  -- with no reserve cells: the «+» that the player's key shows after a group (W:PaintSpare)
+  if not ns.Opt("reserve") then
+    for _, s in ipairs(L.Spares(lay)) do PlaceCell(s, content, s.x, s.y) end
+  end
+  -- the colour each header's name was drawn in: W:PaintSpare turns it gold under the key and puts this back
+  for _, h in ipairs(self.headers) do h.nameColor = { h.text:GetTextColor() } end
   if not self.emptyLine then
     self.emptyLine = content:CreateTexture(nil, "ARTWORK")
     self.emptyLine:SetColorTexture(0.23, 0.18, 0.11, 1)
@@ -176,19 +179,9 @@ local function InBagKind(st, kind)
   return st.bagKind == kind
 end
 
-local function PaintOverlay(self, o, cell, st, itemID)
-  local norms = ns.cdb.norms
-  local n = self:NormsOn() and itemID and S.NormOf(norms, itemID)
-  local frac, low = S.NormBar(itemID and self.totals[itemID] or 0, n)
-  if frac then
-    o.barBg:Show(); o.bar:Show()
-    o.bar:SetWidth(math.max(0.01, ((self.lay and self.lay.g.cell or BUTTON) - 8) * frac))
-    if low then o.bar:SetColorTexture(0.88, 0.2, 0.11, 1) else o.bar:SetColorTexture(0.27, 0.72, 0.23, 1) end
-  else
-    o.barBg:Hide(); o.bar:Hide()
-  end
+local function PaintOverlay(self, o, cell, st)
   local group = cell and cell.group or (st and st.group)
-  local dim = self.query ~= "" and not self:Matches(st or (cell and cell.ghost), group)
+  local dim = self.query ~= "" and not self:Matches(st, group)
   if self.hoverKind and not (st and InBagKind(st, self.hoverKind)) then dim = true end
   o.dim:SetShown(dim and true or false)
 end
@@ -243,17 +236,16 @@ function W:Paint()
         end
         ns.NewItemGlow(btn, glow, st.q)
         o.ghost:Hide(); o.ghostText:Hide()
-        PaintOverlay(self, o, cell, st, st.itemID)
+        PaintOverlay(self, o, cell, st)
       else
         -- The slot emptied (in combat it stays here until the fight ends). The grey icon with a number:
-        -- «0» of an item with a stock level, or what is left in the other stacks of a merged cell - they
-        -- cannot be clicked here until the fight ends and the cell takes one of them.
+        -- what is left in the other stacks of a merged cell - they cannot be clicked here until the
+        -- fight ends and the cell takes one of them.
         ns.FillItemButton(btn, nil)
         if btn.IconQuestTexture then btn.IconQuestTexture:Hide() end
         ns.NewItemGlow(btn, false)
         local left = cell.itemID and self.totals[cell.itemID] or 0
-        local ghost = (left > 0 and self:Merging())
-                      or (left == 0 and self:NormsOn() and cell.itemID and S.NormOf(ns.cdb.norms, cell.itemID) ~= nil)
+        local ghost = left > 0 and self:Merging()
         local icon = cell.stack and cell.stack.icon
         o.ghost:SetShown(ghost and icon ~= nil)
         o.ghostText:SetShown(ghost and true or false)
@@ -262,7 +254,7 @@ function W:Paint()
           o.ghostText:SetText(left)
         end
         if ghost and icon then o.ghost:SetTexture(icon) end
-        PaintOverlay(self, o, cell, nil, ghost and cell.itemID or nil)
+        PaintOverlay(self, o, cell, nil)
       end
     end
   end
@@ -271,6 +263,7 @@ function W:Paint()
     local d = c.data
     if d and c:IsShown() then self:PaintCell(c, d) end
   end
+  self:PaintSpare()
   -- headers and folded labels: how many items they hold now, and whether the search finds any of them
   local searching = self.query ~= ""
   local nGroup, nSection, hitGroup, hitSection = {}, {}, {}, {}
@@ -315,15 +308,34 @@ function W:PaintFooter()
   St.SetLock(footer.lock, ns.IsLocked(self.key))
 end
 
+-- Where a dropped item moves to a group, shown while the player's key is held: the name on every group label
+-- (and on the header of a section of one group) turns gold, and the «+» stands after a group that has no
+-- reserve cell. Only plain frames are shown and hidden, so this runs in combat too.
+function W:PaintSpare()
+  local on = ns.ModDown()
+  for _, c in ipairs(self.cells) do
+    if c.data and c.data.spare then
+      c:SetShown(on)
+      if on then self:PaintCell(c, c.data) end
+    end
+  end
+  for _, b in ipairs(self.labels) do
+    local c = on and b.group and St.GOLD or St.LABEL_SMALL
+    b.text:SetTextColor(c[1], c[2], c[3])
+  end
+  for _, h in ipairs(self.headers) do
+    local c = on and h.sec and h.sec.single and St.GOLD or h.nameColor
+    h.text:SetTextColor(c[1], c[2], c[3])
+  end
+end
+
 function W:PaintCell(c, d)
   local o = c.overlay
   c.bg:SetVertexColor(1, 1, 1)
-  c.icon:Hide(); c.text:Hide(); c.plus:Hide()
-  c.icon:SetDesaturated(false)
-  c.icon:SetAlpha(1)
+  c.text:Hide(); c.plus:Hide()
   c.shade:Hide()
   c:SetAlpha(1)
-  o.ghost:Hide(); o.ghostText:Hide(); o.barBg:Hide(); o.bar:Hide(); o.dim:Hide()
+  o.ghost:Hide(); o.ghostText:Hide(); o.dim:Hide()
   if d.kind == "empty" then
     if not d.each then      -- one cell for all the free slots of its kind of bag: their number
       local free = d.free
@@ -337,12 +349,6 @@ function W:PaintCell(c, d)
   elseif d.kind == "addpin" then
     c.plus:Show(); c.plus:SetAlpha(0.45)
     c.shade:Show()
-  elseif d.state == "ghost" then
-    local norm = ns.cdb.norms[d.itemID]
-    local icon = (d.ghost and d.ghost.icon) or (norm and norm.icon)
-    if icon then c.icon:SetTexture(icon); c.icon:Show(); c.icon:SetDesaturated(true); c.icon:SetAlpha(0.42) end
-    c.text:SetText("0"); c.text:Show()
-    PaintOverlay(self, o, d, nil, d.itemID)
   elseif d.kind == "reserve" then
     c.plus:Show(); c.plus:SetAlpha(0.2)
     c.shade:Show()

@@ -52,7 +52,7 @@ test("a tab shows its page; the column of sections and groups is there only on �
   local win = Open("bag")
   assertFalse(win.nav:IsShown())
   Button(win, T.PAGE_BANK):Click()
-  assertNotNil(K.HasText(win, T.OPT_BANK_SAME))
+  assertNotNil(K.HasText(win, T.OPT_BANK_OWN))
   assertNil(K.HasText(win, T.OPT_MERGE))
   assertFalse(win.nav:IsShown())
   Button(win, T.PAGE_GROUPS):Click()
@@ -69,16 +69,17 @@ test("a click on a switch changes the setting and the bag at once; an idle contr
   assertFalse(ns.Opt("merge"))
   merge:Click()
   assertTrue(ns.Opt("merge"))
-  -- «when the button is shown» is idle while the button is switched off
-  local show = Half(win, T.OPT_SELL_SHOW)
-  assertAlmostEquals(1, show:GetAlpha(), 0.01)
-  Half(win, T.OPT_SELL):Click()
-  assertFalse(ns.Opt("sellButton"))
-  assertAlmostEquals(0.4, show:GetAlpha(), 0.01)
-  local lines = K.TooltipLines(function() show:GetScript("OnEnter")(show) end)
-  assertEquals(T.OPT_SELL_OFF, lines[1])
-  show.drop:Click()
+  -- the bank's anchor is idle until the bank has its own settings
+  Button(win, T.PAGE_BANK):Click()
+  local anchor = Half(win, T.OPT_ANCHOR)
+  assertAlmostEquals(0.4, anchor:GetAlpha(), 0.01)
+  local lines = K.TooltipLines(function() anchor:GetScript("OnEnter")(anchor) end)
+  assertEquals(T.OPT_BANK_SYNCED, lines[1])
+  anchor.drop:Click()
   assertNil(ns.SettingsKit.MenuOwner())
+  Half(win, T.OPT_BANK_OWN):Click()
+  assertFalse(ns.Opt("bankSame"))
+  assertAlmostEquals(1, Half(win, T.OPT_ANCHOR):GetAlpha(), 0.01)
 end)
 
 test("a list opens under its button, a row of it is the new value, and a click outside closes it", function()
@@ -244,8 +245,42 @@ test("a row of the column dragged onto another group of its section takes its pl
   assertFalse(win.nav.mark:IsShown())
 end)
 
+test("the last section taken in the column and let go on the first one after the column scrolled to the top is the one that moves; no group changes its section", function()
+  local win = Open("groups")
+  local nav = win.nav
+  local order = ns.SectionOrder()
+  local first, last = order[1], order[#order]
+  local sectionOf = {}
+  for _, sec in ipairs(order) do
+    for _, id in ipairs(ns.SectionGroups(sec)) do sectionOf[id] = sec end
+  end
+  local wheel = nav:GetScript("OnMouseWheel")
+  for _ = 1, #nav.rows do wheel(nav, -1) end
+  -- the column does not fit, or the case would check nothing: its frames show other rows after a scroll
+  assertTrue(nav.offset > 0)
+  local from = Button(nav, G.SectionName(last))
+  from:GetScript("OnDragStart")(from, "LeftButton")
+  for _ = 1, #nav.rows do wheel(nav, 1) end
+  assertEquals(0, nav.offset)
+  A_Admin.SetMouseOverFrame(Button(nav, G.SectionName(first)))
+  from:GetScript("OnDragStop")(from)
+  A_Admin.SetMouseOverFrame(nil)
+  K.Run()
+  assertEquals(last, ns.SectionOrder()[1])
+  for id, sec in pairs(sectionOf) do assertEquals(sec, G.SectionOf(id)) end
+  assertFalse(nav.mark:IsShown())
+  -- the held row is at 0.4; a row that is switched off stays at its own 0.45
+  for _, r in ipairs(nav.rows) do
+    if r:IsShown() then assertTrue(math.abs(r:GetAlpha() - 0.4) > 0.01) end
+  end
+end)
+
 test("a page that does not fit scrolls by the wheel and shows a bar; a page that fits has none", function()
-  local win = Open("bag")
+  -- no page of settings is that long now: the page of a group with every item of the bag moved to it is
+  local win = Open("groups")
+  for _, h in pairs(K.Holders(ns.bag)) do ns.SetItemGroup(h.cell.itemID, "food") end
+  Button(win.nav, G.GroupName("food")):Click()
+  K.Run()
   assertTrue(win.bar:IsShown())
   assertEquals(0, win.scroll:GetVerticalScroll())
   win.scroll:GetScript("OnMouseWheel")(win.scroll, -1)

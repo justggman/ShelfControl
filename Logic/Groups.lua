@@ -26,7 +26,7 @@ G.SECTIONS = { "consumables", "quest", "crafting", "class", "sell", "other" }
 G.GROUPS = { "potions", "elixirs", "food", "consumables", "quest",
              "herbs", "metal", "leather", "cloth", "cooking", "alchemy", "enchanting", "parts", "elemental",
              "materials", "recipes",
-             "reagents", "auction", "vendor", "tools", "camp", "chests", "gear", "bags", "misc" }
+             "reagents", "auction", "vendor", "tools", "camp", "chests", "sets", "gear", "bags", "misc" }
 G.SECTION_OF = {
   potions = "consumables", elixirs = "consumables", food = "consumables", consumables = "consumables",
   quest = "quest",
@@ -35,7 +35,7 @@ G.SECTION_OF = {
   materials = "crafting", recipes = "crafting",
   reagents = "class",
   auction = "sell", vendor = "sell",
-  tools = "other", camp = "other", chests = "other", gear = "other", bags = "other", misc = "other",
+  tools = "other", camp = "other", chests = "other", sets = "other", gear = "other", bags = "other", misc = "other",
 }
 G.VENDOR, G.AUCTION, G.QUEST, G.TOOLS, G.MISC = "vendor", "auction", "quest", "tools", "misc"
 -- A group that is switched off shows its items in a broader one. Every chain ends in «Miscellaneous»,
@@ -44,7 +44,7 @@ G.FALLBACK = {
   potions = "consumables", elixirs = "consumables", food = "consumables",
   herbs = "materials", metal = "materials", leather = "materials", cloth = "materials", cooking = "materials",
   alchemy = "materials", enchanting = "materials", parts = "materials", elemental = "materials",
-  camp = "tools", auction = "gear",
+  camp = "tools", auction = "gear", sets = "gear",
 }
 
 local IS_SECTION = {}
@@ -177,6 +177,8 @@ local BIND_ON_EQUIP, BIND_QUEST = 2, 4
 
 -- What an item is besides its type, checked before the type in this order (text «cond.<id>»). Each
 -- sends the item to the group it came with, until the player moves it to another one:
+--   sets                saved in an equipment set (its bag slot says so). First: a piece the player saved
+--                       stays with the set, also a grey one (never to the vendor) or a fishing pole
 --   camp, tools, open   what the item is for (Data\ItemUses.lua)
 --   quest               bound to a quest, marked in its bag slot as a quest item or the start of a quest
 --                       (the game's gold border or «!»), or of the type «Quest» and asked for by a quest in
@@ -188,8 +190,8 @@ local BIND_ON_EQUIP, BIND_QUEST = 2, 4
 --   boe                 a weapon or a piece of armor of green quality or better that binds when equipped
 --   cooking, alchemy    a reagent of that profession's recipes whose type has no group of its own
 --                       (Data\ProfessionReagents.lua: raw fish, vials)
-G.CONDITIONS = { "camp", "tools", "quest", "open", "noprice", "junk", "boe", "cooking", "alchemy" }
-G.CONDITION_GROUP = { camp = "camp", tools = "tools", quest = "quest", open = "chests", noprice = "misc",
+G.CONDITIONS = { "sets", "camp", "tools", "quest", "open", "noprice", "junk", "boe", "cooking", "alchemy" }
+G.CONDITION_GROUP = { sets = "sets", camp = "camp", tools = "tools", quest = "quest", open = "chests", noprice = "misc",
                       junk = "vendor", boe = "auction", cooking = "cooking", alchemy = "alchemy" }
 -- The group a condition sends an item to now.
 function G.ConditionGroup(id) return condGroup[id] end
@@ -219,9 +221,10 @@ function G.TypeGroup(key)
   return G.DefaultTypeGroup(key)
 end
 
--- it: { id, cls, sub, q, sell, bind, quest, needed, slotless } - class and subclass, quality, vendor price
+-- it: { id, cls, sub, q, sell, bind, quest, needed, slotless, set } - class and subclass, quality, vendor price
 -- in copper, bind type, whether the bag slot says it is a quest item, whether a quest in the log asks for
--- it, and whether a weapon or a piece of armor has no slot to wear it in.
+-- it, whether a weapon or a piece of armor has no slot to wear it in, and whether the bag slot says it is
+-- saved in an equipment set.
 -- Returns the group the item's conditions and type give it, and what decided: "cond" and the
 -- condition's id, or "type" and the type's key.
 local function Base(it)
@@ -230,6 +233,7 @@ local function Base(it)
   local use = ns.ITEM_USE and ns.ITEM_USE[it.id]
   local gear = c == WEAPON or c == ARMOR
   local cg = condGroup
+  if it.set then return cg.sets, "cond", "sets" end
   if use == "camp" then return cg.camp, "cond", "camp" end
   if use == "tools" then return cg.tools, "cond", "tools" end
   if it.bind == BIND_QUEST or it.quest or (it.needed and c == QUESTITEM) then return cg.quest, "cond", "quest" end

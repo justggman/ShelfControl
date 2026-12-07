@@ -160,13 +160,17 @@ function Scan.Read(bags)
           quest = qi and (qi.isQuestItem or (qi.questID ~= nil)) or false
           start = qi and qi.questID ~= nil and not qi.isActive or false   -- it starts a quest not taken yet
         end
+        -- Is this very slot's item saved in an equipment set? Asked per slot: C_EquipmentSet.GetItemLocations
+        -- crashes WoW Forever for some sets and is never called.
+        local set = C_Container.GetContainerItemEquipmentSetInfo
+                    and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) or false
         table.insert(stacks, {
           key = bag .. ":" .. slot, bag = bag, slot = slot, order = order,
           itemID = info.itemID, count = info.stackCount or 1, icon = info.iconFileID, link = info.hyperlink,
           q = info.quality or d.q or 1, locked = info.isLocked, noValue = info.hasNoValue,
           name = d.name or ("#" .. info.itemID), ilvl = d.ilvl, sell = d.sell or 0, cls = d.cls, sub = d.sub,
           bind = d.bind, quest = quest, start = start, needed = needs.ids[info.itemID] or (d.name ~= nil and needs.names[d.name]) or nil, slotless = d.slotless, special = special, btype = btype, family = family,
-          bagKind = kind,
+          bagKind = kind, set = set,
           typeName = d.typeName, subName = d.subName, stackable = (d.maxStack or 1) > 1,
         })
       else
@@ -177,7 +181,7 @@ function Scan.Read(bags)
   return stacks, empties, freeSlots, pending
 end
 
--- What one slot holds now (for the sell step and the mover), in the same shape as Read's records.
+-- What one slot holds now (for the mover), in the same shape as Read's records.
 function Scan.Slot(bag, slot)
   local info = C_Container.GetContainerItemInfo(bag, slot)
   if not info or not info.itemID then return nil end

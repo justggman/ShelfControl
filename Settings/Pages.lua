@@ -1,5 +1,5 @@
--- Pages: what the settings hold - the pages «Bag», «Bank», «Groups» and «Profiles», told row by row to a
--- builder.
+-- Pages: what the settings hold - the pages «Bag», «Look», «Bank», «Groups» and «Profiles», told row by
+-- row to a builder.
 -- Nothing here draws: the add-on's settings window (Settings\Window.lua) gives the builder and its
 -- services. A page only shows and calls: what a control changes is in Settings\Actions.lua.
 --
@@ -160,42 +160,40 @@ local function ModKey()
            get = Opt("modKey"), set = function(v) ns.SetOpt("modKey", v); Rebuild() end }
 end
 
--- «Sell all to vendor»: the switch and when the button is seen. Both are idle while the group the button
--- sells is hidden: there is nothing for it to sell.
-local function SellRow(P)
-  local vendor = G.GroupName(G.VENDOR)
-  local function NoGroup() return not G.IsOn(G.VENDOR) end
-  local noGroupTip = T.F("OPT_SELL_NO_GROUP", vendor)
-  P:Row(
-    { kind = "toggle", text = T.OPT_SELL, tip = T.F("OPT_SELL_TIP", vendor),
-      get = Opt("sellButton"), set = function(v) ns.SetOpt("sellButton", v); Refresh() end,
-      off = NoGroup, offTip = noGroupTip },
-    { kind = "choice", text = T.OPT_SELL_SHOW,
-      values = { vendor = T.OPT_SELL_VENDOR, always = T.OPT_SELL_ALWAYS }, order = { "vendor", "always" },
-      get = Opt("sellShow"), set = Set("sellShow"),
-      off = function() return NoGroup() or not ns.Opt("sellButton") end,
-      offTip = function() return NoGroup() and noGroupTip or T.OPT_SELL_OFF end })
+-- On both pages a block that changes more of the bag stands above one that changes less, and so do the rows
+-- inside a block.
+
+-- What the bag does with items and its bottom bar. The bank has all of it too.
+local function BuildBag(P)
+  P:Header(T.OPT_ITEMS)
+  P:Row(Toggle(T.OPT_MERGE, T.OPT_MERGE_TIP, "merge"), Toggle(T.OPT_EMPTY_EACH, T.OPT_EMPTY_EACH_TIP, "emptyEach"))
+  P:Row(Toggle(T.OPT_RESERVE, T.OPT_RESERVE_TIP, "reserve"), Toggle(T.OPT_PINS, T.OPT_PINS_TIP, "pins"))
+  P:Row(Toggle(T.OPT_NEW, nil, "newItems"), ModKey())
+
+  P:Header(T.OPT_FOOTER)
+  P:Row(Toggle(T.OPT_FOOTER_MONEY, nil, "footerMoney"),
+        { kind = "checks", text = T.OPT_CURRENCIES, tip = T.OPT_CURRENCIES_TIP, items = CurrencyItems, long = true,
+          get = CurrencyShown, set = ns.SetCurrencyShown })
 end
 
--- What the bag does with items, selling, how the window looks, its bottom bar and its place. The bank has
--- all of it too, until the player gives it settings of its own on its page.
-local function BuildBag(P)
-  local key = MOD_NAMES[ns.Opt("modKey")] or MOD_NAMES.ALT
-  P:Header(T.OPT_ITEMS)
-  P:Row(Toggle(T.OPT_MERGE, T.OPT_MERGE_TIP, "merge"), Toggle(T.OPT_EMPTY_EACH, nil, "emptyEach"))
-  P:Row(Toggle(T.OPT_NEW, nil, "newItems"), Toggle(T.OPT_RESERVE, T.OPT_RESERVE_TIP, "reserve"))
-  P:Row(Toggle(T.OPT_NORMS, T.F("OPT_NORMS_TIP", key), "norms"), Toggle(T.OPT_PINS, T.OPT_PINS_TIP, "pins"))
-  P:Row(ModKey())
+-- How the windows look: the layout, the theme and the language, small sizes, the bag's place, and last the
+-- colours of special bags, which are the most rows for the fewest players.
+-- The bank has all of it too, until the player gives it settings of its own on its page.
+local function BuildLook(P)
+  P:Header(T.OPT_LAYOUT)
+  P:Row(Toggle(T.OPT_COMPACT, T.OPT_COMPACT_TIP, "compact"), Slider(T.OPT_COLS, "cols"))
+  P:Row(Slider(T.OPT_CELL, "cell"), Slider(T.OPT_SCALE, "scale"))
 
-  P:Header(T.OPT_SELLING)
-  SellRow(P)
-
-  P:Header(T.OPT_LOOK)
-  P:Row(Slider(T.OPT_COLS, "cols"), Slider(T.OPT_CELL, "cell"))
-  P:Row(Slider(T.OPT_SCALE, "scale"), Slider(T.OPT_BG_OPACITY, "bgOpacity"))
-  P:Row(Slider(T.OPT_GROUP_GAP, "groupGap"), Slider(T.OPT_COUNT_SIZE, "countSize"))
-  P:Row(Toggle(T.OPT_COMPACT, T.OPT_COMPACT_TIP, "compact"))
+  P:Header(T.OPT_STYLE)
   P:Row(Theme(), Language())
+
+  P:Header(T.OPT_SIZES)
+  P:Row(Slider(T.OPT_GROUP_GAP, "groupGap"), Slider(T.OPT_COUNT_SIZE, "countSize"))
+  P:Row(Slider(T.OPT_BG_OPACITY, "bgOpacity"))
+
+  P:Header(T.OPT_POSITION)
+  P:Row(Lock("bag"), Anchor("bag"))
+  P:Row(PutBack("bag"))
 
   -- bags that take only some things: the tint, and a colour for every type of them
   P:Header(T.OPT_SPECIAL)
@@ -209,15 +207,6 @@ local function BuildBag(P)
                            set = function(r, g, b) ns.SetBagColor(btype, r, g, b) end })
   end
   for i = 1, #colors, 2 do P:Row(colors[i], colors[i + 1]) end
-
-  P:Header(T.OPT_FOOTER)
-  P:Row(Toggle(T.OPT_FOOTER_MONEY, nil, "footerMoney"),
-        { kind = "checks", text = T.OPT_CURRENCIES, tip = T.OPT_CURRENCIES_TIP, items = CurrencyItems, long = true,
-          get = CurrencyShown, set = ns.SetCurrencyShown })
-
-  P:Header(T.OPT_POSITION)
-  P:Row(Lock("bag"), Anchor("bag"))
-  P:Row(PutBack("bag"))
 end
 
 local function ResetAll()
@@ -226,18 +215,17 @@ local function ResetAll()
 end
 
 ---------------------------------------------------------------- page «Bank»
--- The bank is in step with the bag until the switch at the top is turned off. The rows of what it may
--- have of its own are always here: idle and showing the bag's values while in step. Its place on the
--- screen is always its own.
+-- The bank is in step with the bag until the switch at the top is turned on (the saved setting is the
+-- other way round: «bankSame»). The rows of what it may have of its own are always here: idle and showing
+-- the bag's values while in step. Its place on the screen is always its own.
 local function BuildBank(P)
   local function Synced() return ns.Opt("bankSame") end
   local function Own(half)
     half.off, half.offTip = Synced, T.OPT_BANK_SYNCED
     return half
   end
-  P:Row({ kind = "toggle", text = T.OPT_BANK_SAME, get = Opt("bankSame"),
-          set = function(v) ns.SetOpt("bankSame", v); Refresh() end })
-  P:Header(T.OPT_LOOK)
+  P:Row({ kind = "toggle", text = T.OPT_BANK_OWN, get = function() return not ns.Opt("bankSame") end,
+          set = function(v) ns.SetOpt("bankSame", not v); Refresh() end })
   P:Row(Own(Slider(T.OPT_COLS, "cols", "bank")), Own(Slider(T.OPT_SCALE, "scale", "bank")))
   P:Row(Own(Toggle(T.OPT_PINS, T.OPT_PINS_TIP, "pins", "bank")))
   P:Header(T.OPT_POSITION)
@@ -361,7 +349,7 @@ local function Names(ids, nameOf)
   return names
 end
 
--- The page about a section: its name, whether it is shown and collapsed, how its groups stand. A section
+-- The page about a section: its name, whether it is shown, how its groups stand. A section
 -- of the player's own can be deleted.
 local function SectionPage(P, sec)
   local misc = G.GroupName(G.MISC)
@@ -376,11 +364,8 @@ local function SectionPage(P, sec)
     { kind = "toggle", text = T.OPT_SHOW, tip = T.F("OPT_SHOW_SECTION_TIP", misc),
       get = function() return ns.SectionOn(sec) end, set = function(v) ns.SetSectionOn(sec, v); Rebuild() end,
       off = function() return holdsMisc end, offTip = T.F("OPT_MISC_ALWAYS", misc) },
-    { kind = "toggle", text = T.OPT_COLLAPSED,
-      get = function() return ns.Collapsed("bag")[sec] == true end,
-      set = function(v) ns.SetCollapsed("bag", sec, v) end })
-  P:Row({ kind = "toggle", text = T.OPT_OWN_ROWS,
-          get = function() return ns.SectionRows(sec) end, set = function(v) ns.SetSectionRows(sec, v) end })
+    { kind = "toggle", text = T.OPT_OWN_ROWS,
+      get = function() return ns.SectionRows(sec) end, set = function(v) ns.SetSectionRows(sec, v) end })
 end
 
 local function ItemIcon(id)
@@ -512,12 +497,7 @@ local function GroupPage(P, id)
     { kind = "toggle", text = T.OPT_SHOW, tip = T.F("OPT_SHOW_GROUP_TIP", misc),
       get = function() return G.IsOn(id) end, set = function(v) ns.SetGroupOn(id, v); Rebuild() end,
       off = function() return id == G.MISC end, offTip = T.F("OPT_MISC_ALWAYS", misc) },
-    { kind = "toggle", text = T.OPT_FOLDED,
-      get = function() return ns.Folded("bag")[id] == true end,
-      set = function(v) ns.SetFolded("bag", id, v) end })
-  if own then
-    P:Row({ kind = "button", text = T.OPT_GROUP_DELETE, onClick = function() DeleteGroup(id) end })
-  end
+    own and { kind = "button", text = T.OPT_GROUP_DELETE, onClick = function() DeleteGroup(id) end } or nil)
 
   local move = { text = T.OPT_RULE_MOVE, rows = function() return ns.GroupRows(id) end,
                  onMove = function(key, to) MoveRule(key, id, to); Rebuild() end }
@@ -620,6 +600,7 @@ function ns.SettingsPages()
   GROUPS_NAV.buttons = { { text = T.OPT_GROUP_ADD, onClick = AddGroup }, { text = T.OPT_SECTION_ADD, onClick = AddSection } }
   return {
     { id = "bag", title = T.PAGE_BAG, build = BuildBag, footer = { { text = T.OPT_RESET, onClick = ResetAll } } },
+    { id = "look", title = T.PAGE_LOOK, build = BuildLook, footer = { { text = T.OPT_RESET, onClick = ResetAll } } },
     { id = "bank", title = T.PAGE_BANK, build = BuildBank },
     { id = "groups", title = T.PAGE_GROUPS, build = BuildGroups, nav = GROUPS_NAV,
       footer = { { text = T.OPT_ORDER_RESET, onClick = ResetOrder }, { text = T.OPT_RULES_RESET, onClick = ForgetMoves } } },

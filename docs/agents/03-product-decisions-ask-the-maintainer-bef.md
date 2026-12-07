@@ -24,7 +24,7 @@
 - **Profiles**, as in Forever++: the profile "Standard" is the add-on's own sorting and settings, always
   there, never renamed or deleted; a player who wants another one copies the profile in use under a
   name of his own (or makes a clean one) and changes that. A profile holds the settings and all the
-  sorting; each character uses one. Pins, stock levels, the language and the theme are not in a profile.
+  sorting; each character uses one. Pins, the language and the theme are not in a profile.
 - How an item finds its group, first match wins: the player's move of that item → a group that names
   a word of its name → a condition (quest item, grey, loot inside, tool...) → its item type. Conditions
   and types each have one group: the one they came with or the one the player moved them to.
@@ -37,8 +37,20 @@
 - Stacks of one item are one cell with their sum, except while things are handed over by the stack (the
   bank, a trade, the mailbox, the auction house are open): there every stack has its own cell. The bank
   window never merges.
-- The bank has the bag's settings unless the player turns that off.
-- "Sell all to vendor" never sells an item without a vendor price, a quest item or a pinned item.
+- The bank has the bag's settings until the player turns on "Separate bank settings" (the name and its sense
+  were confirmed on 2026-12-08, over "Sync with the bag's settings").
+- Inside a settings tab the order is by weight, not by kind of control: a block that changes more of the bag
+  stands above one that changes less, and so do the rows inside a block. "Appearance" opens with the layout
+  (the compact layout first), the colours of special bags are its last block. The tabs themselves stay "Bag"
+  and "Appearance": moving the small things to a tab "More" was rejected on 2026-12-08.
+- Special bags keep a colour per bag type (confirmed 2026-12-08).
+- A section dragged onto a group's row in the settings stands next to that group's section (confirmed
+  2026-12-08).
+- The Russian name of the group "Gear" is «Экипировка», the game's own word (decided 2026-12-08).
+- The add-on sells nothing. "Sell all to vendor" was removed on 2026-12-08: selling is not about how the
+  bag looks and is left to another add-on. The group "For the vendor" only sorts.
+- No stock levels. They were removed on 2026-12-08 with their bar on the icon, the grey "0" of a used-up
+  item and the box in the item's menu: the maintainer cut them, not a switch. A used-up item leaves a gap.
 - The settings window is the add-on's own and must not look like the game's default options (a page of
   default checkboxes was rejected in 0.1.0), nor copy another add-on's panel. Its logic stays: pages as
   tabs, rows of two controls.

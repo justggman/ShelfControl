@@ -98,7 +98,6 @@ local function MakeBag()
     newItems = true,
     merge = ns.MergeNow,
     defaultPosition = { point = "BOTTOMRIGHT", x = -80, y = 110 },
-    decorateHeader = ns.DecorateSellHeader,
     buttons = function(win, add, f)
       win.bagSlots = ns.BagSlots(win, PlayerBagSlots)
       local b = add(St.RoundButton(f, "Interface\\Icons\\INV_Misc_Bag_10", T.BTN_BAGS))
@@ -111,9 +110,6 @@ local function MakeBag()
         k:SetScript("OnClick", function() ns.ToggleKeyring() end)
         win.keysButton = k
       end
-      local s = add(St.RoundButton(f, "Interface\\Icons\\INV_Misc_Coin_02", T.BTN_SELL))
-      s:SetScript("OnClick", function() ns.Safe("sell", ns.SellAll) end)
-      win.sellRound = s
       win.mergeButton = ns.MergeButton(add, f)
       local o = add(St.RoundButton(f, "Interface\\Icons\\Trade_Engineering", T.BTN_SETTINGS))
       o:SetScript("OnClick", function() if ns.OpenSettings then ns.OpenSettings() end end)
@@ -122,7 +118,6 @@ local function MakeBag()
     labelHint = function() return ns.bankOpen and T.CLICK_TO_BANK or nil end,
     -- also called after a change of settings: the buttons show what is on now
     onOpen = function(win)
-      win.sellRound:SetShown(ns.SellShown())
       ns.UpdateMergeButton()
     end,
     onClose = function(win)

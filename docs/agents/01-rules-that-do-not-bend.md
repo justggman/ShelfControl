@@ -37,5 +37,5 @@
    nothing else, a button that is only an icon shows its name, labels, headers and plain cells show
    nothing. A section header says nothing with the key either (the maintainer asked twice to remove
    that tooltip, not to hide it). With it: the add-on's lines in tooltips, and the extra actions (right click opens
-   the menu of an item: its group and its stock level; a click on a group label moves the group). A new extra goes under the key, never on a bare
+   the menu of an item: its group; a click on a group label moves the group). A new extra goes under the key, never on a bare
    click or a bare hover. Shift is not offered: the game's own Shift+click on an item would act too.

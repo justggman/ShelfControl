@@ -550,8 +550,8 @@ end
 
 -- Every setting back to its default (the panel's Reset button): the switches and sizes, the order and
 -- visibility of groups, the footer, what is folded, the places and locks of the windows. What the player
--- made stays: his groups and sections, their words, item types, conditions and names, his moves, pins
--- and stock levels - and the language and the theme.
+-- made stays: his groups and sections, their words, item types, conditions and names, his moves and
+-- pins - and the language and the theme.
 function ns.ResetSettings()
   local s = ns.db.settings
   local keep = { customGroups = s.customGroups, customSeq = s.customSeq, groupFilters = s.groupFilters,

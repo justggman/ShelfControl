@@ -12,5 +12,5 @@ local _, _, _, item = K.ItemOf(ns.bag, "cloth")
 K.CloseBag()
 ShelfControlDB.rules[item] = c.id
 ns.OpenSettings("groups")
-ns.SettingsPages()[3].nav.set("g:" .. c.id)
+ns.SettingsPages()[4].nav.set("g:" .. c.id)
 K.Run(0.2)

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Shelf Control
-## Notes: A bag and bank window with fixed groups, pinned items, stock levels and safe vendor selling.
-## Notes-ruRU: Окно сумки и банка с постоянными группами, закреплёнными предметами, нормой запаса и безопасной продажей торговцу.
+## Notes: A bag and bank window with fixed groups and pinned items.
+## Notes-ruRU: Окно сумки и банка с постоянными группами и закреплёнными предметами.
 ## Version: @project-version@
 ## SavedVariables: ShelfControlDB
 ## SavedVariablesPerCharacter: ShelfControlCharDB
@@ -29,7 +29,6 @@ UI\WindowDraw.lua
 UI\WindowInput.lua
 Themes\EllesmereUI.lua
 Features\Stacks.lua
-Features\Sell.lua
 Features\Keyring.lua
 Features\MoveGroup.lua
 Features\Bag.lua

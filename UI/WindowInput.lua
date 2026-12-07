@@ -1,5 +1,5 @@
 -- WindowInput: what the player does in a window - tooltips, clicks, dropping an item on a group, the
--- strip or a free slot, folding, the order of groups by dragging, the menu of an item, the stock level box.
+-- strip or a free slot, folding, the order of groups by dragging, the menu of an item.
 local _, ns = ...
 local G, S, St, T = ns.Groups, ns.Store, ns.Style, ns.L
 local W = ns.Window
@@ -15,15 +15,8 @@ local W = ns.Window
 function W:ExtendTooltip(holder)
   if not ns.ModDown() or not holder or not holder.cell or not GameTooltip:IsOwned(holder.button) then return end
   local st = self.byKey[holder:GetID() .. ":" .. holder.button:GetID()]
-  if not st then return end
-  local n = self:NormsOn() and S.NormOf(ns.cdb.norms, st.itemID)
-  if not st.merged and not n then return end
-  if st.merged then GameTooltip:AddLine(T.F("STACKS", st.merged), 1, 1, 1) end
-  if n then
-    local total = self.totals[st.itemID] or 0
-    if total < n then GameTooltip:AddLine(T.F("STOCK", total, n), 1, 0.3, 0.2)
-    else GameTooltip:AddLine(T.F("STOCK", total, n), 0.37, 0.83, 0.29) end
-  end
+  if not st or not st.merged then return end
+  GameTooltip:AddLine(T.F("STACKS", st.merged), 1, 1, 1)
   GameTooltip:Show()
 end
 
@@ -31,17 +24,7 @@ function W:CellTooltip(c)
   local d = c.data
   if GameTooltip:IsOwned(c) then GameTooltip:Hide() end
   if not d then return end
-  if d.state == "ghost" then
-    local norm = ns.cdb.norms[d.itemID] or {}
-    GameTooltip:SetOwner(c, "ANCHOR_RIGHT")
-    if GameTooltip.SetItemByID then
-      GameTooltip:SetItemByID(d.itemID)
-    else
-      GameTooltip:SetText(norm.name or (d.ghost and d.ghost.name) or "?", 0.62, 0.62, 0.62)
-    end
-    if ns.ModDown() and norm.n then GameTooltip:AddLine(T.F("STOCK", 0, norm.n), 1, 0.3, 0.2) end
-    GameTooltip:Show()
-  elseif d.kind == "empty" and ns.ModDown() then
+  if d.kind == "empty" and ns.ModDown() then
     local free = d.free
     for _, e in ipairs(self.empties or {}) do if e.kind == d.emptyKind then free = e.free end end
     GameTooltip:SetOwner(c, "ANCHOR_RIGHT")
@@ -82,6 +65,7 @@ end
 
 -- What is under the pointer (UI\Window.lua keeps it in self.over), told again when the key goes down or up.
 function W:ModChanged()
+  self:PaintSpare()
   local o = self.over
   if not o then return end
   if not (o.frame:IsVisible() and o.frame:IsMouseOver()) then self.over = nil; return end
@@ -286,7 +270,7 @@ function W:StopOrderDrag()
 end
 
 ---------------------------------------------------------------- menu of an item
--- The player's key + right click on an item: the group this item is kept in, and its stock level. A group
+-- The player's key + right click on an item: the group this item is kept in. A group
 -- picked here is the move of this one item, as «Only this one» after a drop; the group it is in now is
 -- marked, and an item the player moved has a row that takes it back.
 function W:ItemMenu(cell, anchor)
@@ -301,7 +285,6 @@ function W:ItemMenu(cell, anchor)
     rows = function()
       local home, now = Groups()
       local rows = {}
-      if self:NormsOn() then table.insert(rows, { key = "norm", text = T.OPT_NORMS }) end
       if now ~= home then table.insert(rows, { key = home, text = T.F("ITEM_BACK", G.GroupName(home)) }) end
       table.insert(rows, { header = true, text = T.ITEM_TO_GROUP })
       for _, row in ipairs(ns.GroupRows(now ~= home and home or nil)) do
@@ -311,73 +294,9 @@ function W:ItemMenu(cell, anchor)
       return rows
     end,
     onPick = function(row)
-      if row.key == "norm" then return self:EditNorm(cell, anchor) end
       local home = Groups()
       if self:PinsOn() then S.Unpin(self:Pins(), id) end
       G.SetRule(ns.db.rules, id, row.key, home)
       ns.RelayoutAll()
     end })
-end
-
----------------------------------------------------------------- stock level
-function W:EditNorm(cell, anchor)
-  if not self:NormsOn() or not cell or not cell.itemID then return end
-  local id = cell.itemID
-  local st = cell.stack and (self.byKey[cell.stack.key] or cell.stack)
-  local ed = ns.NormEditor()
-  ed:Open(anchor or self.frame, id, S.NormOf(ns.cdb.norms, id), function(value)
-    local info = {}
-    if st then
-      info = { icon = st.icon, name = st.name, q = st.q, group = st.baseGroup, ilvl = st.ilvl, cls = st.cls, sub = st.sub }
-    end
-    S.SetNorm(ns.cdb.norms, id, value, info)
-    ns.RelayoutAll()
-  end)
-end
-
--- One small input box for the stock level, shared by the windows.
-function ns.NormEditor()
-  if ns.normEditor then return ns.normEditor end
-  local f = CreateFrame("Frame", ns.PREFIX .. "Norm", UIParent)
-  f:SetSize(220, 64)
-  f:SetFrameStrata("DIALOG")
-  f:EnableMouse(true)
-  local bg = f:CreateTexture(nil, "BACKGROUND")
-  bg:SetAllPoints()
-  bg:SetColorTexture(0.04, 0.035, 0.03, 0.96)
-  local title = St.Text(f, St.FONT_SMALL, St.GOLD)
-  title:SetPoint("TOPLEFT", 8, -7)
-  title:SetPoint("RIGHT", -8, 0)
-  title:SetJustifyH("LEFT")
-  f.title = title
-  local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-  box:SetSize(60, 20)
-  box:SetPoint("BOTTOMLEFT", 14, 10)
-  box:SetAutoFocus(false)
-  box:SetNumeric(true)
-  box:SetMaxLetters(5)
-  f.box = box
-  local hint = St.Text(f, "GameFontDisableSmall")
-  hint:SetPoint("LEFT", box, "RIGHT", 8, 0)
-  hint:SetText(T.NORM_HINT)
-  box:SetScript("OnEnterPressed", function(b)
-    local v = tonumber(b:GetText()) or 0
-    f:Hide()
-    if f.onDone then ns.Safe("stock", f.onDone, v) end
-  end)
-  box:SetScript("OnEscapePressed", function() f:Hide() end)
-  f:SetScript("OnHide", function() box:ClearFocus() end)
-  function f:Open(anchor, itemID, current, onDone)
-    self.onDone = onDone
-    self.title:SetText(T.F("NORM_TITLE", ns.ItemName(itemID)))
-    self.box:SetText(current and tostring(current) or "")
-    self:ClearAllPoints()
-    self:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, 4)
-    self:Show()
-    self.box:SetFocus()
-    self.box:HighlightText()
-  end
-  f:Hide()
-  ns.normEditor = f
-  return f
 end

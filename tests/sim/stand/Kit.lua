@@ -166,7 +166,6 @@ function K.Reset()
   A_Admin.SetMouseOverFrame(nil)
   GameTooltip:Hide()
   if ShelfControlSettings and ShelfControlSettings:IsShown() then ShelfControlSettings:Hide() end
-  if ns.atMerchant then A_Admin.FireEvent("MERCHANT_CLOSED") end
   if ns.bankOpen then A_Admin.FireEvent("BANKFRAME_CLOSED") end
   for _, f in ipairs({ TradeFrame, MailFrame, AuctionHouseFrame }) do
     if f and f:IsShown() then
@@ -175,14 +174,13 @@ function K.Reset()
     end
   end
   K.CloseBag()
-  if ShelfControlNorm then ShelfControlNorm:Hide() end
   StaticPopup_Hide("SHELFCONTROL_MOVE")
   ns.SettingsKit.CloseMenu()
   if ns.bag and ns.bag.searchBox:GetText() ~= "" then K.Type(ns.bag.searchBox, "") end
   K.Run()                 -- what the case before left for the next frame is done with
   SC_SIM.Restore()
   local db, cdb = ShelfControlDB, ShelfControlCharDB
-  for _, t in ipairs({ db.rules, db.pos, db.locked, db.collapsed, db.folded, db.settings, db.profiles, cdb.pins, cdb.norms }) do Wipe(t) end
+  for _, t in ipairs({ db.rules, db.pos, db.locked, db.collapsed, db.folded, db.settings, db.profiles, cdb.pins }) do Wipe(t) end
   db.profileSeq, cdb.currencies = nil, nil
   ns.UseProfile(ns.STANDARD)
   K.OpenBag()
@@ -230,7 +228,7 @@ function K.Header(win, section)
   end
 end
 
--- A plain cell of a window (a ghost, a gap, a reserve) that fn(data) picks.
+-- A plain cell of a window (a gap, a reserve) that fn(data) picks.
 function K.Cell(win, fn)
   for _, c in ipairs(win.cells) do
     if c:IsVisible() and c.data and fn(c.data) then return c end

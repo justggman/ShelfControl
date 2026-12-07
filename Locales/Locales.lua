@@ -12,7 +12,7 @@ local L = {}
 setmetatable(L, { __index = function(_, k) return k end })
 ns.L = L
 
--- L.F("ST_SOLD", n, money) = string.format(L.ST_SOLD, n, money)
+-- L.F("STACKS", n) = string.format(L.STACKS, n)
 local function F(key, ...) return string.format(L[key], ...) end
 
 -- Fills ns.L in place (the files keep the table). code: a language of ns.LOCALES, or anything else

@@ -2,60 +2,6 @@
 local K = SC_KIT
 local ns = K.NS()
 
-local function SellButtons(bag)
-  local n = 0
-  for _, h in ipairs(bag.headers) do
-    if h:IsVisible() and h.sellButton and h.sellButton:IsVisible() then n = n + 1 end
-  end
-  return n
-end
-
-test("«Sell all to vendor» is there only while a vendor is open", function()
-  local bag = K.Reset()
-  assertFalse(bag.sellRound:IsShown())
-  assertEquals(0, SellButtons(bag))
-  A_Admin.FireEvent("MERCHANT_SHOW")
-  assertTrue(bag.sellRound:IsShown())
-  assertEquals(1, SellButtons(bag))
-  ns.SetOpt("sellButton", false)
-  assertFalse(bag.sellRound:IsShown())
-  assertEquals(0, SellButtons(bag))
-  ns.SetOpt("sellButton", true)
-  A_Admin.FireEvent("MERCHANT_CLOSED")
-  assertFalse(bag.sellRound:IsShown())
-  assertEquals(0, SellButtons(bag))
-end)
-
-test("without a vendor «Sell all» sells nothing and says so", function()
-  K.Reset()
-  local said = #SC_SIM.errors
-  ns.SellAll()
-  assertEquals(said + 1, #SC_SIM.errors)
-  assertEquals(0, #SC_SIM.sold)
-end)
-
-async_test("at a vendor it sells what lies in «For the vendor», and only that", function(done)
-  local bag = K.Reset()
-  local _, b, s, id = K.ItemOf(bag, "alchemy")
-  C_Container.PickupContainerItem(b, s)
-  K.Label(bag, "vendor"):Click()
-  K.Answer("one")
-  local filled = #K.FilledSlots()
-  SC_SIM.atVendor = true
-  A_Admin.FireEvent("MERCHANT_SHOW")
-  ns.SellAll()
-  K.Run(2)                               -- the sale takes one stack every 0.2 s
-  do
-    done(function()
-      assertTrue(#SC_SIM.sold >= 1)
-      for _, v in ipairs(SC_SIM.sold) do assertEquals(id, v) end
-      assertNil(SC_SIM.content[b][s])
-      assertEquals(filled - #SC_SIM.sold, #K.FilledSlots())
-      A_Admin.FireEvent("MERCHANT_CLOSED")
-    end)
-  end
-end)
-
 async_test("a window that opens the bags closes the bag it opened; a bag the player opened stays", function(done)
   K.Reset()
   K.CloseBag()

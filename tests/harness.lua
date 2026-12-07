@@ -1,4 +1,4 @@
--- Loader of the add-on's files that hold its rules (groups, layout, stock, bag types, saved data) in
+-- Loader of the add-on's files that hold its rules (groups, layout, bag types, saved data) in
 -- Lua 5.1 outside the game, for tests\run_test.py. Of the game only what those files touch while they
 -- load is here: a frame that takes any call, the slash command table, the locale. Nothing of the game is
 -- imitated: what needs the game (windows, item buttons, events) is checked in wow-ui-sim (tests\sim).

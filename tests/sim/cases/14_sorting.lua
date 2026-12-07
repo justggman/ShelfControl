@@ -87,19 +87,18 @@ test("«All like it» for an item that is in its group by a condition moves the 
   end
 end)
 
-test("Alt+right click on an item opens its menu and does not use the item: stock levels, then every group, the item's own one marked", function()
+test("Alt+right click on an item opens its menu and does not use the item: every group, the item's own one marked", function()
   local bag = K.Reset()
   local h = K.ItemOf(bag, "potions")
   local rows = OpenMenu(h)
   assertNotNil(rows)
   assertEquals(0, #SC_SIM.used)
-  assertEquals("norm", rows[1].key)
-  assertTrue(rows[2].header and rows[2].text == T.ITEM_TO_GROUP)
+  assertTrue(rows[1].header and rows[1].text == T.ITEM_TO_GROUP)
   assertTrue(RowOf(rows, "potions").picked)
   assertFalse(RowOf(rows, "food").picked)
   local groups = 0
   for _, row in ipairs(rows) do
-    if not row.header and row.key ~= "norm" then
+    if not row.header then
       groups = groups + 1
       assertTrue(G.IsGroup(row.key) and G.IsOn(row.key))
     end
@@ -265,4 +264,26 @@ async_test("with QuestieDB, an item of the type «Quest» that a quest in the lo
     assertEquals("misc", group[4582])
     assertEquals("misc", unread[268520])
   end)
+end)
+
+-- He asked for it: what is saved in an equipment set lies in a group of its own. The fishing pole is a
+-- tool by its type; saved in a set it goes with the set.
+test("an item saved in an equipment set is in «Sets»; with that group off it is gear", function()
+  local item = SC_SIM_BAGDATA.items[6256]
+  local function GroupOf(bag)
+    for _, h in pairs(K.Holders(bag)) do
+      if h.cell.itemID == 6256 then return h.cell.group end
+    end
+  end
+  local plain = GroupOf(K.Reset())
+  item.set = "FISHING"
+  local bag = K.Reset()
+  local saved = GroupOf(bag)
+  ns.SetGroupOn("sets", false)
+  local off = GroupOf(bag)
+  item.set = nil
+  K.Reset()
+  assertEquals("tools", plain)
+  assertEquals("sets", saved)
+  assertEquals("gear", off)
 end)

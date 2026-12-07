@@ -1,5 +1,5 @@
 """The rules of Shelf Control, checked on its real files in Lua 5.1 (lupa): groups, layout,
-stock levels, selling, bag types, saved data, strings. No game here and none imitated: the windows are
+bag types, saved data, strings. No game here and none imitated: the windows are
 checked on the game's own templates in wow-ui-sim (tests/sim, tools/sim.ps1).
    run_test.py <harness.lua> <add-on folder>
 The groups are checked against the same rules written a second time in Python
@@ -104,6 +104,11 @@ check("groups: an item of the type «Quest» is a quest item only while a quest 
       and G.BaseGroup(ltable(lua, dict(id=4582, cls=12, sub=0, q=1, sell=745))) == "misc"
       and G.BaseGroup(ltable(lua, dict(id=2589, cls=7, sub=5, q=1, sell=13, needed=True))) == "cloth")
 check("groups: grey with a price is for the vendor", G.BaseGroup(ltable(lua, dict(id=1, cls=15, sub=0, q=0, sell=5))) == "vendor")
+check("groups: an item saved in an equipment set is in «Sets», also a grey one with a price",
+      G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=1, q=0, sell=5, set=True))) == "sets"
+      and G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=1, q=0, sell=5))) == "vendor"
+      and tuple(G.Reason(ltable(lua, dict(id=1, cls=2, sub=20, q=1, sell=4, set=True)))) == ("cond", "sets")
+      and G.Resolve("sets") == "sets" and G.FALLBACK["sets"] == "gear" and G.SectionOf("sets") == "other")
 check("groups: a grey thing without a price that can be worn is gear, not a quest item",
       G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=1, q=0, sell=0, bind=1))) == "gear"
       and G.BaseGroup(ltable(lua, dict(id=1, cls=2, sub=10, q=0, sell=0, quest=True))) == "quest")
@@ -367,11 +372,10 @@ def positions(layout):
     return {(c.kind, c.key, c.group, c.x, c.y) for c in llist(layout.cells)}
 
 
-def rctx(norm_ids=()):
+def rctx():
     c = ltable(lua, {})
     c.isPinned = lua.eval("function(id) return %s end" % " or ".join(f"id == {p}" for p in PINS))
     c.groupOf = lua.eval("function(st) return st.group end")
-    c.hasNorm = lua.eval("function(id) return %s end" % (" or ".join(f"id == {i}" for i in norm_ids) or "false"))
     return c
 
 
@@ -398,20 +402,6 @@ check("frozen: with no reserve and no gap a new item waits in «New»",
       [u.key for u in llist(unpl)] == ["9:3"] and not any(c.key == "9:3" for c in llist(lay.cells)))
 
 lay = build()
-food = next(s for s in stacks if s["group"] == "food")
-fid = food["itemID"]
-rest = [s for s in stacks if s["itemID"] != fid]
-Lay.Reconcile(lay, ltable(lua, rest), rctx([fid]))
-gcells = [c for c in llist(lay.cells) if c.itemID == fid]
-check("ghost: a used-up item with a stock level turns into a ghost", gcells and all(c.state == "ghost" for c in gcells))
-Lay.Reconcile(lay, ltable(lua, rest + [dict(food, key="9:9", slot=9, bag=9)]), rctx([fid]))
-check("ghost: the returned item stands where its ghost was",
-      any(c.key == "9:9" and c.state == "item" and (c.x, c.y) == (gcells[0].x, gcells[0].y) for c in llist(lay.cells)))
-lay2 = build(dict(ghosts=[dict(itemID=777, group="potions", name="Tonic", icon=1)]))
-check("ghost: an item with a stock level and none in the bags is drawn in its group",
-      any(c.kind == "ghost" and c.itemID == 777 and c.group == "potions" for c in llist(lay2.cells)))
-
-lay = build()
 first = llist(lay.sections)[0]
 below = [(c.key, c.kind, c.x, c.y) for c in llist(lay.cells) if not same(c.block.section, first)]
 col = ltable(lua, {first.id: True})
@@ -426,7 +416,7 @@ check("collapse: opening it again restores every cell", below == [(c.key, c.kind
 def drawn_boxes(layout):
     """What a compact window draws: open groups, headers of collapsed sections, «Empty» cells."""
     out = [(b.x, b.y, b.w, b.h, b.group) for b in llist(layout.blocks) if not b.section.collapsed]
-    out += [(s.x, s.y, s.headW, Lay.LABEL_H, s.id) for s in llist(layout.sections) if s.collapsed]
+    out += [(s.x, s.y, s.headW, s.headH, s.id) for s in llist(layout.sections) if s.collapsed]
     out += [(e.x, e.y, layout.g.cell, layout.g.cell, "empty") for e in llist(layout.empties)]
     return out
 
@@ -447,21 +437,78 @@ check("compact: no two cells overlap", not any(Lay.Overlaps(cmp, a, b) for i, a 
 check("compact: every stack is shown once, in the same groups",
       sorted((c.key, c.group) for c in ccells if c.kind == "slot") == sorted((c.key, c.group) for c in llist(build().cells) if c.kind == "slot"))
 csecs = llist(cmp.sections)
-firsts = [next(b for b in llist(cmp.blocks) if same(b.section, s)) for s in csecs]
-check("compact: a section's header opens the label line of its first group",
-      all((s.x, s.y) == (b.x, b.y) and s.headW <= b.w for s, b in zip(csecs, firsts)))
+cblocks = llist(cmp.blocks)
+firsts = [next(b for b in cblocks if same(b.section, s)) for s in csecs]
+
+
+def band_free(s):
+    """No group reaches into the line of this section's header."""
+    return not any(b.y < s.y + s.headH and s.y < b.y + b.h for b in cblocks if not b.section.collapsed)
+
+
+check("compact: an open section's header stands above its first group, in a band that holds no group",
+      all(s.x == b.x and s.y + s.headH <= b.y and band_free(s) for s, b in zip(csecs, firsts)))
+bands = {}
+for s in csecs:
+    bands.setdefault(s.y, []).append(s)
+check("compact: the headers of one band stand side by side, the last one reaches the right edge",
+      all(a.x + a.headW <= b.x for row in bands.values() for a, b in zip(row, row[1:]))
+      and all(abs(row[-1].x + row[-1].headW - cmp.g.width) < 0.01 for row in bands.values()))
 check("compact: a section goes on in the row of the one before it, and the window is lower",
       any(s.x > 0 for s in csecs) and cmp.height < build().height, f"{cmp.height} vs {build().height}")
 before = positions(cmp)
-Lay.Reflow(cmp, ltable(lua, {csecs[0].id: True}))
+Lay.Reflow(cmp, ltable(lua, {csecs[1].id: True, csecs[2].id: True}))
 ok, clash = boxes_ok(cmp)
-check("compact: a collapsed section is its header alone, what follows closes up, nothing overlaps",
-      ok and (csecs[1].x, csecs[1].y) == (csecs[0].x + csecs[0].headW + cmp.gap, csecs[0].y), str(clash))
+check("compact: collapsed sections share a line of their own from the left edge, the next one starts below, nothing overlaps",
+      ok and band_free(csecs[1]) and (csecs[1].x, csecs[2].x, csecs[2].y) == (0, csecs[1].headW + cmp.gap, csecs[1].y)
+      and csecs[3].x == 0 and csecs[3].y > csecs[1].y, str(clash))
 Lay.Reflow(cmp, ltable(lua, {}))
 check("compact: opening it again restores every cell", positions(cmp) == before)
 
+
+def spares_ok(layout):
+    """L.Spares: each place stands right after the last cell of a drawn group that has no reserve cell, inside
+    the width and on nothing that is drawn; a group with nothing right of it in its row has one; the layout
+    is left as it was."""
+    cell, step, width = layout.g.cell, layout.g.step, layout.g.width
+    state = lambda: (positions(layout), [(b.x, b.y, b.w, b.h) for b in llist(layout.blocks)])
+    was = state()
+    sp = llist(Lay.Spares(layout))
+    if state() != was:
+        return False, "the layout changed"
+    cs = [c for c in llist(layout.cells) if Lay.IsDrawn(c)]
+    boxes = drawn_boxes(layout)
+    bad = []
+    for s in sp:
+        own = [c for c in cs if same(c.block, s.block)]
+        if not own or any(c.kind == "reserve" for c in own) or (s.x, s.y) != (own[-1].x + step, own[-1].y):
+            bad.append((s.group, "not after the last cell of a group without a reserve"))
+        if s.x + cell > width or any(Lay.Overlaps(layout, s, c) for c in cs + llist(layout.empties)):
+            bad.append((s.group, "outside the width or on a cell"))
+        if any(g != s.group and s.x < x + w and x < s.x + cell and s.y < y + h and y < s.y + cell
+               for x, y, w, h, g in boxes):
+            bad.append((s.group, "on another group, a header or «Empty»"))
+    for b in llist(layout.blocks):
+        own = [c for c in cs if same(c.block, b)]
+        if own and not any(c.kind == "reserve" for c in own):
+            x = own[-1].x + step
+            alone = not any(g != b.group and x < bx + bw and b.y < by + bh and by < b.y + b.h for bx, by, bw, bh, g in boxes)
+            if x + cell <= width and alone and not any(s.group == b.group for s in sp):
+                bad.append((b.group, "has room and no place"))
+    blocks = sum(1 for b in llist(layout.blocks) if any(same(c.block, b) for c in cs))
+    return not bad and 0 < len(sp) < blocks, str(bad[:3]) if bad else f"{len(sp)} places for {blocks} groups"
+
+
+ok, why = spares_ok(build(dict(reserve=False)))
+check("spares: reserve off - a place for «+» after a group only where a whole cell is free, nothing moves", ok, why)
+cmpr = build(dict(reserve=False, compact=True, measureHead=MEASURE))
+ok, why = spares_ok(cmpr)
+Lay.Reflow(cmpr, ltable(lua, {llist(cmpr.sections)[0].id: True}))
+ok2, why2 = spares_ok(cmpr)
+check("spares: the same in the compact layout, also beside a collapsed section", ok and ok2, why if not ok else why2)
+
 # ------------------------------------------------------------------ 3. store (pure)
-cdb = ltable(lua, dict(pins={}, norms={}))
+cdb = ltable(lua, dict(pins={}))
 check("pins: by default only the hearthstone is pinned", llist(S.Pins(cdb, "bag")) == [6948])
 check("pins: the bank starts with none", llist(S.Pins(cdb, "bank")) == [])
 p = S.Pins(cdb, "bag")
@@ -470,41 +517,6 @@ S.Pin(p, 6948)
 check("pins: a new pin goes to the end; pinning again moves it to the end", llist(p) == [2459, 6948])
 S.Unpin(p, 2459)
 check("pins: unpin removes it", llist(p) == [6948])
-
-norms = lua.table()
-check("stock: set", S.SetNorm(norms, 1710, "10", ltable(lua, dict(icon=5, name="Potion"))) == 10 and norms[1710].n == 10)
-frac, low = S.NormBar(4, 10)
-check("stock: the bar is 40% and red below the level", abs(frac - 0.4) < 1e-9 and low)
-frac, low = S.NormBar(12, 10)
-check("stock: full and green at the level or above", frac == 1 and not low)
-gh = llist(S.Ghosts(norms, ltable(lua, {}), None))
-check("stock: none left gives a ghost with the saved icon", len(gh) == 1 and gh[0].icon == 5)
-check("stock: no ghost while some are left", llist(S.Ghosts(norms, ltable(lua, {1710: 1}), None)) == [])
-S.SetNorm(norms, 1710, 0)
-check("stock: 0 removes the level", norms[1710] is None)
-
-sell_stacks = [
-    dict(key="a", bag=0, slot=1, itemID=1, count=3, group="vendor", sell=10),                       # grey with a price
-    dict(key="b", bag=0, slot=2, itemID=2, count=1, group="quest", sell=0),                         # grey without price
-    dict(key="c", bag=0, slot=3, itemID=3, count=1, group="vendor", sell=500),                      # moved by the player
-    dict(key="d", bag=0, slot=4, itemID=4, count=1, group="auction", sell=900),                     # for the auction
-    dict(key="e", bag=0, slot=5, itemID=5, count=1, group="vendor", sell=0, noValue=True),          # moved, no price
-    dict(key="f", bag=0, slot=6, itemID=6, count=1, group="vendor", sell=40, quest=True),           # quest item
-    dict(key="g", bag=0, slot=7, itemID=7, count=1, group="vendor", sell=40),                       # pinned
-    dict(key="h", bag=0, slot=8, itemID=8, count=1, group="vendor", sell=40, locked=True),          # locked
-    dict(key="i", bag=0, slot=9, itemID=9, count=1, group="vendor", sell=30, bind=4),               # quest bind
-]
-sctx = ltable(lua, {})
-sctx.groupOf = lua.eval("function(st) return st.group end")
-sctx.isPinned = lua.eval("function(id) return id == 7 end")
-lst, total = S.SellList(ltable(lua, sell_stacks), sctx)
-check("sell: grey with a price and what the player put into «For the vendor»", sorted(x.key for x in llist(lst)) == ["a", "c"])
-check("sell: the expected sum", total == 3 * 10 + 500)
-check("sell: a slot that changed is skipped",
-      not S.StillSellable(ltable(lua, dict(itemID=1)), ltable(lua, dict(itemID=2, sell=5)))
-      and not S.StillSellable(ltable(lua, dict(itemID=1)), None)
-      and not S.StillSellable(ltable(lua, dict(itemID=1)), ltable(lua, dict(itemID=1, sell=0)))
-      and S.StillSellable(ltable(lua, dict(itemID=1)), ltable(lua, dict(itemID=1, sell=5))))
 
 free = ltable(lua, [dict(bag=5, slot=1, family=32), dict(bag=1, slot=4, family=0)])
 check("move: a herb goes into the herb bag", S.FreeSlotFor(32, free).bag == 5)

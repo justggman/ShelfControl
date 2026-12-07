@@ -118,7 +118,7 @@ ns.On("PLAYER_LOGIN", function()
   local _, shown = ns.FindConflict()
   if shown then
     ns.active = false
-    ns.Print(L.F("CHAT_CONFLICT", shown, shown))
+    ns.Print(L.F("CHAT_CONFLICT", shown))
     return
   end
   ns.active = true

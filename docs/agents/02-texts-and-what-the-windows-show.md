@@ -8,7 +8,9 @@ Texts and names
 
 1. A text that would fit any product is replaced by a concrete one: verbs, numbers, the thing's name.
 2. A button is named by what it does ("Delete the group"), not "OK" or "Yes".
-3. A label is a noun; where it is ambiguous it has the unit or the format.
+3. A label is understood without its tooltip: it names what the player sees in the bag ("\"+\" cell at the end
+   of each group", not "Reserve cell"). A noun where that is enough, a verb where the noun alone does not say
+   what happens ("Show every free slot"); where it is ambiguous it has the unit or the format.
 4. One thing has one name in every window (a group is a "group" everywhere).
 5. No exclamation marks, greetings or jokes. No advertising words, no claim that cannot be checked.
 6. Sentence case; no full stop on a short label; no "Tip:" or "Note:" in front of a text.

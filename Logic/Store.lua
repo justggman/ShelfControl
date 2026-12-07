@@ -1,8 +1,7 @@
 -- Store: the player's own choices and what follows from them. Pure Lua, tested on the stand.
---   «Pinned», stock levels and ghosts, what «Sell all to vendor» sells, and which slot a moved item
---   goes to. Which items are new is not kept here: the game knows it (C_NewItems, see UI\ItemButton.lua).
+--   «Pinned» and which slot a moved item goes to.
+--   Which items are new is not kept here: the game knows it (C_NewItems, see UI\ItemButton.lua).
 local _, ns = ...
-local G = ns.Groups
 local S = {}
 ns.Store = S
 
@@ -40,75 +39,10 @@ function S.Pins(cdb, window)
   return p
 end
 
----------------------------------------------------------------- stock level
--- n <= 0 or nil removes the norm. info: what is needed to draw a ghost and find its group when none are left.
-function S.SetNorm(norms, itemID, n, info)
-  n = tonumber(n)
-  if not n or n <= 0 then norms[itemID] = nil; return nil end
-  n = math.floor(n)
-  info = info or {}
-  local old = norms[itemID] or {}
-  norms[itemID] = { n = n, icon = info.icon or old.icon, name = info.name or old.name, q = info.q or old.q,
-                    group = info.group or old.group, ilvl = info.ilvl or old.ilvl,
-                    cls = info.cls or old.cls, sub = info.sub or old.sub }
-  return n
-end
-
-function S.NormOf(norms, itemID)
-  local r = norms[itemID]
-  return r and r.n or nil
-end
-
--- The stock bar on the icon: filled share (0..1) and whether it is below the norm.
-function S.NormBar(total, n)
-  if not n or n <= 0 then return nil end
-  total = total or 0
-  return math.min(1, total / n), total < n
-end
-
--- Ghosts: items with a stock level and none in the given stacks. groupOf(itemID, norm) gives the group
--- (norm: the saved record, with the item's built-in group, class, subclass and name).
-function S.Ghosts(norms, totals, groupOf)
-  local list = {}
-  for id, r in pairs(norms) do
-    if (totals[id] or 0) == 0 then
-      table.insert(list, { itemID = id, name = r.name, icon = r.icon, q = r.q, ilvl = r.ilvl,
-                           group = groupOf and groupOf(id, r) or r.group or G.MISC })
-    end
-  end
-  table.sort(list, function(a, b) return a.itemID < b.itemID end)
-  return list
-end
-
 function S.Totals(stacks)
   local t = {}
   for _, st in ipairs(stacks) do t[st.itemID] = (t[st.itemID] or 0) + (st.count or 0) end
   return t
-end
-
----------------------------------------------------------------- selling
--- What «Sell all to vendor» sells: the stacks in the group «For the vendor» (grey items with a price
--- get there by the rule, anything else only when the player put it there himself), never pinned ones,
--- never an item with no vendor price, never a quest item, never a locked slot.
--- ctx: groupOf(stack), isPinned(itemID). Returns the stacks and the expected sum in copper.
-function S.SellList(stacks, ctx)
-  local list, sum = {}, 0
-  for _, st in ipairs(stacks) do
-    local group = ctx.groupOf and ctx.groupOf(st) or st.group
-    local price = st.sell or 0
-    if group == G.VENDOR and price > 0 and not st.noValue and not st.quest and st.bind ~= 4 and (st.cls ~= 12)
-       and not st.locked and not (ctx.isPinned and ctx.isPinned(st.itemID)) then
-      table.insert(list, st)
-      sum = sum + price * (st.count or 1)
-    end
-  end
-  return list, sum
-end
-
--- Right before selling a slot: is it still the same item, sellable? (the slot may have changed since the list)
-function S.StillSellable(planned, now)
-  return now ~= nil and now.itemID == planned.itemID and not now.locked and not now.noValue
-         and (now.sell or 0) > 0 and not now.quest
 end
 
 ---------------------------------------------------------------- moving a group between bags and bank

@@ -5,9 +5,9 @@
 -- SC_SIM is what the cases and scenes steer and read: new = { ["bag:slot"] = true } the slots the game
 -- calls new, removed = the ones the add-on or the game's button told the game to forget, chat and
 -- errors = what was written to the chat frame and to the red line at the top, used = the slots whose
--- item was used, sold = the item ids sold to the vendor (atVendor = true while one is open).
+-- item was used.
 -- families = { [bag] = the bag family the game reports for it }: the fifth bag is the player's herb bag.
-SC_SIM = { new = {}, removed = {}, chat = {}, errors = {}, used = {}, sold = {}, families = {} }
+SC_SIM = { new = {}, removed = {}, chat = {}, errors = {}, used = {}, families = {} }
 
 -- on: the player has EllesmereUI - its font function (SC_SIM.EUI_FONT, not the game's number font), and
 -- the currencies he ticked in its bag for this character ({ [currency id] = place }), which is all the
@@ -63,12 +63,12 @@ function SC_SIM.Restore()
       if n < 19 and s.bag >= 1 then n = n + 1; content[BANK1][n] = { id = s.id, count = s.count } end
     end
   end
-  for _, list in ipairs({ SC_SIM.new, SC_SIM.removed, SC_SIM.used, SC_SIM.sold }) do
+  for _, list in ipairs({ SC_SIM.new, SC_SIM.removed, SC_SIM.used }) do
     for k in pairs(list) do list[k] = nil end
   end
   for bag in pairs(SC_SIM.families) do SC_SIM.families[bag] = nil end
   SC_SIM.families[Enum.BagIndex.ReagentBag] = 32
-  cursor, money, SC_SIM.atVendor = nil, 1234567, nil
+  cursor, money = nil, 1234567
 end
 SC_SIM.Restore()
 
@@ -105,6 +105,12 @@ C_Container.GetContainerItemQuestInfo = function(bag, slot)
   -- questStart, questActive: set by a case (the bag data has no quest that an item starts)
   return { isQuestItem = it and it.quest or false, questID = it and it.questStart or nil,
            isActive = it and it.questActive or false }
+end
+-- set: the names of the equipment sets an item is saved in, set by a case (the bag data has no sets)
+C_Container.GetContainerItemEquipmentSetInfo = function(bag, slot)
+  local s = content[bag] and content[bag][slot]
+  local it = s and DATA.items[s.id]
+  return it and it.set ~= nil or false, it and it.set or ""
 end
 C_Container.GetContainerItemCooldown = function() return 0, 0, 0 end
 
@@ -178,16 +184,7 @@ end
 C_Container.UseContainerItem = function(bag, slot)
   local s = content[bag] and content[bag][slot]
   if not s then return end
-  if SC_SIM.atVendor then
-    local price = DATA.items[s.id].sell or 0
-    if price > 0 then
-      money = money + price * s.count
-      SC_SIM.sold[#SC_SIM.sold + 1] = s.id
-      content[bag][slot] = nil
-    end
-  else
-    SC_SIM.used[#SC_SIM.used + 1] = bag .. ":" .. slot
-  end
+  SC_SIM.used[#SC_SIM.used + 1] = bag .. ":" .. slot
 end
 
 -- currencies: honor and tokens under one heading, as the game's currency window lists them

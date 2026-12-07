@@ -9,8 +9,8 @@ _Screenshots will be added here._
 
 ## What it does
 
-- **One window, fixed groups.** Items are sorted into small groups (Potions, Food and drink, Herbs, Metal and stone, Cooking, Recipes, Quest items, Tools, Camp, Chests, For the vendor...) inside sections (Consumables, Crafting, Junk...). A group goes by what the item is for: the game's item class and subclass, the profession whose recipes use a reagent, and the game's own data on tools and camp items (to the game the Philosopher's Stone is armor; here it is a tool). Empty groups are not drawn.
-- **Nothing moves while the bag is open.** A used-up stack leaves an empty place; new loot goes into the one reserve cell at the end of its group. The bag is sorted anew every time it opens.
+- **One window, fixed groups.** Items are sorted into small groups (Potions, Food, Herbs, Metal and stone, Cooking, Recipes, Quest items, Tools, Camp, Chests, Sets, For the vendor...) inside sections (Consumables, Crafting, Junk...). A group goes by what the item is for: the game's item class and subclass, the profession whose recipes use a reagent, and the game's own data on tools and camp items (to the game the Philosopher's Stone is armor; here it is a tool). Empty groups are not drawn.
+- **Nothing moves while the bag is open.** A used-up stack leaves an empty place; new loot goes into the "+" cell at the end of its group. The bag is sorted anew every time it opens.
 - **Identical items are grouped.** All stacks of an item show as one cell with their sum. While the bank, a trade, the mailbox or the auction house is open, every stack has its own cell, so you can hand over a part or split a stack. The round button on the bag switches it at any time.
 - **Collapse what you do not need.** Click a section header or a group label: only its name and the number of its items stay.
 - **The sorting is yours, and all of it is shown.** Three ways to change it:
@@ -24,14 +24,12 @@ _Screenshots will be added here._
 - **Your own order, names and spacing.** Drag a section header or a group label onto another one to change the order. In the settings: rename any section or group, switch off the groups you do not want (their items go to a broader group), let the groups of a section each start a new row, set the space between groups.
 - **Pinned.** A strip above the groups for the items you want at hand, in your order. Drag an item onto the strip to pin it, drag it from the strip onto the grid to unpin it. Only the hearthstone is pinned at first.
 - **New items** glow in their place until you point at them or close the bag.
-- **Stock levels and ghosts.** Alt + right click an item and choose "Stock levels" to set how many you want to carry. A thin bar on the icon shows the stock (red below the level). When you run out, a grey ghost with "0" keeps its place.
 - **Free slots.** One "Empty" cell per kind of bag with the number of free slots, or a cell for every free slot if you prefer to see them all. Drop an item on it to put the item into a free slot.
 - **Special bags.** Free slots of herb bags, quivers and other bags that take only some things are tinted in the bag's color (a color per bag type in the settings).
-- **Sell all to vendor** sells the group "For the vendor": grey items with a price and what you put there yourself. It never sells items without a vendor price, quest items or pinned items. The button is shown while a vendor is open, or always if you choose so.
 - **Search** dims what does not match and moves nothing.
 - **Right click works as in the game**: use, equip, sell at a vendor, put into the bank. The item cells are the game's own secure item buttons, so this works in combat.
 - **Bank** with the same groups and look, in sync with the bag's settings unless you give it its own. Buttons: buy a bank slot, bank bags. **Alt + click a group label** while the bank is open moves the whole group between bags and bank.
-- **Nothing extra under the pointer.** The windows say nothing of their own until you hold the modifier key (Alt, or Ctrl if you choose so): with it tooltips show the add-on's lines (stacks, stock, what a group holds), and the extra clicks work (the menu of an item, moving a whole group to the bank).
+- **Nothing extra under the pointer.** The windows say nothing of their own until you hold the modifier key (Alt, or Ctrl if you choose so): with it tooltips show the add-on's lines (stacks, what a group holds), and the extra clicks work (the menu of an item, moving a whole group to the bank).
 - Movable window with a lock in its bottom bar, money and the currencies you choose, keyring button. The bags button shows your bag slots: drop a bag on one to put it in or swap it.
 - English and Russian, whatever the language of the game.
 
@@ -50,9 +48,10 @@ _Screenshots will be added here._
 
 The settings are a window of the add-on's own. `/shelf` opens it; so do the round button on the bag and the button on the page Esc → Options → AddOns → Shelf Control.
 
-- **Bag:** items (grouping of identical items, every free slot, glow on new items, reserve cell, stock levels, pinned strip, the modifier key); selling to a vendor (the button, and whether it is shown only at a vendor or always); look (columns, cell size, scale, background opacity, space between groups, size of the numbers, compact layout, theme, language); special bags (the tint and a color per bag type); the bottom bar of the window (money, currencies); the lock and the place of the window.
-- **Bank:** "Sync with the bag's settings" is on at first. Turn it off to give the bank its own columns, scale, pinned strip, lock and anchor; its sections and groups then collapse apart from the bag's.
-- **Groups:** the column at the left lists every section with its groups; pick one and the page is about it, drag a row to change the order. A section: its name, shown or hidden, collapsed, every group on a new row. A group: its name, its section, shown or hidden, collapsed, and what goes into it: the words of the name, the conditions and item types (each can be sent to another group), the single items you moved there. "Create a group" makes a new one in the section of the picked row, "Create a section" a new section.
+- **Bag:** items (group identical items, every free slot, "+" cell at the end of each group, "Pinned" strip, new item highlight, modifier key); the bottom bar (money, currencies).
+- **Appearance:** layout (compact layout, columns in a row, cell size, window scale); theme and language; sizes and background (gap between groups, size of numbers on items, background opacity); window position (lock the window, fixed corner of the window, put the window back); special bags (free slot colors and a color per bag type).
+- **Bank:** turn on "Separate bank settings" to give the bank its own columns, scale, "Pinned" strip, lock and fixed corner; its sections and groups then collapse apart from the bag's. While it is off, the bank takes all of these from the bag.
+- **Groups:** the column at the left lists every section with its groups; pick one and the page is about it, drag a row to change the order. A section: its name, shown or hidden, every group on a new row. A group: its name, its section, shown or hidden, and what goes into it: the words of the name, the conditions and item types (each can be sent to another group), the single items you moved there. "Create a group" makes a new one in the section of the picked row, "Create a section" a new section.
 - **Profiles:** the profile of this character, its name, "Copy to a new profile", "Create a profile from scratch", "Delete the profile".
 
 `/shelf bag` opens the bag. `/shelf perf` says how long the last layout of the bag took.

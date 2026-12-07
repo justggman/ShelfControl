@@ -1,30 +1,9 @@
--- What 0.4.0 added: the sell buttons that may always be seen, a filter for a built-in group, a section
+-- What 0.4.0 added: a filter for a built-in group, a section
 -- whose groups each start a new row, the gap between groups, a new group made in a section of the
 -- player's choice, the cost of the last opening.
 local K = SC_KIT
 local ns = K.NS()
 local G, T = ns.Groups, ns.L
-
-test("«Show the button: always» - the sell buttons are there without a vendor, and a click only says where selling works", function()
-  local bag = K.Reset()
-  assertFalse(bag.sellRound:IsShown())
-  ns.SetOpt("sellShow", "always")
-  assertTrue(bag.sellRound:IsShown())
-  local inHeader = K.Header(bag, "sell").sellButton
-  assertTrue(inHeader ~= nil and inHeader:IsVisible())
-  local said = #SC_SIM.errors
-  bag.sellRound:Click()
-  assertEquals(said + 1, #SC_SIM.errors)
-  assertEquals(T.ST_SELL_NO_VENDOR, SC_SIM.errors[#SC_SIM.errors])
-  assertEquals(0, #SC_SIM.sold)
-  -- the switch of the button still takes both away
-  ns.SetOpt("sellButton", false)
-  assertFalse(bag.sellRound:IsShown())
-  assertFalse(inHeader:IsVisible())
-  ns.SetOpt("sellButton", true)
-  ns.SetOpt("sellShow", "vendor")
-  assertFalse(bag.sellRound:IsShown())
-end)
 
 test("an item type and a word given to a built-in group: the group takes them too; taken off, nothing of it is kept", function()
   local bag = K.Reset()

@@ -3,7 +3,7 @@
 -- frames it reuses, its data, and opening, closing and updating. The rest of a window:
 --   WindowPlace.lua  moving it, the lock, where it stands on the screen
 --   WindowDraw.lua   putting the frames where the layout says, and what they show
---   WindowInput.lua  tooltips, clicks, drops, order by dragging, the stock level box
+--   WindowInput.lua  tooltips, clicks, drops, order by dragging, the menu of an item
 -- The items are on the game's own item buttons (ItemButton.lua).
 --
 -- Combat: the item buttons are created before combat (WarmPool) and are moved, bound to another slot,
@@ -25,7 +25,7 @@ local PAD, TOP, TOOLBAR, BUTTON = W.PAD, W.TOP, W.TOOLBAR, ns.BUTTON
 ---------------------------------------------------------------- construction
 -- opts: key ("bag"/"bank"), name (global frame name), title, portrait, bags (function -> bag ids),
 --       buttons (function(win, add, frame) adding round buttons), onLabelClick(win, group),
---       labelHint(win), decorateHeader(win, header, section), defaultPosition { point, x, y },
+--       labelHint(win), defaultPosition { point, x, y },
 --       newItems (the window shows the game's new-item glow), merge (function -> may stacks of one
 --       item be one cell now), onOpen, onClose
 function W.New(opts)
@@ -121,7 +121,8 @@ end
 ---------------------------------------------------------------- item buttons
 local holderOf = setmetatable({}, { __mode = "k" })   -- item button -> its holder
 
--- Overlay over a cell (never takes the mouse): search dimming, stock bar and the grey ghost icon with «0».
+-- Overlay over a cell (never takes the mouse): search dimming and the grey icon with a number of a merged
+-- cell whose own stack ran out.
 local function MakeOverlay(parent, level)
   local o = CreateFrame("Frame", nil, parent)
   o:SetAllPoints(parent)
@@ -134,15 +135,6 @@ local function MakeOverlay(parent, level)
   o.ghostText = St.Text(o, "NumberFontNormal")
   o.ghostText:SetPoint("BOTTOMRIGHT", -3, 3)
   o.ghostText:SetTextColor(0.83, 0.8, 0.72)
-  o.ghostText:SetText("0")
-  o.barBg = o:CreateTexture(nil, "OVERLAY", nil, 2)
-  o.barBg:SetColorTexture(0, 0, 0, 0.85)
-  o.barBg:SetPoint("BOTTOMLEFT", 4, 3)
-  o.barBg:SetPoint("BOTTOMRIGHT", -4, 3)
-  o.barBg:SetHeight(3)
-  o.bar = o:CreateTexture(nil, "OVERLAY", nil, 3)
-  o.bar:SetPoint("TOPLEFT", o.barBg, "TOPLEFT")
-  o.bar:SetPoint("BOTTOMLEFT", o.barBg, "BOTTOMLEFT")
   o.dim = o:CreateTexture(nil, "OVERLAY", nil, 7)
   o.dim:SetAllPoints()
   o.dim:SetColorTexture(0, 0, 0, 0.72)
@@ -185,7 +177,7 @@ function W:WarmPool(n)
 end
 
 ---------------------------------------------------------------- plain cells
--- Ghost, gap, reserve, «Empty», the «+» of the strip.
+-- Gap, reserve, «Empty», the «+» of the strip.
 function W:GetCell(i)
   local c = self.cells[i]
   if c then return c end
@@ -199,9 +191,6 @@ function W:GetCell(i)
   c.shade:SetAllPoints()
   c.shade:SetColorTexture(0.035, 0.03, 0.027, 0.55)
   c.shade:Hide()
-  c.icon = c:CreateTexture(nil, "ARTWORK")
-  c.icon:SetPoint("TOPLEFT", 2, -2)
-  c.icon:SetPoint("BOTTOMRIGHT", -2, 2)
   c.text = St.Text(c, "NumberFontNormal")
   c.text:SetPoint("BOTTOMRIGHT", -3, 3)
   c.plus = St.Text(c, "GameFontNormalLarge", { 0.84, 0.71, 0.47 })
@@ -307,7 +296,6 @@ function W:Opt(key) return ns.Opt(key, self.key) end
 function W:Pins() return S.Pins(ns.cdb, self.key) end
 function W:PinsOn() return self:Opt("pins") end
 function W:IsPinned(itemID) return self:PinsOn() and S.IndexOf(self:Pins(), itemID) ~= nil end
-function W:NormsOn() return ns.Opt("norms") end
 function W:Collapsed() return ns.Collapsed(self.key) end
 function W:Folded() return ns.Folded(self.key) end
 -- May all the stacks of an item be one cell now (Features\Stacks.lua says when).
@@ -316,7 +304,7 @@ function W:Merging() return self.opts.merge ~= nil and self.opts.merge() and tru
 -- What the group rules look at in an item (Logic\Groups.lua).
 local function RuleItem(st)
   return { id = st.itemID, cls = st.cls, sub = st.sub, q = st.q, sell = st.sell, bind = st.bind, quest = st.quest,
-           needed = st.needed, slotless = st.slotless, name = st.name }
+           needed = st.needed, slotless = st.slotless, name = st.name, set = st.set }
 end
 
 -- Reads the bags of this window and works out each stack's group: baseGroup by the built-in rules,
@@ -387,7 +375,7 @@ function W:MakeUnits()
 end
 
 -- What the group rules look at in an item that may not be in this window's bags (dropped from the other
--- window, or a ghost).
+-- window).
 function W:RuleItemOf(itemID)
   for _, w in ipairs({ self, ns.OtherWindow(self) }) do
     for _, st in ipairs(w.stacks or {}) do
@@ -399,24 +387,9 @@ function W:RuleItemOf(itemID)
            name = d.name }
 end
 
--- The group an item's conditions and type give it, and the group it is in without a move of the player's.
-function W:GroupsOf(itemID)
-  local it = self:RuleItemOf(itemID)
-  local base = G.BaseGroup(it)
-  return base, G.GroupOf(nil, it, base)
-end
-
 function W:Context()
-  local rules = ns.db.rules
-  local norms = ns.cdb.norms
-  local normsOn = self:NormsOn()
   return {
     pins = self:PinsOn() and self:Pins() or {},
-    -- a ghost stands where the item would: by its saved class, subclass and name
-    ghosts = normsOn and S.Ghosts(norms, self.totals, function(id, norm)
-      return G.GroupOf(rules, { id = id, cls = norm.cls, sub = norm.sub, name = norm.name },
-                       norm.group or (self:GroupsOf(id)))
-    end) or {},
     collapsed = self:Collapsed(),
     folded = self:Folded(),
     empties = self.empties,
@@ -433,7 +406,6 @@ function W:Context()
     groupOrder = ns.db.settings.groupOrder,
     isPinned = function(id) return self:IsPinned(id) end,
     groupOf = function(u) return u.group end,
-    hasNorm = function(id) return normsOn and S.NormOf(norms, id) ~= nil end,
   }
 end
 
@@ -464,7 +436,6 @@ end
 function W:OnHidden()
   self.opener = nil
   self:StopMove()
-  if ns.normEditor then ns.normEditor:Hide() end
   if self.opts.onClose then self.opts.onClose(self) end
 end
 

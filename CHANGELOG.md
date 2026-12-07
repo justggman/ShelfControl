@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0
+
+- Compact layout redrawn: a section has its usual header above its groups again. Sections that fit stand side by side in one row, collapsed sections stand together on a line of their own. The window is lower than in the normal layout and taller than it was in 0.8.0.
+- New group «Sets» in the section «Other»: items saved in an equipment set. With the group hidden they stay in «Gear».
+- With «"+" cell at the end of each group» off, holding the modifier key (Alt or Ctrl, as set) shows a «+» cell after a group wherever its row has room and turns the group names gold: an item goes into a group when dropped on its «+» or on its name.
+- Settings: a new tab «Appearance» holds the layout, theme and language, small sizes, the window's place and special bags, in that order: what changes more of the bag stands higher. The bank has «Separate bank settings». The switches «Section collapsed» and «Group folded» are gone: a click on the header in the bag does the same.
+- «Sell all to vendor» is removed: the button on the bag, the one in the section's header and their settings. The group «For the vendor» stays and only sorts; selling is left to an add-on made for it.
+- Stock levels are removed: the setting, the row in the item's menu, the bar on the icon and the grey «0» of a used-up item. A used-up item leaves an empty place until the next layout, as any other.
+- Settings named by what they do: «Show every free slot», «"+" cell at the end of each group» (was «Reserve cell»), «Fixed corner of the window» (was «Window anchor»), «Size of numbers on items».
+- Shorter texts in the settings and tooltips. Shorter group names, in Russian the game's own words: «Other», «Food», «Elixirs», «Materials», «Reagents» («Другое», «Кулинария», «Алхимия», «Наложение чар»).
+- Settings → Groups: a section carried from the bottom of the list to the top is the one that moves, and the list scrolls while it is carried.
+
 ## 0.8.0
 
 - Compact layout (Bag → Look, off at first): sections no longer start on a row of their own. The next one goes on in the same row, the section's name stands before its first group, a collapsed section is its name alone and "Empty" closes the last row. The window gets lower, which helps on laptop screens. In this layout the vendor button lives only on the toolbar.

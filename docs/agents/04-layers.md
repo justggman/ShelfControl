@@ -15,7 +15,7 @@ local.
 | `Game\` | reading the bags from the game |
 | `UI\` | the drawing of the look and one bag-style window: frames, drawing, input |
 | `Themes\` | the looks a player can pick: fonts, colours, art, one theme per file |
-| `Features\` | what a window is used for: the bag, the bank, stacks, selling, keys, moving a group |
+| `Features\` | what a window is used for: the bag, the bank, stacks, keys, moving a group |
 | `Settings\` | the actions that change a setting, what the settings pages hold, and the window that draws them |
 
 Why this split: the rules in `Logic\` run without the game, so they are checked in a second and over
@@ -37,7 +37,7 @@ description too: `Settings\Pages.lua` draws nothing and does not know what draws
   `G.BaseGroup`), the player's own groups, filters and names (`G.Configure`), the order inside a group.
 - `Logic\Layout.lua` — where every cell goes: `Build` at opening, `Reconcile` while open, `Reflow` when a
   section collapses.
-- `Logic\Store.lua` — the pinned strip, stock levels and ghosts, what "Sell all" sells, the slot a moved item goes to.
+- `Logic\Store.lua` — the pinned strip, the slot a moved item goes to.
 - `Game\Scan.lua` — the content of a set of bags (`C_Container`, `C_Item`), the bag types.
 - `UI\Style.lua` — the themes (`ns.RegisterTheme`, `ns.UseTheme`) and the drawing with the one in use:
   the window chrome from the game's art, round buttons, the footer and its first currencies, the font of
@@ -46,13 +46,13 @@ description too: `Settings\Pages.lua` draws nothing and does not know what draws
 - `UI\Window.lua` — a window: its parts, its data, opening, closing, updating. `WindowPlace.lua` — moving,
   the lock, the place on the screen. `WindowDraw.lua` — frames put where the layout says (`Draw`, out of
   combat) and what they show (`Paint`, any time). `WindowInput.lua` — tooltips (all of them behind the
-  key, see rule 9), clicks, drops, order by dragging, the menu of an item, the stock level box.
+  key, see rule 9), clicks, drops, order by dragging, the menu of an item.
 - `Themes\` — one theme per file: its name, fonts, colours (`UI`: the settings window's), art, and what
   it takes from an add-on it is made for. The header of the first one lists the members.
 - `Features\Bag.lua` — the bag window, taking over the game's bag opening, the game's events, the strip
   of bag slots (the bank's too).
-  `Bank.lua` — the bank window and its buttons. `Stacks.lua` — when stacks are one cell. `Sell.lua` —
-  "Sell all to vendor". `Keyring.lua` — the keys panel. `MoveGroup.lua` — the key + a click on a label
+  `Bank.lua` — the bank window and its buttons. `Stacks.lua` — when stacks are one cell.
+  `Keyring.lua` — the keys panel. `MoveGroup.lua` — the key + a click on a label
   moves a group between bags and bank.
 - `Settings\Actions.lua` — every function that changes a setting or a list of the player and tells the
   open windows. `Pages.lua` — what the three pages (Bag, Bank, Groups) hold, told row by row to a builder:

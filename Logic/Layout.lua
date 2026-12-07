@@ -2,9 +2,8 @@
 --
 -- Build() makes the layout when the window opens (or after the player moves or pins an item, folds a
 -- group, changes a setting). Until the next Build the layout stays frozen: Reconcile() only tells which
--- cells now hold what - an item that left leaves a gap (or a ghost, if it has a stock level and none
--- are left), a new item takes its own old place, its group's reserve cell or a gap of its group, and
--- otherwise the window lays out again.
+-- cells now hold what - an item that left leaves a gap, a new item takes its own old place, its
+-- group's reserve cell or a gap of its group, and otherwise the window lays out again.
 --
 -- What is placed is a list of «units»: one record per filled slot, or one for all the stacks of an item
 -- when the window merges them (UI\Window.lua, W:MakeUnits). A unit is a stack record; a merged one has the
@@ -26,6 +25,7 @@ L.EMPTY_TOP = 19      -- line above «Empty» and the space under it
 L.PIN_LABEL_W = 78    -- «Pinned» label left of the strip
 L.FOLD_W = 14         -- the arrow after the label of a folded group
 L.HEAD_ARROW = 16     -- compact layout: the arrow after a section's name
+L.BAND_H = 22         -- compact layout: the headers over a row in which a section starts, and the space under them
 
 -- Sizes from the cell size and the number of columns.
 function L.Geometry(cell, cols)
@@ -70,7 +70,6 @@ local function Count(u) return u.total or u.count or 0 end
 --   { key, bag, slot, itemID, count, total, name, ilvl, group, order, ... } (group already includes the rules)
 -- ctx:
 --   pins          ordered itemIDs of «Pinned» (empty when the strip is off)
---   ghosts        { { itemID, group, name, icon } } items with a stock level and none in the bags
 --   collapsed     { [section] = true }
 --   folded        { [group] = true } groups shown as their label only
 --   empties       { { kind, free, special, btype, name } } free slots, one record per bag type
@@ -80,8 +79,8 @@ local function Count(u) return u.total or u.count or 0 end
 --   groupGap      px between small groups in a row (default L.BLOCK_GAP)
 --   sectionRows   { [section] = true } sections where every small group starts a new row
 --   reserve       false: no reserve cells
---   compact       true: no header rows; the section's name opens the label line of its first group and
---                 everything flows in rows one after another (L.Flow)
+--   compact       true: no header rows; everything flows in rows one after another, and a section's
+--                 header stands over its groups in the row where it starts (L.Flow)
 --   measureHead   function(text) -> width in px of a section header
 --   sectionOrder, groupOrder   orders of ids (default: G.AllSections(), G.AllGroups())
 -- Returns lay = { g, pins, sections, blocks, cells, empties, height, unplaced }.
@@ -98,7 +97,7 @@ function L.Build(units, ctx)
                 compact = compact, gap = gap, rowGap = rowGap }
   if compact then lay.emptyLabelW = math.ceil(ctx.measure and ctx.measure(ns.L.EMPTY) or 0) + L.LABEL_PAD end
 
-  -- «Pinned»: the player's order, stacks of one item by slot order, a ghost when none is left.
+  -- «Pinned»: the player's order, stacks of one item by slot order.
   local pinned = {}
   for _, u in ipairs(units) do
     if pinIndex[u.itemID] then
@@ -106,8 +105,6 @@ function L.Build(units, ctx)
       table.insert(pinned[u.itemID], u)
     end
   end
-  local ghostOf = {}
-  for _, gh in ipairs(ctx.ghosts or {}) do ghostOf[gh.itemID] = gh end
   for _, id in ipairs(ctx.pins or {}) do
     local list = pinned[id]
     if list then
@@ -115,14 +112,12 @@ function L.Build(units, ctx)
       for _, u in ipairs(list) do
         table.insert(lay.pins, { kind = "slot", key = u.key, itemID = u.itemID, stack = u, state = "item", pinned = true })
       end
-    elseif ghostOf[id] then
-      table.insert(lay.pins, { kind = "ghost", itemID = id, ghost = ghostOf[id], state = "ghost", pinned = true })
     end
   end
   table.insert(lay.pins, { kind = "addpin" })
   L.PlacePins(lay)
 
-  -- Small groups: everything that is not pinned, plus ghosts of unpinned items.
+  -- Small groups: everything that is not pinned.
   local by = {}
   local function Add(group, entry)
     by[group] = by[group] or {}
@@ -131,11 +126,6 @@ function L.Build(units, ctx)
   for _, u in ipairs(units) do
     if not pinIndex[u.itemID] then
       Add(u.group or G.MISC, { stack = u, name = u.name, ilvl = u.ilvl, itemID = u.itemID, count = Count(u), order = u.order })
-    end
-  end
-  for _, gh in ipairs(ctx.ghosts or {}) do
-    if not pinIndex[gh.itemID] then
-      Add(gh.group or G.MISC, { ghost = gh, name = gh.name, ilvl = gh.ilvl, itemID = gh.itemID, count = 0, order = math.huge })
     end
   end
   for _, list in pairs(by) do table.sort(list, G.Less) end
@@ -163,12 +153,13 @@ function L.Build(units, ctx)
       local ownRows = ctx.sectionRows ~= nil and ctx.sectionRows[sid] == true
       sec.ownRows = ownRows
       if compact then
-        -- measured with as many items as the section has cells, so a count that grows later never runs
-        -- into the label after it
+        -- the header's text and arrow: measured with as many items as the section has cells, so a count
+        -- that grows later never runs into the header after it
         local most = 0
         for _, gid in ipairs(groups) do most = most + #(by[gid] or {}) + 1 end
         local text = G.SectionName(sid) .. " (" .. most .. ")"
-        sec.headW = math.ceil(ctx.measureHead and ctx.measureHead(text) or 0) + L.HEAD_ARROW
+        sec.headMin = math.min(width, math.ceil(ctx.measureHead and ctx.measureHead(text) or 0) + L.HEAD_ARROW)
+        sec.headH = L.HEADER_H
       end
       for _, gid in ipairs(groups) do
         local entries = by[gid] or {}
@@ -182,14 +173,6 @@ function L.Build(units, ctx)
         local n = #entries + (((reserve and not full) or #entries == 0) and 1 or 0)
         local k, bw = L.BlockSize(n, label, ctx.measure, g)
         if folded then bw = L.FoldedWidth(label, #entries, ctx.measure, g) end
-        -- compact: the section's header stands in the label line of its first group, the label after it
-        local head = compact and gid == groups[1]
-        local labelX
-        if head then
-          local lw = folded and bw or label and (math.ceil(ctx.measure and ctx.measure(label) or 0) + L.LABEL_PAD) or 0
-          bw = math.min(width, math.max(folded and 0 or (k * g.step - L.GAP), sec.headW + (label and L.GAP or 0) + lw))
-          labelX = label and (sec.headW + L.GAP) or nil
-        end
         if compact then
           rowX, rowY = 0, 0     -- L.Flow puts the block in its place
         elseif rowX == nil or ownRows or rowX + gap + bw > width then
@@ -198,10 +181,10 @@ function L.Build(units, ctx)
         else
           rowX = rowX + gap
         end
-        local labelH = (label or head) and L.LABEL_H or 0
+        local labelH = label and L.LABEL_H or 0
         local rows = math.ceil(n / k)
         local bh = folded and labelH or (labelH + rows * g.step - L.GAP)
-        local blk = { group = gid, section = sec, label = label, labelX = labelX, folded = folded,
+        local blk = { group = gid, section = sec, label = label, folded = folded,
                       x = rowX, y = rowY, w = bw, h = bh, cols = k }
         table.insert(lay.blocks, blk)
         local function Pos(i)
@@ -211,11 +194,7 @@ function L.Build(units, ctx)
         for i, e in ipairs(entries) do
           local cx, cy = Pos(i)
           local cell = { group = gid, x = cx, y = cy, block = blk }
-          if e.stack then
-            cell.kind, cell.key, cell.itemID, cell.stack, cell.state = "slot", e.stack.key, e.stack.itemID, e.stack, "item"
-          else
-            cell.kind, cell.itemID, cell.ghost, cell.state = "ghost", e.itemID, e.ghost, "ghost"
-          end
+          cell.kind, cell.key, cell.itemID, cell.stack, cell.state = "slot", e.stack.key, e.stack.itemID, e.stack, "item"
           table.insert(lay.cells, cell)
         end
         if n > #entries then
@@ -239,42 +218,70 @@ function L.Build(units, ctx)
   return lay
 end
 
--- Compact layout: headers and groups go one after another in rows, as words in a line, so a section
--- starts where the one before it ended. A collapsed section is its header alone. Nothing is re-sorted:
--- every block keeps its cells and moves as a whole. Sets sec.x, sec.y (the header) and the end of the
--- flow, where «Empty» goes.
+-- Compact layout: groups go one after another in rows, as words in a line, so a section starts where the
+-- one before it ended. A row in which a section starts has a band of headers over it (L.BAND_H): the
+-- header of such a section runs from its first group to its last one in that row and is never narrower
+-- than its text, so the section after it starts after that text; the last header of a band runs on to the
+-- window's right edge. A collapsed section is its header alone, on a line that only such headers share:
+-- no group stands on that line or joins it.
+-- Nothing is re-sorted: every block keeps its cells and moves as a whole. Sets the header's box (sec.x,
+-- sec.y, sec.headW, sec.headH) and the end of the flow, where «Empty» goes.
 function L.Flow(lay)
   local width, gap = lay.g.width, lay.gap
-  local x, y, h = nil, L.SECTION_TOP, 0
-  local function Put(w, bh, newRow)
-    if x == nil or newRow or x + gap + w > width then
-      if x ~= nil then y = y + h + lay.rowGap end
-      x, h = 0, 0
-    else
-      x = x + gap
+  local rows, row = {}, nil
+  -- sec: the section that starts here; blk: its group, none for the header of a collapsed section
+  local function Put(w, sec, blk, newRow)
+    local x = row and (sec and math.max(row.x, row.headEnd) or row.x) + gap
+    if not x or newRow or row.folded ~= (blk == nil) or x + math.max(w, sec and sec.headMin or 0) > width then
+      x, row = 0, { headEnd = 0, folded = blk == nil }
+      rows[#rows + 1] = row
     end
-    local px = x
-    x, h = x + w, math.max(h, bh)
-    return px, y
+    row.x = x + w
+    if sec then row.band, row.headEnd = true, x + sec.headMin end
+    if blk and blk.label then row.labels = true end
+    row[#row + 1] = { x = x, sec = sec, blk = blk }
   end
-  local seen, shift = {}, {}
+  local seen = {}
   for _, blk in ipairs(lay.blocks) do
     local sec = blk.section
-    if sec.collapsed then
-      if not seen[sec] then sec.x, sec.y = Put(sec.headW, L.LABEL_H, sec.ownRows) end
-    else
-      local nx, ny = Put(blk.w, blk.h, sec.ownRows)
-      if not seen[sec] then sec.x, sec.y = nx, ny end
-      shift[blk] = { nx - blk.x, ny - blk.y }
-      blk.x, blk.y = nx, ny
-    end
+    local starts = not seen[sec] and sec or nil
     seen[sec] = true
+    if not sec.collapsed then
+      Put(blk.w, starts, blk, sec.ownRows)
+    elseif starts then
+      Put(sec.headMin, sec)
+    end
+  end
+  local shift = {}
+  local y, top, h = L.SECTION_TOP, L.SECTION_TOP, 0
+  for i, r in ipairs(rows) do
+    if i > 1 then y = top + h + lay.rowGap end
+    top, h = y + (r.band and L.BAND_H or 0), 0
+    local open       -- the section whose header the groups of this row still widen
+    for _, at in ipairs(r) do
+      local blk, sec = at.blk, at.sec
+      if sec then
+        sec.x, sec.y, sec.headW = at.x, y, sec.headMin
+        open = blk and sec or nil
+      end
+      if blk then
+        -- a group without a label stands level with the cells of its neighbours
+        local by = top + ((r.labels and not blk.label) and L.LABEL_H or 0)
+        shift[blk] = { at.x - blk.x, by - blk.y }
+        blk.x, blk.y = at.x, by
+        h = math.max(h, by + blk.h - top)
+        if blk.section == open then open.headW = math.max(open.headW, at.x + blk.w - open.x) end
+      end
+    end
+    -- the last header of a band runs on to the right edge, so a narrow one has its line too
+    if open then open.headW = width - open.x end
   end
   for _, c in ipairs(lay.cells) do
     local d = shift[c.block]
     if d then c.x, c.y = c.x + d[1], c.y + d[2] end
   end
-  lay.flowX, lay.flowY, lay.flowH = x, y, h
+  -- after a line of collapsed headers «Empty» starts a row of its own: the line counts as full
+  lay.flowX, lay.flowY, lay.flowH = row and (row.folded and width or math.max(row.x, row.headEnd)), top, h
 end
 
 -- Positions of the «Pinned» cells (left to right, wrapping), and the strip height.
@@ -365,6 +372,49 @@ function L.IsDrawn(cell)
   return not (blk and (blk.folded or blk.section.collapsed))
 end
 
+-- The «spares»: the place right after the last cell of every drawn group that has no reserve cell, where
+-- a whole cell fits and nothing moves for it - inside the width, and with nothing else of its row over
+-- those columns (another group, the header of a collapsed section, «Empty»). The window shows a «+» there
+-- while the player's key is held (W:PaintSpare). Reads the finished layout only; changes nothing in it.
+function L.Spares(lay)
+  local g = lay.g
+  local last, reserved = {}, {}
+  for _, c in ipairs(lay.cells) do
+    last[c.block] = c
+    if c.kind == "reserve" then reserved[c.block] = true end
+  end
+  local taken = {}
+  for _, b in ipairs(lay.blocks) do
+    if not b.section.collapsed then taken[#taken + 1] = b end
+  end
+  if lay.compact then
+    for _, sec in ipairs(lay.sections) do
+      if sec.collapsed then taken[#taken + 1] = { x = sec.x, y = sec.y, w = sec.headW, h = sec.headH } end
+    end
+  end
+  local right = lay.emptyX + (lay.emptyLabelW or 0)
+  for _, e in ipairs(lay.empties) do right = math.max(right, e.x + g.cell) end
+  taken[#taken + 1] = { x = lay.emptyX, y = lay.emptyY, w = right - lay.emptyX, h = lay.height - lay.emptyY }
+  local spares = {}
+  for _, blk in ipairs(lay.blocks) do
+    local c = last[blk]
+    if c and not reserved[blk] and L.IsDrawn(c) then
+      local x = c.x + g.step
+      local free = x + g.cell <= g.width
+      for _, o in ipairs(taken) do
+        if o ~= blk and x < o.x + o.w and o.x < x + g.cell and blk.y < o.y + o.h and o.y < blk.y + blk.h then
+          free = false
+        end
+      end
+      if free then
+        spares[#spares + 1] = { kind = "reserve", state = "reserve", spare = true, group = blk.group, block = blk,
+                                x = x, y = c.y }
+      end
+    end
+  end
+  return spares
+end
+
 -- Every cell that can hold an item: the pins first, then the grid.
 function L.AllCells(lay)
   local all = {}
@@ -375,14 +425,11 @@ end
 
 -- Brings a frozen layout up to date with what is in the bags now. Changes cells in place, never
 -- moves one, except that a newly arrived pinned item is added to the end of «Pinned».
--- ctx: isPinned(itemID), groupOf(unit), hasNorm(itemID). Returns the units with no place: the window
+-- ctx: isPinned(itemID), groupOf(unit). Returns the units with no place: the window
 -- lays out again for them.
 function L.Reconcile(lay, units, ctx)
-  local byKey, total = {}, {}
-  for _, u in ipairs(units) do
-    byKey[u.key] = u
-    total[u.itemID] = (total[u.itemID] or 0) + Count(u)
-  end
+  local byKey = {}
+  for _, u in ipairs(units) do byKey[u.key] = u end
   local shown = {}
   for _, cell in ipairs(L.AllCells(lay)) do
     if cell.kind == "slot" then
@@ -391,26 +438,21 @@ function L.Reconcile(lay, units, ctx)
         cell.stack, cell.state = u, "item"
         shown[u.key] = true
       else
-        -- with a stock level it waits as a ghost: the item may be back below, in another slot;
-        -- the last loop turns it into a gap if some of it is still in the bags
-        cell.stack = nil
-        cell.state = (ctx.hasNorm and ctx.hasNorm(cell.itemID)) and "ghost" or "gap"
+        cell.stack, cell.state = nil, "gap"
       end
-    elseif cell.kind == "ghost" then
-      cell.state = "ghost"          -- a returned item may take it below; otherwise it turns into a gap
     end
   end
 
   local function Take(cell, u)
-    cell.kind, cell.key, cell.itemID, cell.stack, cell.state, cell.ghost = "slot", u.key, u.itemID, u, "item", nil
+    cell.kind, cell.key, cell.itemID, cell.stack, cell.state = "slot", u.key, u.itemID, u, "item"
     shown[u.key] = true
   end
-  -- A place of this very item that stands empty: its ghost, or the cell its stack has just left (the
+  -- A place of this very item that stands empty: the cell its stack has just left (the
   -- item went to another slot, or the stack a merged cell was bound to ran out while others remain).
   local function OwnPlace(cells, itemID, group)
     for _, c in ipairs(cells) do
       if c.kind ~= "addpin" and c.itemID == itemID and (group == nil or c.group == group)
-         and (c.state == "ghost" or c.state == "gap") then return c end
+         and c.state == "gap" then return c end
     end
   end
   lay.unplaced = {}
@@ -443,9 +485,6 @@ function L.Reconcile(lay, units, ctx)
         if target then Take(target, u) else table.insert(lay.unplaced, u) end
       end
     end
-  end
-  for _, cell in ipairs(L.AllCells(lay)) do
-    if cell.state == "ghost" and (total[cell.itemID] or 0) > 0 then cell.state = "gap" end
   end
   if pinsChanged then L.PlacePins(lay) end
   return lay.unplaced, pinsChanged

@@ -15,7 +15,7 @@
 --                    sectionSeq, groupSections (built-in group -> the section the player put it in),
 --                    sectionRows (sections whose groups each start a new row), bagColors
 --   profiles         id ("p<n>") -> { name, settings, rules }: the profiles the player made; profileSeq
--- ShelfControlCharDB (the character): pins (window -> itemIDs), norms (itemID -> stock level), currencies,
+-- ShelfControlCharDB (the character): pins (window -> itemIDs), currencies,
 --                    profile (the id of the profile this character uses; nil: the standard one).
 --
 -- A profile is one set of «settings» and «rules». The standard one is the account's own two tables above
@@ -28,10 +28,7 @@ ns.DEFAULTS = {
   pins = true,          -- strip «Pinned»
   reserve = true,       -- one reserve cell per group
   newItems = true,      -- the game's glow on new items
-  norms = true,         -- stock levels and ghosts
   bagTint = true,       -- free slots of a bag of another type (herb bag, quiver...) are tinted in its colour
-  sellButton = true,    -- «Sell all to vendor»
-  sellShow = "vendor",  -- when that button is seen: "vendor" (only while a vendor is open) or "always"
   footerMoney = true,   -- money in the footer
   merge = true,         -- stacks of one item are one cell (never while things are handed over: Features\Stacks.lua)
   emptyEach = false,    -- every free slot is a cell of its own instead of one cell with their number
@@ -117,7 +114,6 @@ function ns.InitDB()
   if type(cdb) ~= "table" then cdb = {} end
   cdb.version = DB_VERSION
   cdb.pins = type(cdb.pins) == "table" and cdb.pins or {}         -- window -> ordered list of itemIDs
-  cdb.norms = type(cdb.norms) == "table" and cdb.norms or {}      -- itemID -> { n, icon, name, q, group, ilvl, cls, sub }
   -- cdb.currencies: ordered currency ids shown in the footer (nil until the first look seeds it)
   if type(cdb.currencies) ~= "table" then cdb.currencies = nil end
   ShelfControlCharDB = cdb
@@ -182,7 +178,7 @@ function ns.SetOpt(key, value, win)
   if ns.OnSettingChanged then ns.OnSettingChanged(key) end
 end
 
--- Is the player's key held now? With it a right click on an item sets its stock level, a click on a group
+-- Is the player's key held now? With it a right click on an item opens its menu, a click on a group
 -- label moves the whole group between the bags and the bank, and the tooltips tell more.
 function ns.ModDown()
   if ns.Opt("modKey") == "CTRL" then return IsControlKeyDown() and true or false end
