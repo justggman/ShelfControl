@@ -107,6 +107,7 @@ local function MakeBank()
     end,
     onLabelClick = function(win, group) ns.MoveGroup(win, group) end,
     labelHint = function() return T.CLICK_TO_BAGS end,
+    onOpen = function() ns.HandingChanged() end,
     onClose = function(win)
       ns.StopMoveGroup()
       win.bagSlots:Hide()
@@ -115,6 +116,8 @@ local function MakeBank()
         -- come when the game has ended the bank already, and the bag kept every stack apart after it
         BankClosed()
         if C_Bank and C_Bank.CloseBankFrame then C_Bank.CloseBankFrame() elseif CloseBankFrame then CloseBankFrame() end
+      else
+        ns.HandingChanged()
       end
     end,
   })
@@ -135,7 +138,6 @@ end)
 ns.On("BANKFRAME_OPENED", function()
   if not ns.active then return end
   ns.bankOpen = true
-  ns.HandingChanged()
   if BankFrame then BankFrame:SetParent(hidden) end
   -- bank data arrives a moment after the event
   ns.NextFrame("bank", function()
@@ -149,8 +151,8 @@ function BankClosed()
   if not ns.active or not ns.bankOpen then return end
   ns.bankOpen = false
   ns.StopMoveGroup()
-  if ns.bank:IsShown() then ns.bank:Close() end
   if ns.bag:IsShown() and ns.bag.opener == "bank" then ns.bag:Close() end
+  if ns.bank:IsShown() then ns.bank:Close() end
   ns.HandingChanged()
 end
 ns.On("BANKFRAME_CLOSED", BankClosed)

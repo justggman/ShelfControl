@@ -281,17 +281,16 @@ function St.Footer(f)
     bg:SetAllPoints()
     bg:SetColorTexture(0.025, 0.02, 0.015, 0.8)
   end
-  -- the lock: one grey padlock of the game, faint while the window is free and bright while it is locked
+  -- the lock: a crisp padlock of the game, faint grey while the window is free and gold while it is locked
   local lock = CreateFrame("Button", nil, footer)
-  lock:SetSize(12, 15)
+  lock:SetSize(13, 16)
   lock:SetPoint("RIGHT", footer, "RIGHT", -9, 0)
   lock.tex = lock:CreateTexture(nil, "ARTWORK")
   lock.tex:SetAllPoints()
   if HasAtlas(St.LOCK_ATLAS) then
     lock.tex:SetAtlas(St.LOCK_ATLAS)
   else
-    lock.tex:SetTexture("Interface\\Buttons\\LockButton-Locked-Up")
-    lock.tex:SetTexCoord(0.17, 0.83, 0.1, 0.9)
+    lock.tex:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
   end
   lock.tex:SetDesaturated(true)
   footer.lock = lock
@@ -306,6 +305,9 @@ function St.Footer(f)
 end
 
 function St.SetLock(lock, locked)
+  lock.tex:SetDesaturated(not locked)
+  local c = locked and St.GOLD or nil
+  if c then lock.tex:SetVertexColor(c[1], c[2], c[3]) else lock.tex:SetVertexColor(1, 1, 1) end
   lock.tex:SetAlpha(locked and 1 or 0.4)
 end
 

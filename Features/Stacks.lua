@@ -5,9 +5,24 @@
 local _, ns = ...
 local St, T = ns.Style, ns.L
 
-local handing = {}     -- the hand-over windows open now; the bank is ns.bankOpen (Features\Bank.lua)
+-- The game's hand-over windows (the bank is ns.bank, Features\Bank.lua). Checked on the frames themselves,
+-- never kept as an event flag: in WoW Forever closing the mailbox or the auction house (or walking away)
+-- goes through PlayerInteractionFrameManager and does not always send MAIL_CLOSED or AUCTION_HOUSE_CLOSED.
+local HAND_FRAMES = {
+  { "trade",   "TradeFrame" },
+  { "mail",    "MailFrame" },
+  { "auction", "AuctionHouseFrame" },
+}
 
-function ns.HandingOver() return ns.bankOpen or next(handing) ~= nil end
+function ns.HandingBy()
+  if ns.bank and ns.bank:IsShown() then return "bank" end
+  for _, h in ipairs(HAND_FRAMES) do
+    local f = _G[h[2]]
+    if type(f) == "table" and f.IsVisible and f:IsVisible() then return h[1] end
+  end
+end
+
+function ns.HandingOver() return ns.HandingBy() ~= nil end
 function ns.MergeNow() return ns.Opt("merge") and not ns.HandingOver() end
 
 -- A hand-over window opened or closed: the bag merges or parts its stacks at once.
@@ -17,18 +32,20 @@ function ns.HandingChanged()
   ns.UpdateMergeButton()
 end
 
-local function Set(what, open)
-  open = open and true or nil
-  if handing[what] == open then return end
-  handing[what] = open
-  ns.HandingChanged()
+local hooked = {}
+local function Changed() ns.Safe("stacks", ns.HandingChanged) end
+local function HookHandFrames()
+  for _, h in ipairs(HAND_FRAMES) do
+    local f = _G[h[2]]
+    if type(f) == "table" and not hooked[f] and f.HookScript then
+      hooked[f] = true
+      f:HookScript("OnShow", Changed)
+      f:HookScript("OnHide", Changed)
+    end
+  end
 end
-
-for what, events in pairs({ trade = { "TRADE_SHOW", "TRADE_CLOSED" }, mail = { "MAIL_SHOW", "MAIL_CLOSED" },
-                            auction = { "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" } }) do
-  ns.On(events[1], function() Set(what, true) end)
-  ns.On(events[2], function() Set(what, false) end)
-end
+ns.OnStart(HookHandFrames)
+ns.On("ADDON_LOADED", HookHandFrames)
 
 ---------------------------------------------------------------- the round button of the bag
 local button

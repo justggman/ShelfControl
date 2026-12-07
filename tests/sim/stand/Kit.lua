@@ -168,6 +168,12 @@ function K.Reset()
   if ShelfControlSettings and ShelfControlSettings:IsShown() then ShelfControlSettings:Hide() end
   if ns.atMerchant then A_Admin.FireEvent("MERCHANT_CLOSED") end
   if ns.bankOpen then A_Admin.FireEvent("BANKFRAME_CLOSED") end
+  for _, f in ipairs({ TradeFrame, MailFrame, AuctionHouseFrame }) do
+    if f and f:IsShown() then
+      if HideUIPanel then HideUIPanel(f) end
+      f:Hide()
+    end
+  end
   K.CloseBag()
   if ShelfControlNorm then ShelfControlNorm:Hide() end
   StaticPopup_Hide("SHELFCONTROL_MOVE")

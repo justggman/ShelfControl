@@ -145,6 +145,7 @@ SlashCmdList.SHELFCONTROL = function(arg)
   end
   if arg == "help" or arg == "?" then ns.Print(L.CHAT_HELP); return end
   if arg == "perf" then ns.PrintPerf(); return end
+  if arg == "debug" then ns.PrintDebug(); return end
   if ns.OpenSettings then ns.OpenSettings() end
 end
 
@@ -160,4 +161,20 @@ function ns.PrintPerf()
     end
   end
   if not any then ns.Print(L.CHAT_PERF_NONE) end
+end
+
+-- /shelf debug: what grouping sees right now, so an unmerged bag in the game names its cause at once.
+function ns.PrintDebug()
+  local handNames = { bank = L.HAND_BANK, trade = L.HAND_TRADE, mail = L.HAND_MAIL, auction = L.HAND_AUCTION }
+  local by = ns.HandingBy and ns.HandingBy() or nil
+  local bag = ns.bag
+  local stacks = bag and bag.stacks and #bag.stacks or 0
+  local units = bag and bag.units and #bag.units or 0
+  ns.Print(L.F("CHAT_DEBUG",
+    ns.Opt("merge") and L.DBG_ON or L.DBG_OFF,
+    (ns.MergeNow and ns.MergeNow()) and L.DBG_YES or L.DBG_NO,
+    (by and handNames[by]) or L.DBG_NONE,
+    stacks, units,
+    (bag and bag.pending) and L.DBG_YES or L.DBG_NO,
+    (InCombatLockdown and InCombatLockdown()) and L.DBG_YES or L.DBG_NO))
 end

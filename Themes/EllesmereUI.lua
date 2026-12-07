@@ -66,7 +66,7 @@ ns.RegisterTheme("EllesmereUI", {
   EMPTY_SLOT = "Interface\\PaperDoll\\UI-Backpack-EmptySlot",
   ROCK = "Interface\\FrameGeneral\\UI-Background-Rock",
   ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask",
-  LOCK_ATLAS = "QuestSharing-Padlock",
+  LOCK_ATLAS = "UI-CharacterCreate-PadLock",
   NumberFontFile = FontPath,              -- the font file of the numbers on items; nil: the game's number font
   TrackedCurrencies = Currencies,         -- currency ids the footer starts with, before the game's own
 })

@@ -57,15 +57,39 @@ test("stacks of one item are one cell with their sum; the round button shows eve
   assertEquals(items, #K.BagButtons())
 end)
 
-test("while a trade, the mailbox or the auction house is open every stack has its own cell", function()
-  K.Reset()
+-- Seen in the game after 0.7.4: walking away from the auctioneer or the mailbox goes through
+-- PlayerInteractionFrameManager (AuctionHouseFrame closes without AUCTION_HOUSE_CLOSED ever firing), so an
+-- event flag stayed true and every stack stayed apart. The add-on now checks the frames themselves.
+test("while a trade, the mailbox or the auction house is on screen every stack has its own cell, and merges back without *_CLOSED events", function()
+  local bag = K.Reset()
   local _, items = ByItem()
-  for _, events in ipairs({ { "TRADE_SHOW", "TRADE_CLOSED" }, { "MAIL_SHOW", "MAIL_CLOSED" },
-                            { "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" } }) do
-    A_Admin.FireEvent(events[1])
+  -- TradeFrame shown and hidden
+  TradeFrame:Show()
+  assertEquals("trade", ns.HandingBy())
+  assertEquals(#K.FilledSlots(), #K.BagButtons())
+  assertTrue(bag.mergeButton.icon:IsDesaturated())
+  A_Admin.FireEvent("TRADE_CLOSED")
+  assertNil(ns.HandingBy())
+  assertEquals(items, #K.BagButtons())
+  assertFalse(bag.mergeButton.icon:IsDesaturated())
+  -- Mailbox and Auction House opened and walked away from via PlayerInteractionFrameManager
+  for _, case in ipairs({
+    { "mail", Enum.PlayerInteractionType.MailInfo, "mailbox" },
+    { "auction", Enum.PlayerInteractionType.Auctioneer, "auction house" },
+  }) do
+    A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", case[2])
+    assertEquals(case[1], ns.HandingBy())
     assertEquals(#K.FilledSlots(), #K.BagButtons())
-    A_Admin.FireEvent(events[2])
+    assertTrue(bag.mergeButton.icon:IsDesaturated())
+    local before = #SC_SIM.chat
+    SlashCmdList.SHELFCONTROL("debug")
+    assertNotNil((SC_SIM.chat[#SC_SIM.chat] or ""):find(case[3], 1, true))
+    assertTrue(#SC_SIM.chat > before)
+    A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", case[2])
+    assertNil(ns.HandingBy())
+    assertFalse(ns.HandingOver())
     assertEquals(items, #K.BagButtons())
+    assertFalse(bag.mergeButton.icon:IsDesaturated())
   end
 end)
 

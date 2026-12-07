@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.5
+
+- Stacks of one item merge again after the mailbox or the auction house: the add-on checks whether a hand-over window is on screen instead of waiting for close events that do not come when walking away.
+- The lock in the footer is a crisp padlock (gold when locked) instead of the dark QuestSharing icon.
+- `/shelf debug` writes the live grouping state to chat.
+
 ## 0.7.4
 
 - The bag opened in a fight shows its items even when it was not opened since the login: it is laid out as the fight begins.
