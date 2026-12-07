@@ -23,5 +23,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      # tools\release.ps1 -ManualUpload puts the package into the GitHub release itself when Actions is down;
+      # a run that starts later must not upload a second file to CurseForge.
+      - name: Skip a tag released by hand
+        id: manual
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          zip="ShelfControl-${GITHUB_REF_NAME}-forever.zip"
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -qxF "$zip"; then
+            echo "The release $GITHUB_REF_NAME already holds $zip: skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Package and release
+        if: steps.manual.outputs.skip != 'true'
         uses: BigWigsMods/packager@v2
