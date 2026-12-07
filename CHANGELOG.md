@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- Compact layout (Bag → Look, off at first): sections no longer start on a row of their own. The next one goes on in the same row, the section's name stands before its first group, a collapsed section is its name alone and "Empty" closes the last row. The window gets lower, which helps on laptop screens. In this layout the vendor button lives only on the toolbar.
+
 ## 0.7.5
 
 - Stacks of one item merge again after the mailbox or the auction house: the add-on checks whether a hand-over window is on screen instead of waiting for close events that do not come when walking away.

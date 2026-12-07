@@ -35,6 +35,7 @@ ns.DEFAULTS = {
   footerMoney = true,   -- money in the footer
   merge = true,         -- stacks of one item are one cell (never while things are handed over: Features\Stacks.lua)
   emptyEach = false,    -- every free slot is a cell of its own instead of one cell with their number
+  compact = false,      -- no header rows: sections and groups flow in rows one after another (Logic\Layout.lua)
   bankSame = true,      -- the bank has the bag's settings; off: its own (ns.PER_WINDOW)
   cols = 11,
   scale = 1,            -- the game's own scale: this bag shows everything at once, and enlarged it may be

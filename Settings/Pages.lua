@@ -194,6 +194,7 @@ local function BuildBag(P)
   P:Row(Slider(T.OPT_COLS, "cols"), Slider(T.OPT_CELL, "cell"))
   P:Row(Slider(T.OPT_SCALE, "scale"), Slider(T.OPT_BG_OPACITY, "bgOpacity"))
   P:Row(Slider(T.OPT_GROUP_GAP, "groupGap"), Slider(T.OPT_COUNT_SIZE, "countSize"))
+  P:Row(Toggle(T.OPT_COMPACT, T.OPT_COMPACT_TIP, "compact"))
   P:Row(Theme(), Language())
 
   -- bags that take only some things: the tint, and a colour for every type of them

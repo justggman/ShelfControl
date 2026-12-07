@@ -50,9 +50,10 @@ function ns.SellAll()
 end
 
 -- The button in the header of the section that holds «For the vendor» (the bag gives this to its window
--- as decorateHeader).
-function ns.DecorateSellHeader(_, hdr, sec)
-  local want = sec.id == G.SectionOf(G.VENDOR) and ns.SellShown()
+-- as decorateHeader). The compact layout's header is only as wide as its name: there the toolbar's round
+-- button is the only one.
+function ns.DecorateSellHeader(win, hdr, sec)
+  local want = sec.id == G.SectionOf(G.VENDOR) and ns.SellShown() and not (win.lay and win.lay.compact)
   if not want then
     if hdr.sellButton then hdr.sellButton:Hide() end
     hdr.line:SetPoint("RIGHT", hdr.arrow, "LEFT", -8, 0)

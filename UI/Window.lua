@@ -291,13 +291,15 @@ function W:GetHeader(i)
 end
 
 ---------------------------------------------------------------- data
-function W:Measure(text)
-  if not self.measureFS then
-    self.measureFS = St.Text(self.frame, St.FONT_SMALL)
-    self.measureFS:Hide()
+-- Width of a text in the font of group labels, or (head) of section headers.
+function W:Measure(text, head)
+  local key = head and "measureHeadFS" or "measureFS"
+  if not self[key] then
+    self[key] = St.Text(self.frame, head and St.FONT or St.FONT_SMALL)
+    self[key]:Hide()
   end
-  self.measureFS:SetText(text)
-  return self.measureFS:GetStringWidth() or 0
+  self[key]:SetText(text)
+  return self[key]:GetStringWidth() or 0
 end
 
 -- A setting as this window has it (the bank may have its own columns, scale, strip and corner).
@@ -420,6 +422,8 @@ function W:Context()
     empties = self.empties,
     emptyEach = ns.Opt("emptyEach"),
     measure = function(t) return self:Measure(t) end,
+    measureHead = function(t) return self:Measure(t, true) end,
+    compact = ns.Opt("compact"),
     cell = ns.Opt("cell"),
     cols = self:Opt("cols"),
     groupGap = ns.Opt("groupGap"),

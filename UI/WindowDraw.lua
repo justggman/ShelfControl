@@ -86,15 +86,25 @@ function W:Draw()
     nHeader = nHeader + 1
     local hdr = self:GetHeader(nHeader)
     hdr.sec = sec
-    hdr:SetWidth(g.width)
     hdr:ClearAllPoints()
-    hdr:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -sec.y)
+    if lay.compact then
+      -- the start of the label line of the section's first group
+      hdr:SetSize(sec.headW, L.LABEL_H)
+      hdr:SetPoint("TOPLEFT", content, "TOPLEFT", sec.x, -sec.y)
+    else
+      hdr:SetSize(g.width, L.HEADER_H)
+      hdr:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -sec.y)
+    end
+    hdr.line:SetShown(not lay.compact)
     hdr.arrow:SetRotation(sec.collapsed and 0 or -math.pi / 2)
     if self.opts.decorateHeader then self.opts.decorateHeader(self, hdr, sec) end
     hdr:Show()
   end
   for _, blk in ipairs(lay.blocks) do
-    if not blk.section.collapsed and blk.label then PlaceLabel(blk, blk.label, blk.x, blk.y, blk.w) end
+    if not blk.section.collapsed and blk.label then
+      local lx = blk.labelX or 0
+      PlaceLabel(blk, blk.label, blk.x + lx, blk.y, blk.w - lx)
+    end
   end
   for _, cell in ipairs(lay.cells) do
     cell.holder, cell.plain = nil, nil
@@ -102,7 +112,7 @@ function W:Draw()
   end
 
   -- «Empty»
-  PlaceLabel(nil, T.EMPTY, 0, lay.emptyY, 120)
+  PlaceLabel(nil, T.EMPTY, lay.emptyX, lay.emptyY, 120)
   for _, e in ipairs(lay.empties) do PlaceCell(e, content, e.x, e.y) end
   if not self.emptyLine then
     self.emptyLine = content:CreateTexture(nil, "ARTWORK")
@@ -112,6 +122,7 @@ function W:Draw()
   self.emptyLine:ClearAllPoints()
   self.emptyLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(lay.emptyY - 8))
   self.emptyLine:SetWidth(g.width)
+  self.emptyLine:SetShown(not lay.compact)
 
   for i = nPool + 1, #self.pool do self.pool[i]:Hide() end
   for i = nCell + 1, #self.cells do self.cells[i]:Hide() end

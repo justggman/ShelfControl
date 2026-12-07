@@ -25,6 +25,7 @@ L.LABEL_PAD = 2       -- a label ends this far before the edge of its group
 L.EMPTY_TOP = 19      -- line above «Empty» and the space under it
 L.PIN_LABEL_W = 78    -- «Pinned» label left of the strip
 L.FOLD_W = 14         -- the arrow after the label of a folded group
+L.HEAD_ARROW = 16     -- compact layout: the arrow after a section's name
 
 -- Sizes from the cell size and the number of columns.
 function L.Geometry(cell, cols)
@@ -79,6 +80,9 @@ local function Count(u) return u.total or u.count or 0 end
 --   groupGap      px between small groups in a row (default L.BLOCK_GAP)
 --   sectionRows   { [section] = true } sections where every small group starts a new row
 --   reserve       false: no reserve cells
+--   compact       true: no header rows; the section's name opens the label line of its first group and
+--                 everything flows in rows one after another (L.Flow)
+--   measureHead   function(text) -> width in px of a section header
 --   sectionOrder, groupOrder   orders of ids (default: G.AllSections(), G.AllGroups())
 -- Returns lay = { g, pins, sections, blocks, cells, empties, height, unplaced }.
 function L.Build(units, ctx)
@@ -89,7 +93,10 @@ function L.Build(units, ctx)
   local reserve = ctx.reserve ~= false
   local gap = ctx.groupGap or L.BLOCK_GAP
   local rowGap = L.RowGap(gap)
-  local lay = { g = g, pins = {}, sections = {}, blocks = {}, cells = {}, empties = {}, unplaced = {}, width = width }
+  local compact = ctx.compact == true
+  local lay = { g = g, pins = {}, sections = {}, blocks = {}, cells = {}, empties = {}, unplaced = {}, width = width,
+                compact = compact, gap = gap, rowGap = rowGap }
+  if compact then lay.emptyLabelW = math.ceil(ctx.measure and ctx.measure(ns.L.EMPTY) or 0) + L.LABEL_PAD end
 
   -- «Pinned»: the player's order, stacks of one item by slot order, a ghost when none is left.
   local pinned = {}
@@ -154,6 +161,15 @@ function L.Build(units, ctx)
       sec.bodyY = bodyY
       local rowX, rowY, rowH = nil, bodyY, 0
       local ownRows = ctx.sectionRows ~= nil and ctx.sectionRows[sid] == true
+      sec.ownRows = ownRows
+      if compact then
+        -- measured with as many items as the section has cells, so a count that grows later never runs
+        -- into the label after it
+        local most = 0
+        for _, gid in ipairs(groups) do most = most + #(by[gid] or {}) + 1 end
+        local text = G.SectionName(sid) .. " (" .. most .. ")"
+        sec.headW = math.ceil(ctx.measureHead and ctx.measureHead(text) or 0) + L.HEAD_ARROW
+      end
       for _, gid in ipairs(groups) do
         local entries = by[gid] or {}
         -- alone in its section a group goes by the section's name; one of the player's own keeps its name
@@ -166,16 +182,27 @@ function L.Build(units, ctx)
         local n = #entries + (((reserve and not full) or #entries == 0) and 1 or 0)
         local k, bw = L.BlockSize(n, label, ctx.measure, g)
         if folded then bw = L.FoldedWidth(label, #entries, ctx.measure, g) end
-        if rowX == nil or ownRows or rowX + gap + bw > width then
+        -- compact: the section's header stands in the label line of its first group, the label after it
+        local head = compact and gid == groups[1]
+        local labelX
+        if head then
+          local lw = folded and bw or label and (math.ceil(ctx.measure and ctx.measure(label) or 0) + L.LABEL_PAD) or 0
+          bw = math.min(width, math.max(folded and 0 or (k * g.step - L.GAP), sec.headW + (label and L.GAP or 0) + lw))
+          labelX = label and (sec.headW + L.GAP) or nil
+        end
+        if compact then
+          rowX, rowY = 0, 0     -- L.Flow puts the block in its place
+        elseif rowX == nil or ownRows or rowX + gap + bw > width then
           if rowX ~= nil then rowY = rowY + rowH + rowGap end
           rowX, rowH = 0, 0
         else
           rowX = rowX + gap
         end
-        local labelH = label and L.LABEL_H or 0
+        local labelH = (label or head) and L.LABEL_H or 0
         local rows = math.ceil(n / k)
         local bh = folded and labelH or (labelH + rows * g.step - L.GAP)
-        local blk = { group = gid, section = sec, label = label, folded = folded, x = rowX, y = rowY, w = bw, h = bh, cols = k }
+        local blk = { group = gid, section = sec, label = label, labelX = labelX, folded = folded,
+                      x = rowX, y = rowY, w = bw, h = bh, cols = k }
         table.insert(lay.blocks, blk)
         local function Pos(i)
           if folded then return rowX, rowY end
@@ -198,16 +225,56 @@ function L.Build(units, ctx)
         rowX = rowX + bw
         rowH = math.max(rowH, bh)
       end
-      sec.bodyH = rowY + rowH - bodyY
-      if not sec.collapsed then y = bodyY + sec.bodyH end
-      sec.height = y - sec.y
+      if not compact then
+        sec.bodyH = rowY + rowH - bodyY
+        if not sec.collapsed then y = bodyY + sec.bodyH end
+        sec.height = y - sec.y
+      end
       table.insert(lay.sections, sec)
     end
   end
 
-  lay.emptyY = y + L.EMPTY_TOP
+  if compact then L.Flow(lay) else lay.emptyY = y + L.EMPTY_TOP end
   L.PlaceEmpties(lay, ctx.empties, ctx.emptyEach)
   return lay
+end
+
+-- Compact layout: headers and groups go one after another in rows, as words in a line, so a section
+-- starts where the one before it ended. A collapsed section is its header alone. Nothing is re-sorted:
+-- every block keeps its cells and moves as a whole. Sets sec.x, sec.y (the header) and the end of the
+-- flow, where «Empty» goes.
+function L.Flow(lay)
+  local width, gap = lay.g.width, lay.gap
+  local x, y, h = nil, L.SECTION_TOP, 0
+  local function Put(w, bh, newRow)
+    if x == nil or newRow or x + gap + w > width then
+      if x ~= nil then y = y + h + lay.rowGap end
+      x, h = 0, 0
+    else
+      x = x + gap
+    end
+    local px = x
+    x, h = x + w, math.max(h, bh)
+    return px, y
+  end
+  local seen, shift = {}, {}
+  for _, blk in ipairs(lay.blocks) do
+    local sec = blk.section
+    if sec.collapsed then
+      if not seen[sec] then sec.x, sec.y = Put(sec.headW, L.LABEL_H, sec.ownRows) end
+    else
+      local nx, ny = Put(blk.w, blk.h, sec.ownRows)
+      if not seen[sec] then sec.x, sec.y = nx, ny end
+      shift[blk] = { nx - blk.x, ny - blk.y }
+      blk.x, blk.y = nx, ny
+    end
+    seen[sec] = true
+  end
+  for _, c in ipairs(lay.cells) do
+    local d = shift[c.block]
+    if d then c.x, c.y = c.x + d[1], c.y + d[2] end
+  end
+  lay.flowX, lay.flowY, lay.flowH = x, y, h
 end
 
 -- Positions of the «Pinned» cells (left to right, wrapping), and the strip height.
@@ -233,21 +300,46 @@ function L.PlaceEmpties(lay, empties, each)
     if (e.free or 0) > 0 then any = true end
   end
   each = each and any or false
-  local y0 = lay.emptyY + L.LABEL_H
-  local list, i = {}, 0
+  local list = {}
   for _, e in ipairs(empties or {}) do
     for _ = 1, each and (e.free or 0) or 1 do
-      i = i + 1
-      list[i] = { kind = "empty", emptyKind = e.kind, free = e.free, special = e.special, btype = e.btype, name = e.name,
-                  each = each, x = ((i - 1) % g.cols) * g.step, y = y0 + math.floor((i - 1) / g.cols) * g.step }
+      list[#list + 1] = { kind = "empty", emptyKind = e.kind, free = e.free, special = e.special, btype = e.btype,
+                          name = e.name, each = each }
     end
   end
+  local n, k = #list, g.cols
+  lay.emptyX = 0
+  if lay.compact then
+    -- the last block of the flow: after the last group if it fits there, else on a row of its own
+    k = math.max(1, math.min(n, g.cols))
+    local w = math.max(k * g.step - L.GAP, lay.emptyLabelW or 0)
+    local x, y = lay.flowX, lay.flowY
+    if x == nil or x + lay.gap + w > g.width then
+      if x ~= nil then y = y + lay.flowH + lay.rowGap end
+      x = 0
+    else
+      x = x + lay.gap
+    end
+    lay.emptyX, lay.emptyY = x, y
+  end
+  local y0 = lay.emptyY + L.LABEL_H
+  for i, c in ipairs(list) do
+    c.x = lay.emptyX + ((i - 1) % k) * g.step
+    c.y = y0 + math.floor((i - 1) / k) * g.step
+  end
   lay.empties = list
-  lay.height = y0 + math.max(1, math.ceil(i / g.cols)) * g.step - L.GAP
+  lay.height = y0 + math.max(1, math.ceil(n / k)) * g.step - L.GAP
+  if lay.compact then lay.height = math.max(lay.height, lay.flowY + lay.flowH) end
 end
 
 -- Opens or closes sections without touching anything inside them: each body moves as a whole.
 function L.Reflow(lay, collapsed)
+  if lay.compact then
+    for _, sec in ipairs(lay.sections) do sec.collapsed = collapsed and collapsed[sec.id] or false end
+    L.Flow(lay)
+    L.PlaceEmpties(lay, lay.emptySrc, lay.emptyEach)
+    return
+  end
   local y = 0
   local shift = {}
   for _, sec in ipairs(lay.sections) do

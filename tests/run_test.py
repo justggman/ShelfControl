@@ -422,6 +422,44 @@ Lay.Reflow(lay, ltable(lua, {}))
 check("collapse: opening it again restores every cell", below == [(c.key, c.kind, c.x, c.y) for c in llist(lay.cells)
                                                                if not same(c.block.section, first)])
 
+
+def drawn_boxes(layout):
+    """What a compact window draws: open groups, headers of collapsed sections, «Empty» cells."""
+    out = [(b.x, b.y, b.w, b.h, b.group) for b in llist(layout.blocks) if not b.section.collapsed]
+    out += [(s.x, s.y, s.headW, Lay.LABEL_H, s.id) for s in llist(layout.sections) if s.collapsed]
+    out += [(e.x, e.y, layout.g.cell, layout.g.cell, "empty") for e in llist(layout.empties)]
+    return out
+
+
+def boxes_ok(layout):
+    bx = drawn_boxes(layout)
+    inside = all(x >= 0 and x + w <= layout.g.width and y + h <= layout.height for x, y, w, h, _ in bx)
+    clash = [(a[4], b[4]) for i, a in enumerate(bx) for b in bx[i + 1:]
+             if a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]]
+    return inside and not clash, clash[:3]
+
+
+cmp = build(dict(compact=True, measureHead=MEASURE))
+ok, clash = boxes_ok(cmp)
+check("compact: groups, headers and «Empty» fit the width and do not overlap", ok, str(clash))
+ccells = llist(cmp.cells)
+check("compact: no two cells overlap", not any(Lay.Overlaps(cmp, a, b) for i, a in enumerate(ccells) for b in ccells[i + 1:]))
+check("compact: every stack is shown once, in the same groups",
+      sorted((c.key, c.group) for c in ccells if c.kind == "slot") == sorted((c.key, c.group) for c in llist(build().cells) if c.kind == "slot"))
+csecs = llist(cmp.sections)
+firsts = [next(b for b in llist(cmp.blocks) if same(b.section, s)) for s in csecs]
+check("compact: a section's header opens the label line of its first group",
+      all((s.x, s.y) == (b.x, b.y) and s.headW <= b.w for s, b in zip(csecs, firsts)))
+check("compact: a section goes on in the row of the one before it, and the window is lower",
+      any(s.x > 0 for s in csecs) and cmp.height < build().height, f"{cmp.height} vs {build().height}")
+before = positions(cmp)
+Lay.Reflow(cmp, ltable(lua, {csecs[0].id: True}))
+ok, clash = boxes_ok(cmp)
+check("compact: a collapsed section is its header alone, what follows closes up, nothing overlaps",
+      ok and (csecs[1].x, csecs[1].y) == (csecs[0].x + csecs[0].headW + cmp.gap, csecs[0].y), str(clash))
+Lay.Reflow(cmp, ltable(lua, {}))
+check("compact: opening it again restores every cell", positions(cmp) == before)
+
 # ------------------------------------------------------------------ 3. store (pure)
 cdb = ltable(lua, dict(pins={}, norms={}))
 check("pins: by default only the hearthstone is pinned", llist(S.Pins(cdb, "bag")) == [6948])
