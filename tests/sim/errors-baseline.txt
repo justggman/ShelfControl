@@ -1,0 +1,8 @@
+# Errors the simulator shows that are not Shelf Control's fault (wow-ui-sim Forever 0.1.41, seen 2026-12-08).
+# Read by tools\sim-errors.ps1 and sim.ps1 -Shot. One per line: "<add-on or *> | <regex>". The regex is
+# matched against the first line of an error (run folder taken out of paths); the line counts only when
+# that add-on is loaded in the run (* = always). Add a line only after you know the error is not ours.
+* | Blizzard_SocialToast/SocialToast\.lua:\d+: attempt to call a nil value
+EllesmereUI | addon=EllesmereUI .*EllesmereUI/Libs/LibSpecialization/LibSpecialization\.lua:770: bad argument #2 to 'string\.format'
+ForeverPlusPlus | ^invalid script handler 'On(SizeChanged|Show|Hide)'$
+ForeverPlusPlus | ForeverPlusPlus/Modules/Automation/AutoStow\.lua:\d+: attempt to call upvalue 'GetSheathState' \(a nil value\)

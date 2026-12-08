@@ -5,18 +5,18 @@ local ns = K.NS()
 async_test("a window that opens the bags closes the bag it opened; a bag the player opened stays", function(done)
   K.Reset()
   K.CloseBag()
-  -- the game knows the window that opened the bags by its name: a vendor's, the mailbox's, an auction's
-  local opener = SC_TestOpener or CreateFrame("Frame", "SC_TestOpener")
-  OpenAllBags(opener)
+  -- the vendor's window opens and closes the bags as in the game
+  local merchant = Enum.PlayerInteractionType.Merchant
+  A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", merchant)
   K.Soon(function()
     local opened = ShelfControlBag:IsShown()
-    CloseAllBags(opener)
+    A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", merchant)
     K.Soon(function()
       local closed = not ShelfControlBag:IsShown()
       K.OpenBag()
-      OpenAllBags(opener)
+      A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", merchant)
       K.Soon(function()
-        CloseAllBags(opener)
+        A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", merchant)
         K.Soon(function()
           done(function()
             assertTrue(opened)
@@ -77,7 +77,6 @@ async_test("an item that comes in a fight is drawn in its group when the fight e
   K.Soon(function()
     local during = K.Holders(bag)[fb .. ":" .. fs]
     A_Admin.SetInCombat(false)
-    A_Admin.FireEvent("PLAYER_REGEN_ENABLED")
     K.Soon(function()
       done(function()
         assertNil(during)
@@ -97,12 +96,11 @@ test("a bag first opened in a fight shows its items: it was laid out as the figh
   K.CloseBag()
   bag.lay = nil                                  -- not opened since the login: nothing laid out
   for _, h in ipairs(bag.pool) do h:Hide(); h.cell = nil end
-  A_Admin.FireEvent("PLAYER_REGEN_DISABLED")     -- comes while buttons can still be moved
+  A_Admin.FireEvent("PLAYER_REGEN_DISABLED")     -- the game sends it before the lockdown; SetInCombat after it
   A_Admin.SetInCombat(true)
   K.OpenBag()
   local shown = #K.BagButtons()
   A_Admin.SetInCombat(false)
-  A_Admin.FireEvent("PLAYER_REGEN_ENABLED")
   K.Run()
   assertTrue(ShelfControlBag:IsShown())
   assertEquals(expected, shown)

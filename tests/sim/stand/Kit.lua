@@ -280,3 +280,305 @@ function K.DragOnto(from, onto)
   from:GetScript("OnDragStop")(from)
   A_Admin.SetMouseOverFrame(nil)
 end
+
+-- Layout lint: what a player would see as broken in a window, found from the frames themselves (the
+-- simulator measures text for real). K.Lint(root, allow) gives a list of lines "<kind> <where>: <detail>":
+--   overlap   two buttons of the window cover each other (not one inside the other)
+--   outside   a frame sticks out of its parent by more than a pixel
+--   truncated a text is cut ("...") by its box (IsTruncated) by more than a pixel
+--   wide      a one-line text is wider than its box
+--   textout   a text sticks out of the frame it belongs to
+--   offscreen a frame or a text is (partly) off the screen
+--   covered   a frame that takes the mouse lies above the middle of a button (a click would not reach it)
+-- A frame over the whole window (the veil behind a question) is left out of overlap and covered.
+-- <where> is the path of keys from the root (Bag.searchBox, Bag.labels[3].text); allow = a list of Lua
+-- patterns of whole lines that are as designed.
+local function Rect(r)
+  local l, b, w, h = r:GetRect()
+  if not l or not w then return nil end
+  local s = (r.GetEffectiveScale and r:GetEffectiveScale()) or r:GetParent():GetEffectiveScale()
+  return { l * s, b * s, (l + w) * s, (b + h) * s }
+end
+local function Overlap(a, b)
+  return math.min(a[3], b[3]) - math.max(a[1], b[1]) > 1 and math.min(a[4], b[4]) - math.max(a[2], b[2]) > 1
+end
+local function Sticks(inner, outer)
+  return inner[1] < outer[1] - 1 or inner[3] > outer[3] + 1 or inner[2] < outer[2] - 1 or inner[4] > outer[4] + 1
+end
+local function IsAncestor(a, f)
+  local p = f:GetParent()
+  while p do
+    if p == a then return true end
+    p = p:GetParent()
+  end
+  return false
+end
+local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+local function Depth(f) return (STRATA[f:GetFrameStrata()] or 0) * 100000 + f:GetFrameLevel() end
+
+-- The name of one step: the key of the parent's table that holds the object, or of an array in it.
+local function Step(obj, parent)
+  if type(parent) == "table" then
+    for k, v in pairs(parent) do
+      if v == obj and type(k) == "string" then return "." .. k end
+    end
+    for k, v in pairs(parent) do
+      if type(k) == "string" and type(v) == "table" and v ~= obj and not v.GetObjectType then
+        for i, x in ipairs(v) do
+          if x == obj then return "." .. k .. "[" .. i .. "]" end
+        end
+      end
+    end
+  end
+  local name = obj.GetName and obj:GetName()
+  if name then return nil, name end
+  local kind = obj:GetObjectType()
+  if parent and kind ~= "FontString" and kind ~= "Texture" then
+    for i, c in ipairs({ parent:GetChildren() }) do
+      if c == obj then return "[" .. kind .. " " .. i .. "]" end
+    end
+  end
+  return "[" .. kind .. "]"
+end
+-- The window object (ns.windows) whose frame is root: the frames it keeps (self.pinsFrame) get its key.
+local function Owner(root)
+  local ns = K.NS()
+  for _, w in ipairs(ns and ns.windows or {}) do
+    if w.frame == root then return w end
+  end
+end
+function K.Path(obj, root, owner)
+  local parts, cur = {}, obj
+  while cur and cur ~= root do
+    local key
+    for k, v in pairs(owner or {}) do
+      if type(k) == "string" then
+        if v == cur then key = "." .. k break end
+        if type(v) == "table" and not v.GetObjectType then
+          for i, x in ipairs(v) do
+            if x == cur then key = "." .. k .. "[" .. i .. "]" break end
+          end
+          if key then break end
+        end
+      end
+    end
+    if key then
+      table.insert(parts, 1, key)
+      cur = root
+      break
+    end
+    local parent = cur:GetParent()
+    local step, name = Step(cur, parent)
+    if name then
+      table.insert(parts, 1, (name:gsub("^ShelfControl", "")))
+      break
+    end
+    table.insert(parts, 1, step)
+    cur = parent
+  end
+  if cur == root then table.insert(parts, 1, ((root:GetName() or "root"):gsub("^ShelfControl", ""))) end
+  return table.concat(parts)
+end
+
+local function Short(text)
+  text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\n", " ")
+  if #text > 40 then text = text:sub(1, 37) .. "..." end
+  return text
+end
+
+function K.Lint(root, allow)
+  local found, seen = {}, {}
+  local owner = Owner(root)
+  local function Note(kind, obj, detail)
+    local where = K.Path(obj, root, owner)
+    local key = kind .. " " .. where
+    local line = key .. ": " .. detail
+    for _, p in ipairs(allow or {}) do
+      if line:find(p) then return end
+    end
+    if seen[key] then return end
+    seen[key] = true
+    found[#found + 1] = line
+  end
+  local screen = Rect(UIParent)
+  local whole = Rect(root)
+  local frames, buttons, mice, veils = {}, {}, {}, {}
+  K.Walk(root, function(f)
+    if f:IsVisible() then
+      frames[#frames + 1] = f
+      -- a veil (a frame over the whole window that takes the mouse, as behind a question) shuts the window on purpose
+      local r = Rect(f)
+      local veil = f ~= root and f:IsMouseEnabled() and r and whole and not Sticks(whole, r)
+      if veil then veils[#veils + 1] = f end
+      if f:IsObjectType("Button") and not veil then buttons[#buttons + 1] = f end
+      if f:IsMouseEnabled() and not veil then mice[#mice + 1] = f end
+    end
+  end)
+  for _, f in ipairs(frames) do
+    local r = Rect(f)
+    if r then
+      if Sticks(r, screen) then Note("offscreen", f, "frame off the screen") end
+      local p = f:GetParent()
+      if f ~= root and p and p ~= UIParent then
+        local pr = Rect(p)
+        if pr and Sticks(r, pr) then
+          Note("outside", f, string.format("sticks out of its parent by %.0f/%.0f/%.0f/%.0f (left/right/bottom/top)",
+            math.max(0, pr[1] - r[1]), math.max(0, r[3] - pr[3]), math.max(0, pr[2] - r[2]), math.max(0, r[4] - pr[4])))
+        end
+      end
+      for _, t in ipairs({ f:GetRegions() }) do
+        if t:IsObjectType("FontString") and t:IsVisible() and (t:GetText() or "") ~= "" then
+          local text = Short(t:GetText())
+          local tr = Rect(t)
+          local w, sw = t:GetWidth(), t:GetStringWidth()
+          -- a text with one anchor follows its text in the game; the simulator's box may lag it by a part of a pixel
+          local said = true
+          if t.IsTruncated and t:IsTruncated() and sw > w + 1 then
+            Note("truncated", t, string.format("'%s' cut (text %.0f, box %.0f)", text, sw, w))
+          elseif w > 0 and sw > w + 1 and not (t.CanWordWrap and t:CanWordWrap() and (t:GetNumLines() or 1) > 1) then
+            Note("wide", t, string.format("'%s' %.0f wider than its box %.0f", text, sw, w))
+          else
+            said = false
+          end
+          if tr then
+            if Sticks(tr, screen) then Note("offscreen", t, "'" .. text .. "' off the screen") end
+            if not said and Sticks(tr, r) then Note("textout", t, "'" .. text .. "' sticks out of its frame") end
+          end
+        end
+      end
+    end
+  end
+  for i = 1, #buttons do
+    local a = buttons[i]
+    local ra = Rect(a)
+    for j = i + 1, #buttons do
+      local b = buttons[j]
+      local rb = Rect(b)
+      if ra and rb and Overlap(ra, rb) and not IsAncestor(a, b) and not IsAncestor(b, a) then
+        Note("overlap", a, "covers " .. K.Path(b, root, owner))
+      end
+    end
+  end
+  local function Shut(b)
+    for _, v in ipairs(veils) do
+      if Depth(v) > Depth(b) and not IsAncestor(v, b) then return true end
+    end
+  end
+  for _, b in ipairs(buttons) do
+    local rb = Rect(b)
+    if rb and not Shut(b) then
+      local x, y = (rb[1] + rb[3]) / 2, (rb[2] + rb[4]) / 2
+      local depth = Depth(b)
+      for _, m in ipairs(mice) do
+        if m ~= b and not IsAncestor(m, b) and not IsAncestor(b, m) and Depth(m) > depth then
+          local rm = Rect(m)
+          if rm and x > rm[1] and x < rm[3] and y > rm[2] and y < rm[4] then
+            Note("covered", b, "under " .. K.Path(m, root, owner))
+            break
+          end
+        end
+      end
+    end
+  end
+  return found
+end
+
+-- The add-on's windows on screen now (named ShelfControl*, children of UIParent).
+function K.ShownWindows()
+  local list = {}
+  for _, f in ipairs({ UIParent:GetChildren() }) do
+    local name = f:GetName()
+    if name and name:find("^ShelfControl") and f:IsVisible() then list[#list + 1] = f end
+  end
+  table.sort(list, function(a, b) return a:GetName() < b:GetName() end)
+  return list
+end
+
+-- What a layout is allowed to do on purpose ("<kind> <where>" patterns for K.Lint), for the case
+-- 15_layout.lua and tools\sim-lint.ps1 alike. Each line says why.
+K.LINT_ALLOW = {
+  -- the game's held-bag border hangs below the window (UI/Style.lua St.Window: BOTTOMRIGHT -1, -4)
+  "^outside %a+%.border:",
+  -- «Pinned» is written in the rail left of its strip, the pin's ring of «Shelves» stands there too
+  -- (UI/Window.lua: pinLabel at -PIN_LABEL_W, pinIcon TOPRIGHT to the strip's TOPLEFT)
+  "^textout %a+%.pinLabel:",
+  "^outside %a+%.pinIcon:",
+  -- the buttons of a settings column stand under the column (Settings/Pages.lua: nav.buttons)
+  "^outside Settings%.nav%.buttons%[%d+%]:",
+  -- a slider's value is written to the right of the slider
+  "^textout Settings%..-%.slider%.value:",
+  -- a scroll child is as tall as what it holds, the scroll frame shows a part of it
+  "^outside Settings%.scroll%.ScrollChild:",
+  -- «Shelves» with the key held: the name tag of a group lies over its first items and is cut to their
+  -- width (UI/WindowDraw.lua PlaceLabel)
+  "^overlap .*: covers %a+%.labels%[%d+%]$",
+  "^overlap %a+%.labels%[%d+%]: covers",
+  "^truncated %a+%.labels%[%d+%]%.tagText:",
+}
+
+-- The end of a scene run by tools\sim.ps1 -Shot, sim-lint.ps1 and sim-errors.ps1: everything the tool
+-- reads back, as one error (the simulator keeps errors and drops print), one "SC| " line each:
+-- "scene ok" or "scene error <message>", the add-ons loaded, the rectangle of each window on screen (from
+-- the top left, in parts of the screen), and with opts.lint what K.Lint finds in each window.
+function K.SceneEnd(ok, err, opts)
+  opts = opts or {}
+  local out = {}
+  out[#out + 1] = ok and "SC| scene ok" or ("SC| scene error " .. tostring(err):gsub("\n", " | "))
+  local loaded = {}
+  for _, n in ipairs(opts.addons or {}) do loaded[#loaded + 1] = n .. "=" .. tostring(C_AddOns.IsAddOnLoaded(n)) end
+  out[#out + 1] = "SC| loaded " .. table.concat(loaded, " ")
+  -- the add-on's own errors: ns.Safe (Core/Core.lua) catches them and only writes them to chat
+  local ns = SlashCmdList.SHELFCONTROL and K.NS()
+  local pats = {}
+  for _, loc in pairs(ns and ns.LOCALES or {}) do
+    if loc.CHAT_ERROR then
+      pats[#pats + 1] = loc.CHAT_ERROR:gsub("[%(%)%.%%%+%-%*%?%[%]%^%$]", "%%%0"):gsub("%%%%s", "(.-)") .. "$"
+    end
+  end
+  for _, text in ipairs(SC_SIM.chat or {}) do
+    for _, p in ipairs(pats) do
+      local label, err = text:match(p)
+      if label then
+        out[#out + 1] = "SC| adderr " .. (err:gsub("\n", " | ")) .. " [ns.Safe: " .. label .. "]"
+        break
+      end
+    end
+  end
+  if opts.lint then K.Run(0.1) end
+  local uw, uh, us = UIParent:GetWidth(), UIParent:GetHeight(), UIParent:GetEffectiveScale()
+  local shown = K.ShownWindows()
+  local extra = {}
+  for i = 1, 4 do
+    local p = _G["StaticPopup" .. i]
+    if p and p:IsVisible() then extra[#extra + 1] = p end
+  end
+  if GameTooltip:IsVisible() then extra[#extra + 1] = GameTooltip end
+  for _, catcher in ipairs({ UIParent:GetChildren() }) do
+    for _, f in ipairs({ catcher:GetChildren() }) do
+      if f.catcher == catcher and f.rows and f:IsVisible() then extra[#extra + 1] = f end
+    end
+  end
+  for _, f in ipairs(shown) do extra[#extra + 1] = f end
+  for _, f in ipairs(extra) do
+    -- the window with what of it is shown outside it (the strip of bag slots above the bag)
+    local x0, y0, x1, y1
+    K.Walk(f, function(c)
+      local l, b, w, h = c:GetRect()
+      if l and w > 0 and h > 0 and c:IsVisible() then
+        local s = c:GetEffectiveScale() / us
+        x0, y0 = math.min(x0 or 1e9, l * s), math.min(y0 or 1e9, b * s)
+        x1, y1 = math.max(x1 or -1e9, (l + w) * s), math.max(y1 or -1e9, (b + h) * s)
+      end
+    end)
+    if x0 then
+      out[#out + 1] = string.format("SC| rect %s %.4f %.4f %.4f %.4f", f:GetName() or "menu",
+        x0 / uw, 1 - y1 / uh, x1 / uw, 1 - y0 / uh)
+    end
+  end
+  if opts.lint then
+    for _, f in ipairs(shown) do
+      for _, line in ipairs(K.Lint(f, K.LINT_ALLOW)) do out[#out + 1] = "SC| lint " .. line end
+    end
+  end
+  error(table.concat(out, "\n"), 0)
+end

@@ -23,8 +23,16 @@ does → what it prints.
   `-Status [-Version X.Y.Z]` where a release stands; `-ManualUpload` only on the maintainer's word while
   Actions is down.
 - `tools\test.ps1` → the rules and texts in real Lua 5.1 → failed checks and the totals (`-All` every check).
-- `tools\sim.ps1` → the windows in wow-ui-sim → failed cases and the totals; `-Shot <scene> [-Wide]
-  [-Out <png>]` a picture of a scene.
+- `tools\check.ps1` → everything at once: rules, cases, lint and errors of every scene → only what failed
+  (≤40 lines) and one `check ok|FAILED: ...` line, exit 1 on any failure; `-With <add-ons>` as below.
+- `tools\sim.ps1` → the windows in wow-ui-sim → failed cases and the totals; `-Case 07` some cases;
+  `-With EllesmereUI,ForeverPlusPlus [-WithFrom <copy>]` beside the player's add-ons (not read while the
+  game runs); `-Shot <scene> [-Wide] [-Out <png>]` a picture cut to the windows, exit 1 on a broken
+  scene or an error not in `tests\sim\errors-baseline.txt`.
+- `tools\sim-lint.ps1 [-Scene <name>]` → layout lint of the scenes' windows (overlaps, out of parent, cut
+  text, off screen) → findings by scene; allowed on purpose: `SC_KIT.LINT_ALLOW` in `tests\sim\stand\Kit.lua`.
+- `tools\sim-errors.ps1 [-Scene <name>] [-With ...]` → Lua errors of the scenes (ns.Safe's caught ones too)
+  → new errors by add-on, known ones counted against `tests\sim\errors-baseline.txt`.
 - `tools\deploy.ps1` → both stands, then a copy into the game (refuses while it runs) → `deployed ...
   (N files, mismatches: M)`.
 - `python tools\audit_groups.py <tables dir> --lang ruRU --cache <items.db>` → the group rules over every
