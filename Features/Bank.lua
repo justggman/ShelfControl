@@ -91,6 +91,11 @@ end
 ---------------------------------------------------------------- the window
 local BankClosed
 
+-- The bank opened or closed under an open bag: its «+» stand or go, its arrows too (W:PaintSpare).
+local function BagSpares()
+  if ns.bag and ns.bag:IsShown() and ns.bag.lay then ns.bag:PaintSpare() end
+end
+
 local function MakeBank()
   return W.New({
     key = "bank",
@@ -107,7 +112,7 @@ local function MakeBank()
     end,
     onLabelClick = function(win, group) ns.MoveGroup(win, group) end,
     labelHint = function() return T.CLICK_TO_BAGS end,
-    onOpen = function() ns.HandingChanged() end,
+    onOpen = function() ns.HandingChanged(); BagSpares() end,
     onClose = function(win)
       ns.StopMoveGroup()
       win.bagSlots:Hide()
@@ -154,6 +159,7 @@ function BankClosed()
   if ns.bag:IsShown() and ns.bag.opener == "bank" then ns.bag:Close() end
   if ns.bank:IsShown() then ns.bank:Close() end
   ns.HandingChanged()
+  BagSpares()
 end
 ns.On("BANKFRAME_CLOSED", BankClosed)
 

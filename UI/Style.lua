@@ -70,6 +70,10 @@ function St.NumberFont(fs, size)
   fs:SetFont(path or "Fonts\\ARIALN.TTF", size, flags or "OUTLINE")
 end
 
+-- The game's small arrow (it points right): on a folded group's label, and in place of a group's «+»
+-- where a click moves the group to the other window.
+St.ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
+
 -- Background of an empty slot (also used for gaps, reserves and «Пусто»).
 function St.SlotBackground(tex)
   if HasAtlas("bags-item-slot64") then tex:SetAtlas("bags-item-slot64") else tex:SetTexture(St.EMPTY_SLOT) end

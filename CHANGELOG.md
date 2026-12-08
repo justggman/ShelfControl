@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A whole group goes to the bank and back by one click on its «+». While the bank is open, the «+» after the groups stand in the bags and in the bank even when «Reserve cells» is off (the setting is not changed; they go when the bank closes). With the add-on key held (Alt, or Ctrl if chosen in the settings) the «+» of a group that holds something turns into an arrow to the other window; a click on it moves the group, and its tooltip says where. Without the key the «+» is what it was: a place to drop an item. The key + a click on a group's name moves the group as before.
+- When a group is moved and not all of it goes, one chat line says how many went and why: no free slot, an item in use, or the bank closed. Before, the move stopped at the first stack that could not go.
+
 ## 0.10.2
 
 - An item carried between the bank and the bags is put into the window it is let go over, in its own group, wherever that is: a group's name, a «+», a cell with another item, the space between. Before, a drop on a name or a «+» asked about moving the item to that group and left it where it was, and a drop on a cell with another item swapped the two. Let go over a stack of the same item it goes onto that stack, as in the game. A part of a stack (Shift-click) goes the same way.

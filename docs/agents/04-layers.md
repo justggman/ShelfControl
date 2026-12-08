@@ -53,8 +53,9 @@ description too: `Settings\Pages.lua` draws nothing and does not know what draws
   of bag slots (the bank's too).
   `Bank.lua` — the bank window and its buttons. `Stacks.lua` — when stacks are one cell.
   `WholeCell.lua` — a right click on a cell of several stacks at a vendor sells them all.
-  `Keyring.lua` — the keys panel. `MoveGroup.lua` — the key + a click on a label
-  moves a group between bags and bank.
+  `Keyring.lua` — the keys panel. `MoveGroup.lua` — the key + a click on a label,
+  or on the arrow a group's «+» becomes under the key while the bank is open, moves a group between bags
+  and bank (one stack per tick; what cannot go is skipped and told in one chat line).
 - `Settings\Actions.lua` — every function that changes a setting or a list of the player and tells the
   open windows. `Pages.lua` — what the three pages (Bag, Bank, Groups) hold, told row by row to a builder:
   a page only shows values and calls an action (its header describes the builder, the kinds of controls,

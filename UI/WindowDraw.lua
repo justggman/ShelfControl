@@ -192,10 +192,10 @@ function W:Draw()
     PlaceLabel(nil, T.EMPTY, lay.emptyX, lay.emptyY, 120)
   end
   for _, e in ipairs(lay.empties) do PlaceCell(e, content, e.x, e.y) end
-  -- with no reserve cells: the «+» that the player's key shows after a group (W:PaintSpare)
-  if not ns.Opt("reserve") then
-    for _, s in ipairs(L.Spares(lay)) do PlaceCell(s, content, s.x, s.y) end
-  end
+  -- the «+» after a group that has no reserve cell, shown by W:PaintSpare: under the player's key when the
+  -- reserve cells are off, and always while a click on it can move the group (the bank is open)
+  self.spareKey = not ns.Opt("reserve")
+  for _, s in ipairs(L.Spares(lay)) do PlaceCell(s, content, s.x, s.y) end
   -- the colour each header's name was drawn in: W:PaintSpare turns it gold under the key and puts this back
   for _, h in ipairs(self.headers) do h.nameColor = { h.text:GetTextColor() } end
   if not self.emptyLine then
@@ -395,14 +395,18 @@ end
 
 -- Where a dropped item moves to a group, shown while the player's key is held: the name on every group label
 -- (and on the header of a section of one group) turns gold, and the «+» stands after a group that has no
--- reserve cell; in «Shelves» the name of every group shows as a tag. Only plain frames are shown and
--- hidden, so this runs in combat too.
+-- reserve cell; in «Shelves» the name of every group shows as a tag. While the bank is open (W:MoveHint)
+-- every «+» there is room for stands without the key, whatever the setting, and the key turns the «+» of
+-- a group that holds something into an arrow: a click on it moves the group to the other window. Only
+-- plain frames are shown and hidden, so this runs in combat too.
 function W:PaintSpare()
   local on = ns.ModDown()
+  local spares = self:MoveHint() ~= nil or (on and self.spareKey)
   for _, c in ipairs(self.cells) do
-    if c.data and c.data.spare then
-      c:SetShown(on)
-      if on then self:PaintCell(c, c.data) end
+    local d = c.data
+    if d and d.kind == "reserve" then
+      if d.spare then c:SetShown(spares) end
+      if c:IsShown() then self:PaintCell(c, d) end
     end
   end
   for _, b in ipairs(self.labels) do
@@ -419,7 +423,7 @@ end
 function W:PaintCell(c, d)
   local o = c.overlay
   c.bg:SetVertexColor(1, 1, 1)
-  c.text:Hide(); c.plus:Hide()
+  c.text:Hide(); c.plus:Hide(); c.arrow:Hide()
   c.shade:Hide()
   c:SetAlpha(1)
   o.ghost:Hide(); o.ghostText:Hide(); o.dim:Hide()
@@ -437,7 +441,12 @@ function W:PaintCell(c, d)
     c.plus:Show(); c.plus:SetAlpha(0.45)
     c.shade:Show()
   elseif d.kind == "reserve" then
-    c.plus:Show(); c.plus:SetAlpha(0.2)
+    if self:MovesGroup(d) then
+      if self:OtherIsLeft() then c.arrow:SetTexCoord(1, 0, 0, 1) else c.arrow:SetTexCoord(0, 1, 0, 1) end
+      c.arrow:Show()
+    else
+      c.plus:Show(); c.plus:SetAlpha(0.2)
+    end
     c.shade:Show()
     if self.query ~= "" then c:SetAlpha(0.45) end
   else -- gap: the item left, the place waits for the next layout

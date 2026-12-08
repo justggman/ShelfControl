@@ -20,10 +20,41 @@ function W:ExtendTooltip(holder)
   GameTooltip:Show()
 end
 
+-- The player's key + a click on a group (its label, its «+») moves the whole group to the other window
+-- when the window's owner says so: the text of that for a tooltip, nil while there is nowhere to move
+-- (the bag without the bank).
+function W:MoveHint()
+  return self.opts.onLabelClick and self.opts.labelHint and self.opts.labelHint(self) or nil
+end
+
+-- A «+» of a group that is an arrow now: the key is held, there is where to move, the group holds an item.
+function W:MovesGroup(d)
+  if not (d and d.kind == "reserve" and d.group and ns.ModDown() and self:MoveHint()) then return false end
+  for _, cell in ipairs(self.lay and self.lay.cells or {}) do
+    if cell.group == d.group and cell.state == "item" and not cell.pinned then return true end
+  end
+  return false
+end
+
+-- The arrow points at the other window, wherever the player keeps the two (the bank at the left at first).
+function W:OtherIsLeft()
+  local function Middle(win)
+    local f = win and win.frame
+    local left, right = f and f:GetLeft(), f and f:GetRight()
+    return left and right and (left + right) / 2 * f:GetEffectiveScale()
+  end
+  local own, other = Middle(self), Middle(ns.OtherWindow(self))
+  if own and other and own ~= other then return other < own end
+  return self == ns.bag
+end
+
+local GroupTooltip
+
 function W:CellTooltip(c)
   local d = c.data
   if GameTooltip:IsOwned(c) then GameTooltip:Hide() end
   if not d then return end
+  if self:MovesGroup(d) then return GroupTooltip(self, c, d.group) end
   if d.kind == "empty" and ns.ModDown() then
     local free = d.free
     for _, e in ipairs(self.empties or {}) do if e.kind == d.emptyKind then free = e.free end end
@@ -48,11 +79,11 @@ function W:GroupStats(group)
 end
 
 -- A group under the pointer while the key is held: what it holds, and what a click does now.
-local function GroupTooltip(self, owner, group)
+function GroupTooltip(self, owner, group)
   GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
   GameTooltip:SetText(G.GroupName(group), 1, 0.82, 0)
   GameTooltip:AddLine(self:GroupStats(group), 1, 1, 1)
-  local hint = self.opts.labelHint and self.opts.labelHint(self)
+  local hint = self:MoveHint()
   if hint then GameTooltip:AddLine(hint, 0.62, 0.62, 0.62, true) end
   GameTooltip:Show()
 end
