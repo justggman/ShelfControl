@@ -44,7 +44,7 @@ DATA.items[7146] = { name = "The Scarlet Key", q = 2, ilvl = 40, cls = 13, sub =
 DATA.items[5396] = { name = "Key to Searing Gorge", q = 1, ilvl = 43, cls = 13, sub = 0, sell = 0, icon = "inv_misc_key_03", subName = "Key", clsName = "Key" }
 DATA.items[11000] = { name = "Shadowforge Key", q = 1, ilvl = 52, cls = 13, sub = 0, sell = 0, icon = "inv_misc_key_08", subName = "Key", clsName = "Key" }
 
-local cursor              -- the item picked up from a slot: { bag, slot, id }
+local cursor              -- the item picked up from a slot: { bag, slot, id, count = a part of the stack or nil }
 local money
 
 -- Everything as it is at the start: the bags as the player had them, three keys on a keyring of twelve,
@@ -91,7 +91,8 @@ C_Container.GetContainerItemInfo = function(bag, slot)
   local s = content[bag] and content[bag][slot]
   if not s then return nil end
   local it = DATA.items[s.id]
-  return { iconFileID = ICONS .. it.icon, stackCount = s.count, isLocked = false, quality = it.q, isReadable = false,
+  return { iconFileID = ICONS .. it.icon, stackCount = s.count,
+           isLocked = cursor ~= nil and cursor.bag == bag and cursor.slot == slot, quality = it.q, isReadable = false,
            hasLoot = false, hyperlink = Link(s.id), isFiltered = false, hasNoValue = (it.sell or 0) == 0, itemID = s.id,
            isBound = false }
 end
@@ -164,22 +165,43 @@ end
 
 GetMoney = function() return money end
 
--- The cursor and the use of an item, as far as the add-on goes: an item picked up from a slot is held
--- until it is put into a slot (the two swap) or let go; using an item at a vendor sells the stack.
+-- The cursor and the use of an item, as far as the add-on goes. An item picked up from a slot is held
+-- (its slot is locked) until it is put into a slot or let go. Put into a slot: back into its own - nothing
+-- changes; onto a stack of the same item - the two become one; else the two swap. A part of a stack
+-- (SplitContainerItem, the game's Shift-click) goes into an empty slot or onto a stack of the same item;
+-- onto another item the game refuses and the part stays on the cursor. Using an item at a vendor sells
+-- the stack.
 GetCursorInfo = function()
   if cursor then return "item", cursor.id, Link(cursor.id) end
 end
 CursorHasItem = function() return cursor ~= nil end
 ClearCursor = function() cursor = nil end
+C_Container.SplitContainerItem = function(bag, slot, n)
+  local there = content[bag] and content[bag][slot]
+  if cursor or not there or n < 1 or n >= there.count then return end
+  cursor = { bag = bag, slot = slot, id = there.id, count = n }
+end
 C_Container.PickupContainerItem = function(bag, slot)
   if not content[bag] then return end
   local there = content[bag][slot]
-  if cursor then
-    content[cursor.bag][cursor.slot], content[bag][slot] = there, content[cursor.bag][cursor.slot]
-    cursor = nil
-  elseif there then
-    cursor = { bag = bag, slot = slot, id = there.id }
+  if not cursor then
+    if there then cursor = { bag = bag, slot = slot, id = there.id } end
+    return
   end
+  local from = content[cursor.bag][cursor.slot]
+  if cursor.bag == bag and cursor.slot == slot then cursor = nil; return end
+  if cursor.count then
+    if there and there.id ~= cursor.id then return end
+    if there then there.count = there.count + cursor.count
+    else content[bag][slot] = { id = cursor.id, count = cursor.count } end
+    from.count = from.count - cursor.count
+  elseif there and there.id == from.id then
+    there.count = there.count + from.count
+    content[cursor.bag][cursor.slot] = nil
+  else
+    content[cursor.bag][cursor.slot], content[bag][slot] = there, from
+  end
+  cursor = nil
 end
 C_Container.UseContainerItem = function(bag, slot)
   local s = content[bag] and content[bag][slot]

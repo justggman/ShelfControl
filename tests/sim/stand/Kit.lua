@@ -281,6 +281,33 @@ function K.DragOnto(from, onto)
   A_Admin.SetMouseOverFrame(nil)
 end
 
+-- An item (or, with part, that many of its stack - the game's Shift-click) taken onto the cursor from a
+-- slot, and the frames after it: the game tells that the slot is locked, the windows show it.
+function K.Hold(bag, slot, part)
+  if part then C_Container.SplitContainerItem(bag, slot, part) else C_Container.PickupContainerItem(bag, slot) end
+  A_Admin.FireEvent("ITEM_LOCK_CHANGED", bag, slot)
+  K.Run(2 * FRAME)
+end
+
+-- The mouse let go over a frame of a window with an item on the cursor, as the game would take it: the
+-- frame of the window that lies above everything while an item of the other window is carried gets the
+-- drop if it is shown; else the frame itself - an item button does what the game's does (puts the item
+-- into its slot), anything else runs its own drop. Then the game's events of a move and the frames after.
+function K.DropOn(win, frame)
+  local catcher = win.catcher
+  A_Admin.SetMouseOverFrame(frame)
+  if catcher and catcher:IsVisible() and catcher:IsMouseEnabled() then
+    catcher:GetScript("OnReceiveDrag")(catcher)
+  elseif IsItemButton(frame) then
+    C_Container.PickupContainerItem(frame:GetParent():GetID(), frame:GetID())
+  else
+    frame:GetScript("OnReceiveDrag")(frame)
+  end
+  A_Admin.SetMouseOverFrame(nil)
+  for _, e in ipairs({ "ITEM_LOCK_CHANGED", "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED" }) do A_Admin.FireEvent(e) end
+  K.Run(3 * FRAME)
+end
+
 -- Layout lint: what a player would see as broken in a window, found from the frames themselves (the
 -- simulator measures text for real). K.Lint(root, allow) gives a list of lines "<kind> <where>: <detail>":
 --   overlap   two buttons of the window cover each other (not one inside the other)
