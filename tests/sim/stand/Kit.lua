@@ -551,7 +551,25 @@ K.LINT_ALLOW = {
   -- hovering a bag kind dims the other items with a see-through veil (UI/Window.lua overlay.dim,
   -- black at 0.72), their counts stay readable
   "^textunder .* under %a+%.pool%[%d+%]%.overlay$",
+  -- the player accepted it on 2026-12-08: the strip of keys covers the bag's title, nobody uses the keyring
+  "^textunder Bag%.top%[FontString%]: 'Inventory' under Keys$",
+  "^textunder Bag%.top%[FontString%]: 'Инвентарь' under Keys$",
 }
+
+-- Where the scenes put the bag: as the player keeps it in the game, away from the top of the screen, so
+-- the strip of bag slots (56 high, 4 above the window) fits above it. The add-on's default place
+-- (BOTTOMRIGHT -80, 110) with the full stand bag (1052 high on the 1200 high screen of the simulator and of
+-- the player's game) puts its top at 1162, and the strip is pressed down onto the title bar; that is
+-- the case 16_top_edge.lua.
+K.SCENE_BAG_POS = { point = "BOTTOMRIGHT", x = -80, y = 40 }
+
+-- The start of a scene run by the tools (before the scene's own lines).
+function K.SceneStart()
+  local p = K.SCENE_BAG_POS
+  ShelfControlDB.pos.bag = { point = p.point, x = p.x, y = p.y }
+  local ns = K.NS()
+  if ns.bag and ns.bag.frame:IsShown() then ns.bag:RestorePosition() end
+end
 
 -- The end of a scene run by tools\sim.ps1 -Shot, sim-lint.ps1 and sim-errors.ps1: everything the tool
 -- reads back, as one error (the simulator keeps errors and drops print), one "SC| " line each:

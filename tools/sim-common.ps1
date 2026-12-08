@@ -192,13 +192,14 @@ function Test-KnownError([string]$t, $baseline, [string[]]$present) {
   return $false
 }
 
-# A scene wrapped for --exec-lua: the scene runs inside xpcall, then SC_KIT.SceneEnd reports (see Kit.lua).
+# A scene wrapped for --exec-lua: SC_KIT.SceneStart puts the bag where the player keeps it, the scene runs
+# inside xpcall, then SC_KIT.SceneEnd reports (see Kit.lua).
 function Write-SceneLua($run, [string]$scenePath, [string]$file, [switch]$Lint, [string[]]$AddOns) {
   $body = [IO.File]::ReadAllText($scenePath, [Text.Encoding]::UTF8)
   $names = ($AddOns | ForEach-Object { '"' + $_ + '"' }) -join ', '
   $lintLua = 'false'
   if ($Lint) { $lintLua = 'true' }
-  $text = "local __ok, __err = xpcall(function()`n" + $body + "`nend, function(e) return tostring(e) end)`n" +
+  $text = "SC_KIT.SceneStart()`nlocal __ok, __err = xpcall(function()`n" + $body + "`nend, function(e) return tostring(e) end)`n" +
     "SC_KIT.SceneEnd(__ok, __err, { lint = $lintLua, addons = { $names } })`n"
   return (Write-SimLua $run $file $text)
 }
