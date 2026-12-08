@@ -27,25 +27,13 @@ function W:MoveHint()
   return self.opts.onLabelClick and self.opts.labelHint and self.opts.labelHint(self) or nil
 end
 
--- A «+» of a group that is an arrow now: the key is held, there is where to move, the group holds an item.
+-- A «+» of a group that is the exchange button now: the key is held, there is where to move, the group holds an item.
 function W:MovesGroup(d)
   if not (d and d.kind == "reserve" and d.group and ns.ModDown() and self:MoveHint()) then return false end
   for _, cell in ipairs(self.lay and self.lay.cells or {}) do
     if cell.group == d.group and cell.state == "item" and not cell.pinned then return true end
   end
   return false
-end
-
--- The arrow points at the other window, wherever the player keeps the two (the bank at the left at first).
-function W:OtherIsLeft()
-  local function Middle(win)
-    local f = win and win.frame
-    local left, right = f and f:GetLeft(), f and f:GetRight()
-    return left and right and (left + right) / 2 * f:GetEffectiveScale()
-  end
-  local own, other = Middle(self), Middle(ns.OtherWindow(self))
-  if own and other and own ~= other then return other < own end
-  return self == ns.bag
 end
 
 local GroupTooltip

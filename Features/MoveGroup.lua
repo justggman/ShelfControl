@@ -1,5 +1,5 @@
 -- MoveGroup: the player's key (ns.ModDown) + a click on a group label (or a one-group section header, or
--- the arrow that the key puts in place of the group's «+») while the bank is open - every stack of that
+-- the exchange button that the key puts in place of the group's «+») while the bank is open - every stack of that
 -- group in this window goes to the other one. One stack at a time: pick it up, put it into a free slot
 -- that can take it, wait until both slots are unlocked. A stack that is locked or has no slot to go to is
 -- left and the rest goes on; one line in chat at the end says how many moved when not all did.

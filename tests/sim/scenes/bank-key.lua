@@ -1,5 +1,5 @@
 -- The bank open in «Shelves» with the reserve cells switched off and the player's key held: a «+» stands
--- after every group that has room for it, and it is an arrow to the other window where the group holds
+-- after every group that has room for it, and it is the round exchange button where the group holds
 -- something (a click moves the whole group).
 local ns = SC_KIT.NS()
 ns.SetLanguage("ruRU")

@@ -91,7 +91,7 @@ end
 ---------------------------------------------------------------- the window
 local BankClosed
 
--- The bank opened or closed under an open bag: its «+» stand or go, its arrows too (W:PaintSpare).
+-- The bank opened or closed under an open bag: its «+» stand or go, its exchange buttons too (W:PaintSpare).
 local function BagSpares()
   if ns.bag and ns.bag:IsShown() and ns.bag.lay then ns.bag:PaintSpare() end
 end

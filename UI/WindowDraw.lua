@@ -397,7 +397,7 @@ end
 -- (and on the header of a section of one group) turns gold, and the «+» stands after a group that has no
 -- reserve cell; in «Shelves» the name of every group shows as a tag. While the bank is open (W:MoveHint)
 -- every «+» there is room for stands without the key, whatever the setting, and the key turns the «+» of
--- a group that holds something into an arrow: a click on it moves the group to the other window. Only
+-- a group that holds something into the exchange button: a click on it moves the group to the other window. Only
 -- plain frames are shown and hidden, so this runs in combat too.
 function W:PaintSpare()
   local on = ns.ModDown()
@@ -423,7 +423,7 @@ end
 function W:PaintCell(c, d)
   local o = c.overlay
   c.bg:SetVertexColor(1, 1, 1)
-  c.text:Hide(); c.plus:Hide(); c.arrow:Hide()
+  c.text:Hide(); c.plus:Hide(); c.swap:Hide()
   c.shade:Hide()
   c:SetAlpha(1)
   o.ghost:Hide(); o.ghostText:Hide(); o.dim:Hide()
@@ -442,8 +442,7 @@ function W:PaintCell(c, d)
     c.shade:Show()
   elseif d.kind == "reserve" then
     if self:MovesGroup(d) then
-      if self:OtherIsLeft() then c.arrow:SetTexCoord(1, 0, 0, 1) else c.arrow:SetTexCoord(0, 1, 0, 1) end
-      c.arrow:Show()
+      c.swap:Show()
     else
       c.plus:Show(); c.plus:SetAlpha(0.2)
     end

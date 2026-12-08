@@ -1,6 +1,6 @@
 -- A whole group between the bags and the bank by one click (Features\MoveGroup.lua): while the bank is
 -- open every «+» stands whatever the setting, the player's key turns the «+» of a group that holds
--- something into an arrow, a click on the arrow moves the group. Not tried in the game: the stand's
+-- something into the exchange button, a click on it moves the group. Not tried in the game: the stand's
 -- server moves a stack at once and locks a slot only under the cursor.
 local K = SC_KIT
 local ns = K.NS()
@@ -81,8 +81,8 @@ local function Fill(win, keep)
 end
 
 local function Click(cell) cell:GetScript("OnClick")(cell, "LeftButton") end
-local function IsArrow(cell) return cell.arrow:IsShown() and not cell.plus:IsShown() end
-local function IsPlus(cell) return cell.plus:IsShown() and not cell.arrow:IsShown() end
+local function IsSwap(cell) return cell.swap:IsShown() and not cell.plus:IsShown() end
+local function IsPlus(cell) return cell.plus:IsShown() and not cell.swap:IsShown() end
 
 -- The spare «+» of a window: how many are shown, how many there are.
 local function Spares(win)
@@ -119,21 +119,23 @@ for _, view in ipairs({ "shelves", "standard" }) do
     assertEquals(0, (Spares(bag)))
   end)
 
-  test(view .. ": the key down - the «+» of a group with items is an arrow at once, up - a «+» again; an empty group keeps its «+»", function()
+  test(view .. ": the key down - the «+» of a group with items is the exchange button at once, up - a «+» again; an empty group keeps its «+»", function()
     local bag, bank = Open(view)
     Check(function()
       for _, win in ipairs({ bag, bank }) do
         local cell = Plus(win, (Group(win, 1)))
         assertTrue(IsPlus(cell))
         Key(true)
-        assertTrue(IsArrow(cell))
+        assertTrue(IsSwap(cell))
         Key(false)
         assertTrue(IsPlus(cell))
       end
-      -- the arrows of the two windows point at each other
+      -- one button in both windows, the game's own, as large as the cell (smaller it looks soft)
       Key(true)
       local a, b = Plus(bag, (Group(bag, 1))), Plus(bank, (Group(bank, 1)))
-      assertTrue((a.arrow:GetTexCoord()) ~= (b.arrow:GetTexCoord()))
+      assertEquals("Garr_SwapIcon", a.swap:GetAtlas())
+      assertEquals(a.swap:GetAtlas(), b.swap:GetAtlas())
+      assertEquals(a:GetWidth(), a.swap:GetWidth())
       local empty = K.Cell(bag, function(d) return d.kind == "reserve" and d.group and Stacks(bag, d.group) == 0 end)
       assertNotNil(empty)
       assertTrue(IsPlus(empty))
@@ -145,7 +147,7 @@ for _, view in ipairs({ "shelves", "standard" }) do
     end)
   end)
 
-  test(view .. ": a click on the arrow moves the whole group to the bank, and from the bank back", function()
+  test(view .. ": a click on the exchange button moves the whole group to the bank, and from the bank back", function()
     local bag, bank = Open(view)
     Check(function()
       local group, n = Group(bag)
@@ -160,7 +162,7 @@ for _, view in ipairs({ "shelves", "standard" }) do
       assertNil(GetCursorInfo())
       local cell = Plus(bank, group)
       assertNotNil(cell)
-      assertTrue(IsArrow(cell))
+      assertTrue(IsSwap(cell))
       Click(cell)
       K.Run(0.15 * (there + n + 3))
       Events()
@@ -171,7 +173,7 @@ for _, view in ipairs({ "shelves", "standard" }) do
   end)
 end
 
-test("the arrow says what a click does: to the bank in the bag, to the bags in the bank; a «+» says nothing", function()
+test("the exchange button says what a click does: to the bank in the bag, to the bags in the bank; a «+» says nothing", function()
   local bag, bank = Open("shelves")
   Check(function()
     for win, text in pairs({ [bag] = T.CLICK_TO_BANK, [bank] = T.CLICK_TO_BAGS }) do

@@ -70,9 +70,15 @@ function St.NumberFont(fs, size)
   fs:SetFont(path or "Fonts\\ARIALN.TTF", size, flags or "OUTLINE")
 end
 
--- The game's small arrow (it points right): on a folded group's label, and in place of a group's «+»
--- where a click moves the group to the other window.
+-- The game's small arrow (it points right): on a folded group's label.
 St.ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
+
+-- The game's round "exchange" button, in place of a group's «+» where a click moves the group to the
+-- other window. Its art is 46 px, close to a cell on the screen, so it fills the cell as an item icon
+-- does: drawn smaller it is resampled and looks soft beside the item icons.
+function St.SwapIcon(tex)
+  if HasAtlas("Garr_SwapIcon") then tex:SetAtlas("Garr_SwapIcon") else tex:SetTexture(St.ARROW) end
+end
 
 -- Background of an empty slot (also used for gaps, reserves and «Пусто»).
 function St.SlotBackground(tex)
