@@ -1,7 +1,7 @@
 -- WindowInput: what the player does in a window - tooltips, clicks, dropping an item on a group, the
 -- strip or a free slot, folding, the order of groups by dragging, the menu of an item.
 local _, ns = ...
-local G, S, St, T = ns.Groups, ns.Store, ns.Style, ns.L
+local G, S, Scan, St, T = ns.Groups, ns.Store, ns.Scan, ns.Style, ns.L
 local W = ns.Window
 
 ---------------------------------------------------------------- tooltips
@@ -93,6 +93,63 @@ function W:CursorItem()
   if kind == "item" and id then return id, link end
 end
 
+-- An item carried here from the other window (bank <-> bags): the id of the item on the cursor when a
+-- slot of the other window is locked with it and none of this one is. The game does not say where the
+-- cursor's item is from; the slot it was taken from (wholly or a part, Shift-click) stays locked.
+local function Locked(win, id)
+  for _, st in ipairs(win.stacks or {}) do
+    if st.itemID == id then
+      local info = C_Container.GetContainerItemInfo(st.bag, st.slot)
+      if info and info.isLocked and info.itemID == id then return true end
+    end
+  end
+  return false
+end
+function W:CarriedIn()
+  local id = self:CursorItem()
+  local other = ns.OtherWindow(self)
+  if not id or not other or other == self or not other:IsShown() then return nil end
+  if Locked(self, id) or not Locked(other, id) then return nil end
+  return id
+end
+
+-- Such an item let go anywhere in this window is put into the window, and it stands in its own group
+-- then: a move between the bank and the bags is never a move to another group. Over a stack of the same
+-- item it goes onto that stack, as in the game; over a free cell of «Empty» into a bag of that kind;
+-- anywhere else (a cell with another item, a group's name, a «+», the ground between) into a free slot
+-- that takes it. No room: the window says so and the item stays on the cursor.
+-- (the frame that takes the drop over the item buttons: W.New, self.catcher)
+function W:TakeIn()
+  local id = self:CarriedIn()
+  if not id then return false end
+  for _, h in ipairs(self.pool) do
+    if h.cell and h.cell.itemID == id and h:IsVisible() and h.button:IsMouseOver() then
+      C_Container.PickupContainerItem(h:GetID(), h.button:GetID())
+      return true
+    end
+  end
+  for _, c in ipairs(self.cells) do
+    local d = c.data
+    if d and d.kind == "empty" and c:IsVisible() and c:IsMouseOver() and self:DropOnEmpty(d) then return true end
+  end
+  local _, _, free = Scan.Read(self.opts.bags())
+  local dest = S.FreeSlotFor(C_Item.GetItemFamily and C_Item.GetItemFamily(id) or 0, free)
+  if dest then
+    C_Container.PickupContainerItem(dest.bag, dest.slot)
+  else
+    ns.Fail(T.ST_TAKE_FULL)
+  end
+  return true
+end
+
+-- The frame over the groups is there only while such an item is carried.
+function W:PaintCatcher()
+  local c = self.catcher
+  local on = self:CarriedIn() ~= nil
+  if on then c:SetFrameLevel(self.content:GetFrameLevel() + 40) end
+  c:SetShown(on)
+end
+
 -- The names of an item type by its key (G.TypeKey): of its class, of the type itself, and whether the
 -- type is the whole class or has its name («Quest»). The game's tables leave a few type names in English
 -- («Explosives» among the trade goods): the same type of another class lends its name then.
@@ -133,6 +190,9 @@ end
 -- slot. The window asks what moves: this item alone (the move is kept for its itemID, ns.db.rules) or
 -- everything like it - the condition or the item type that gives the item its group (G.Reason).
 -- Dropped on the group it would be in anyway, the item only loses its own move, without a question.
+-- «Everything like it» changes where a whole type goes, so the chat then says what moved and where in
+-- the settings it is taken back. An item carried from the other window is not moved to a group at all:
+-- it is put into this window (W:TakeIn).
 -- (the button texts are set at each showing: when this file loads, the player's language is not applied yet)
 StaticPopupDialogs.SHELFCONTROL_MOVE = {
   text = "%s",
@@ -144,6 +204,8 @@ StaticPopupDialogs.SHELFCONTROL_MOVE = {
     ns.Safe("move", function()
       ns.db.rules[d.item] = nil
       if d.kind == "cond" then ns.SetConditionGroup(d.id, d.group) else ns.SetTypeGroup(d.id, d.group) end
+      local name = G.GroupName(d.group)
+      ns.Print(T.F("MOVE_ALL_DONE", d.what, name, name))
     end)
   end,
   timeout = 0, whileDead = true, hideOnEscape = true,
@@ -152,6 +214,7 @@ StaticPopupDialogs.SHELFCONTROL_MOVE = {
 function W:DropOnGroup(group)
   local id = self:CursorItem()
   if not id or not group then return false end
+  if self:CarriedIn() then return self:TakeIn() end
   ClearCursor()
   if self:PinsOn() then S.Unpin(self:Pins(), id) end
   local it = self:RuleItemOf(id)
@@ -166,13 +229,14 @@ function W:DropOnGroup(group)
   local dialog = StaticPopupDialogs.SHELFCONTROL_MOVE
   dialog.button1, dialog.button2, dialog.button3 = T.MOVE_ONE, T.CANCEL, T.MOVE_ALL
   StaticPopup_Show("SHELFCONTROL_MOVE", T.F("MOVE_ASK", ns.ItemName(id), G.GroupName(group), what), nil,
-                   { item = id, group = group, home = home, kind = kind, id = reason })
+                   { item = id, group = group, home = home, kind = kind, id = reason, what = what })
   return true
 end
 
 function W:DropOnPins()
   local id = self:CursorItem()
   if not id or not self:PinsOn() then return false end
+  if self:CarriedIn() then return self:TakeIn() end
   ClearCursor()
   S.Pin(self:Pins(), id)
   self:Relayout()
@@ -180,6 +244,7 @@ function W:DropOnPins()
 end
 
 function W:DropOnContent()
+  if self:CarriedIn() then return self:TakeIn() end
   local id = self:CursorItem()
   if not id or not self:IsPinned(id) then return false end
   ClearCursor()

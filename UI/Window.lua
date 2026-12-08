@@ -113,6 +113,18 @@ function W.New(opts)
   content:SetScript("OnReceiveDrag", function() self:DropOnContent() end)
   content:SetScript("OnClick", function() self:DropOnContent() end)
   self:Draggable(content)
+  -- An item carried from the other window is put into this one wherever over the groups it is let go
+  -- (W:TakeIn). A cell with an item is the game's own button, which would swap the two items, so while
+  -- such an item is on the cursor this frame lies over the groups and takes the drop itself. A plain
+  -- frame: shown and hidden in a fight too. It hides itself once the cursor holds no such item.
+  local catcher = CreateFrame("Button", nil, f)
+  self.catcher = catcher
+  catcher:SetAllPoints(scroll)
+  catcher:RegisterForClicks("LeftButtonUp")
+  catcher:SetScript("OnReceiveDrag", function() self:TakeIn() end)
+  catcher:SetScript("OnClick", function() self:TakeIn() end)
+  catcher:SetScript("OnUpdate", function(c) if not self:CarriedIn() then c:Hide() end end)
+  catcher:Hide()
   scroll:EnableMouseWheel(true)
   scroll:SetScript("OnMouseWheel", function(sf, delta)
     if InCombatLockdown() then return end

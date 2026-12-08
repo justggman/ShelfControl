@@ -381,6 +381,7 @@ function W:Paint()
   for _, e in ipairs(self.empties or {}) do all = all + e.free end
   f.slotCount:SetText(T.F("SLOTS", #self.stacks, all))
   self:PaintFooter()
+  self:PaintCatcher()
 end
 
 function W:PaintFooter()

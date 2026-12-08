@@ -14,7 +14,11 @@
     and each row goes to another group from its own button; "Add a rule" brings a condition or a type
     from another group;
   - in the bag, an item dropped on a group label: the window asks whether this item alone moves or
-    everything like it;
+    everything like it (the question says what each answer moves; after "everything like it" the chat
+    says where in the settings it is taken back). Only for an item of that same window: an item carried
+    from the other window (bank <-> bags) is put into the window wherever it is let go - a name, a "+",
+    a cell with another item - and stands in its own group; it is never a move to a group and never the
+    game's swap (a player's report of 2026-12-08). Not yet tried in the game;
   - in the bag, the menu of an item (the player's key + right click): a group picked there is the move
     of that one item. He asked for it: "a menu like: this item goes to this category".
   What he rejected on the way, do not bring back: a line of text on what a group takes that cannot be

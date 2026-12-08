@@ -97,6 +97,7 @@ ns.LOCALES.enUS = {
   ST_MOVE_NOTHING = "Nothing to move in \"%s\".",
   ST_MOVE_BANK_CLOSED = "The bank closed: moved %d of %d.",
   ST_MOVE_FULL = "No free slot: moved %d of %d.",
+  ST_TAKE_FULL = "No free slot here.",
   ST_MOVE_REFUSED = "The game did not move \"%s\". Moved %d.",
 
   -- chat
@@ -224,7 +225,8 @@ ns.LOCALES.enUS = {
   RULE_CLASS_BUT = "%s, except: %s",
   OPT_MOVED_EMPTY = "Drag an item from the bag onto this group's label.",
   OPT_MOVED_BACK = "Back to its usual group",
-  MOVE_ASK = "Move %s to the group \"%s\"?\n\nAll like it: %s.",
+  MOVE_ASK = "Move %s to the group \"%s\"?\n\n\"This one only\" - this one item.\n\"All like it\" - everything that gets its group the same way: %s.",
+  MOVE_ALL_DONE = "%s: all of it is in the group \"%s\" now. To undo: settings, the tab \"Groups\", the group \"%s\", the list \"What goes here\" - the cross in its row.",
   MOVE_ONE = "This one only",
   MOVE_ALL = "All like it",
   MOVE_TYPE = "Type \"%s\"",
