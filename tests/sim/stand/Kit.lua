@@ -290,7 +290,9 @@ end
 --   textout   a text sticks out of the frame it belongs to
 --   offscreen a frame or a text is (partly) off the screen
 --   covered   a frame that takes the mouse lies above the middle of a button (a click would not reach it)
--- A frame over the whole window (the veil behind a question) is left out of overlap and covered.
+--   textunder a shown frame that is not the text's own (nor an ancestor of it) and stands higher (strata,
+--             level) draws a texture or a text of its own over the middle of a text
+-- A frame over the whole window (the veil behind a question) is left out of overlap, covered and textunder.
 -- <where> is the path of keys from the root (Bag.searchBox, Bag.labels[3].text); allow = a list of Lua
 -- patterns of whole lines that are as designed.
 local function Rect(r)
@@ -402,7 +404,7 @@ function K.Lint(root, allow)
   end
   local screen = Rect(UIParent)
   local whole = Rect(root)
-  local frames, buttons, mice, veils = {}, {}, {}, {}
+  local frames, buttons, mice, veils, texts = {}, {}, {}, {}, {}
   K.Walk(root, function(f)
     if f:IsVisible() then
       frames[#frames + 1] = f
@@ -443,6 +445,7 @@ function K.Lint(root, allow)
           if tr then
             if Sticks(tr, screen) then Note("offscreen", t, "'" .. text .. "' off the screen") end
             if not said and Sticks(tr, r) then Note("textout", t, "'" .. text .. "' sticks out of its frame") end
+            texts[#texts + 1] = { t = t, f = f, r = tr, text = text }
           end
         end
       end
@@ -476,6 +479,29 @@ function K.Lint(root, allow)
             Note("covered", b, "under " .. K.Path(m, root, owner))
             break
           end
+        end
+      end
+    end
+  end
+  local function Inside(x, y, r) return x > r[1] and x < r[3] and y > r[2] and y < r[4] end
+  -- a frame hides what is under it only where it draws: a border round the window draws only its edges
+  local function Draws(m, x, y)
+    for _, g in ipairs({ m:GetRegions() }) do
+      if g:IsVisible() and (g:GetAlpha() or 1) > 0 then
+        local gr = Rect(g)
+        if gr and Inside(x, y, gr) then return true end
+      end
+    end
+  end
+  for _, x in ipairs(texts) do
+    local cx, cy = (x.r[1] + x.r[3]) / 2, (x.r[2] + x.r[4]) / 2
+    local depth = Depth(x.f)
+    for _, m in ipairs(frames) do
+      if m ~= x.f and not IsAncestor(m, x.f) and not Shut(x.f) and Depth(m) > depth then
+        local rm = Rect(m)
+        if rm and Inside(cx, cy, rm) and Draws(m, cx, cy) then
+          Note("textunder", x.t, "'" .. x.text .. "' under " .. K.Path(m, root, owner))
+          break
         end
       end
     end
@@ -514,6 +540,17 @@ K.LINT_ALLOW = {
   "^overlap .*: covers %a+%.labels%[%d+%]$",
   "^overlap %a+%.labels%[%d+%]: covers",
   "^truncated %a+%.labels%[%d+%]%.tagText:",
+  -- the strip of bag slots and the strip of keys stand above the window on purpose (Features/Bag.lua
+  -- bagSlots: BOTTOMRIGHT to the window's TOPRIGHT; Features/Keyring.lua: TOPLEFT of the keys button);
+  -- what such a strip covers is caught by overlap, covered and textunder
+  "^outside Bag%.bagSlots:",
+  "^outside Keys:",
+  -- the window's border (NineSlice HeldBagLayout, UI/Style.lua) draws big edge textures that are clear
+  -- but for the rim: the lint sees their boxes, not their pixels
+  "^textunder .* under %a+%.border$",
+  -- hovering a bag kind dims the other items with a see-through veil (UI/Window.lua overlay.dim,
+  -- black at 0.72), their counts stay readable
+  "^textunder .* under %a+%.pool%[%d+%]%.overlay$",
 }
 
 -- The end of a scene run by tools\sim.ps1 -Shot, sim-lint.ps1 and sim-errors.ps1: everything the tool

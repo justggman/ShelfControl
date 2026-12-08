@@ -30,7 +30,7 @@ does → what it prints.
   game runs); `-Shot <scene> [-Wide] [-Out <png>]` a picture cut to the windows, exit 1 on a broken
   scene or an error not in `tests\sim\errors-baseline.txt`.
 - `tools\sim-lint.ps1 [-Scene <name>]` → layout lint of the scenes' windows (overlaps, out of parent, cut
-  text, off screen) → findings by scene; allowed on purpose: `SC_KIT.LINT_ALLOW` in `tests\sim\stand\Kit.lua`.
+  text, off screen, text under a frame) → findings by scene; allowed on purpose: `SC_KIT.LINT_ALLOW` in `tests\sim\stand\Kit.lua`.
 - `tools\sim-errors.ps1 [-Scene <name>] [-With ...]` → Lua errors of the scenes (ns.Safe's caught ones too)
   → new errors by add-on, known ones counted against `tests\sim\errors-baseline.txt`.
 - `tools\deploy.ps1` → both stands, then a copy into the game (refuses while it runs) → `deployed ...

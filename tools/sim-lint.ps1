@@ -1,6 +1,7 @@
 # Layout lint of the add-on's windows in wow-ui-sim: runs each scene of tests\sim\scenes (side by side, one
 # simulator each) and SC_KIT.Lint on every window it leaves on screen: overlapping buttons, a frame out of
-# its parent, cut or too wide text, something off screen, a mouse-catching frame over a button.
+# its parent, cut or too wide text, something off screen, a mouse-catching frame over a button, a text
+# under another frame.
 #   powershell -ExecutionPolicy Bypass -File tools\sim-lint.ps1                 every scene: findings and totals
 #   powershell -ExecutionPolicy Bypass -File tools\sim-lint.ps1 -Scene bank     scenes whose name matches
 # What a layout does on purpose is in SC_KIT.LINT_ALLOW (tests\sim\stand\Kit.lua), each with its reason.
