@@ -181,7 +181,10 @@ end
 -- The bank has all of it too, until the player gives it settings of its own on its page.
 local function BuildLook(P)
   P:Header(T.OPT_LAYOUT)
-  P:Row(Toggle(T.OPT_COMPACT, T.OPT_COMPACT_TIP, "compact"), Slider(T.OPT_COLS, "cols"))
+  P:Row({ kind = "choice", text = T.OPT_VIEW, tip = T.OPT_VIEW_TIP,
+          values = { headers = T.OPT_VIEW_HEADERS, shelves = T.OPT_VIEW_SHELVES }, order = { "headers", "shelves" },
+          get = Opt("view"), set = Set("view") },
+        Slider(T.OPT_COLS, "cols"))
   P:Row(Slider(T.OPT_CELL, "cell"), Slider(T.OPT_SCALE, "scale"))
 
   P:Header(T.OPT_STYLE)

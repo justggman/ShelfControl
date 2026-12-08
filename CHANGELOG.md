@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+
+- New bag view «Shelves» in place of the compact layout. Settings → Appearance → «Bag view»: «Standard» (the bag as it was, chosen at first) or «Shelves». Who had the compact layout on gets «Shelves». The bank takes the same view.
+- In «Shelves» every section is a shelf: its icon stands at the left and its items go to the right of it, so no row of the window is spent on text. The groups of a section stand on its shelf with a gap between them. The window is one cell wider than in «Standard» and lower.
+- A click on a section's icon collapses the section: the icon goes to the bottom row and shows the number of its items. The free slots stand at the right end of that row. Pointing at an icon names its section; a section you made shows the first letters of its name instead of a picture.
+- In «Shelves» the names of the groups show while the modifier key (Alt or Ctrl, as set) is held: a gold tag over the first item of each group and, as in «Standard», a «+» cell after a group where its row has room. An item dropped on a tag or on a «+» goes into that group. Groups do not fold in this view.
+- An item dragged with the modifier key held is picked up. Before, the game took such a drag for a modified click and picked nothing up, so the key had to be let go before an item could be carried to a «+» or to a group's name.
+
 ## 0.9.0
 
 - Compact layout redrawn: a section has its usual header above its groups again. Sections that fit stand side by side in one row, collapsed sections stand together on a line of their own. The window is lower than in the normal layout and taller than it was in 0.8.0.

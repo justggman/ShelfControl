@@ -223,6 +223,7 @@ function W:LabelClick(group, mouse)
     if self.opts.onLabelClick then self.opts.onLabelClick(self, group, mouse) end
     return
   end
+  if self.lay.shelves then return end      -- no labels there, so nothing to fold a group into
   if InCombatLockdown() then ns.Fail(T.ST_COMBAT_COLLAPSE); return end
   ns.SetFolded(self.key, group, not self:Folded()[group])
 end

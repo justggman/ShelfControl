@@ -29,7 +29,7 @@ local PAD, TOP, TOOLBAR, BUTTON = W.PAD, W.TOP, W.TOOLBAR, ns.BUTTON
 --       newItems (the window shows the game's new-item glow), merge (function -> may stacks of one
 --       item be one cell now), onOpen, onClose
 function W.New(opts)
-  local self = setmetatable({ opts = opts, key = opts.key, pool = {}, cells = {}, labels = {}, headers = {},
+  local self = setmetatable({ opts = opts, key = opts.key, pool = {}, cells = {}, labels = {}, headers = {}, shelfLines = {},
                               stacks = {}, units = {}, byKey = {}, totals = {}, rep = {}, query = "" }, W)
   local f = CreateFrame("Frame", opts.name, UIParent)
   self.frame = f
@@ -163,6 +163,12 @@ function W:NewHolder()
   btn:HookScript("PostClick", function(b, mouse)
     if mouse == "RightButton" and ns.ModDown() then ns.Safe("menu", self.ItemMenu, self, holderOf[b].cell, b) end
   end)
+  -- With a key held the game's button takes a drag for a modified click and picks nothing up (its
+  -- OnDragStart -> OnClick -> OnModifiedClick), and the player's key is held exactly when he drags an
+  -- item to a «+» or a group's name: the item is picked up here.
+  btn:HookScript("OnDragStart", function(b)
+    if ns.ModDown() and not CursorHasItem() then C_Container.PickupContainerItem(holderOf[b]:GetID(), b:GetID()) end
+  end)
   holder:Hide()
   table.insert(self.pool, holder)
   return holder
@@ -235,6 +241,16 @@ function W:GetLabel(i)
   b.arrow:SetPoint("LEFT", b.text, "RIGHT", 3, 0)
   b.arrow:SetVertexColor(0.5, 0.41, 0.29)
   b.arrow:Hide()
+  -- «Shelves»: the same button is the name tag of a group (W:Draw), cut to the width it is given
+  b.back = b:CreateTexture(nil, "BACKGROUND")
+  b.back:SetColorTexture(0, 0, 0, 0.85)
+  b.back:SetPoint("TOPLEFT", 0, 0)
+  b.back:SetPoint("BOTTOMRIGHT", 0, 3)
+  b.back:Hide()
+  b.tagText = St.Text(b, St.FONT_SMALL, St.GOLD)
+  b.tagText:SetPoint("TOPLEFT", 3, -2)
+  b.tagText:SetJustifyH("LEFT")
+  b.tagText:SetWordWrap(false)
   b:SetScript("OnReceiveDrag", function(lbl) self:DropOnGroup(lbl.group) end)
   b:RegisterForDrag("LeftButton")
   b:SetScript("OnDragStart", function(lbl) self:StartOrderDrag("group", lbl) end)
@@ -270,6 +286,26 @@ function W:GetHeader(i)
   h.arrow:SetPoint("RIGHT", h, "RIGHT", 0, 0)
   h.arrow:SetVertexColor(0.5, 0.41, 0.29)
   h.line:SetPoint("RIGHT", h.arrow, "LEFT", -8, 0)
+  -- «Shelves»: the header is the icon of its section (W:Draw) - the game's art or the first letters of the
+  -- name, the number of items while collapsed, a line down the side of a shelf of several rows
+  h.icon = h:CreateTexture(nil, "ARTWORK")
+  h.icon:SetPoint("CENTER")
+  h.letters = St.Text(h, St.FONT, St.LABEL)
+  h.letters:SetPoint("CENTER")
+  h.count = h:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+  h.count:SetPoint("BOTTOMRIGHT", -1, 1)
+  h.rail = h:CreateTexture(nil, "ARTWORK")
+  h.rail:SetColorTexture(St.LINE[1], St.LINE[2], St.LINE[3], 1)
+  h.rail:SetWidth(2)
+  h.rail:SetPoint("TOP", h, "BOTTOM", 0, -3)
+  h:SetScript("OnEnter", function(hdr)
+    -- the icon is all there is of the section's name, so it says it without the key
+    if not (self.lay and self.lay.shelves and hdr.sec) then return end
+    GameTooltip:SetOwner(hdr, "ANCHOR_RIGHT")
+    GameTooltip:SetText(G.SectionName(hdr.sec.id) .. " (" .. (hdr.n or 0) .. ")", 1, 0.82, 0)
+    GameTooltip:Show()
+  end)
+  h:SetScript("OnLeave", function() GameTooltip:Hide() end)
   h:SetScript("OnClick", function(hdr, mouse) self:HeaderClick(hdr, mouse) end)
   h:SetScript("OnReceiveDrag", function(hdr) if hdr.sec and hdr.sec.single then self:DropOnGroup(hdr.sec.groups[1]) end end)
   h:RegisterForDrag("LeftButton")
@@ -280,15 +316,14 @@ function W:GetHeader(i)
 end
 
 ---------------------------------------------------------------- data
--- Width of a text in the font of group labels, or (head) of section headers.
-function W:Measure(text, head)
-  local key = head and "measureHeadFS" or "measureFS"
-  if not self[key] then
-    self[key] = St.Text(self.frame, head and St.FONT or St.FONT_SMALL)
-    self[key]:Hide()
+-- Width of a text in the font of group labels.
+function W:Measure(text)
+  if not self.measureFS then
+    self.measureFS = St.Text(self.frame, St.FONT_SMALL)
+    self.measureFS:Hide()
   end
-  self[key]:SetText(text)
-  return self[key]:GetStringWidth() or 0
+  self.measureFS:SetText(text)
+  return self.measureFS:GetStringWidth() or 0
 end
 
 -- A setting as this window has it (the bank may have its own columns, scale, strip and corner).
@@ -395,8 +430,7 @@ function W:Context()
     empties = self.empties,
     emptyEach = ns.Opt("emptyEach"),
     measure = function(t) return self:Measure(t) end,
-    measureHead = function(t) return self:Measure(t, true) end,
-    compact = ns.Opt("compact"),
+    view = ns.Opt("view"),
     cell = ns.Opt("cell"),
     cols = self:Opt("cols"),
     groupGap = ns.Opt("groupGap"),

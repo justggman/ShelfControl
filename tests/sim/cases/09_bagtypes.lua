@@ -233,13 +233,12 @@ test("with the key held the tooltip of the free cell names the bag and counts it
   Leave(normal)
 end)
 
-test("a window says nothing of its own under the pointer until the key is held: labels, reserve cells; a section header never does", function()
+test("a window says nothing of its own under the pointer until the key is held: labels, reserve cells; a section header never does, its icon in «Shelves» names the section", function()
   local bag = K.Reset()
   local label, header = K.Label(bag, "herbs"), K.Header(bag, "crafting")
   local reserve = K.Cell(bag, function(d) return d.kind == "reserve" end)
   assertNotNil(reserve)
-  assertNil(header:GetScript("OnEnter"))
-  for _, frame in ipairs({ label, reserve }) do
+  for _, frame in ipairs({ label, reserve, header }) do
     local lines = K.TooltipLines(function() Point(frame) end)
     assertEquals(0, #lines)
     assertFalse(GameTooltip:IsShown())
@@ -250,7 +249,17 @@ test("a window says nothing of its own under the pointer until the key is held: 
   assertEquals(ns.Groups.GroupName("herbs"), lines[1])
   assertEquals(2, #lines)                           -- its name and what it holds; no bank is open
   Leave(label)
-  lines = K.TooltipLines(function() Point(reserve) end)
-  assertEquals(0, #lines)
-  Leave(reserve)
+  for _, frame in ipairs({ reserve, header }) do
+    lines = K.TooltipLines(function() Point(frame) end)
+    assertEquals(0, #lines)
+    Leave(frame)
+  end
+  A_Admin.SetAltKeyDown(false)
+  ns.SetOpt("view", "shelves")
+  header = K.Header(bag, "crafting")
+  lines = K.TooltipLines(function() Point(header) end)
+  assertEquals(1, #lines)
+  assertTrue(lines[1]:find(ns.Groups.SectionName("crafting"), 1, true) == 1)
+  Leave(header)
+  assertFalse(GameTooltip:IsShown())
 end)

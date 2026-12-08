@@ -165,6 +165,8 @@ local function Letters(s, n)
   return s
 end
 
+ns.Letters = Letters
+
 local function CleanName(name)
   return Trim(Letters(Trim((name or ""):gsub("|", ""):gsub("[\r\n]", " ")), ns.NAME_MAX))
 end

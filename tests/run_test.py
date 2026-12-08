@@ -414,56 +414,61 @@ check("collapse: opening it again restores every cell", below == [(c.key, c.kind
 
 
 def drawn_boxes(layout):
-    """What a compact window draws: open groups, headers of collapsed sections, «Empty» cells."""
-    out = [(b.x, b.y, b.w, b.h, b.group) for b in llist(layout.blocks) if not b.section.collapsed]
-    out += [(s.x, s.y, s.headW, s.headH, s.id) for s in llist(layout.sections) if s.collapsed]
-    out += [(e.x, e.y, layout.g.cell, layout.g.cell, "empty") for e in llist(layout.empties)]
+    """What a window draws, as boxes: the open groups of the usual view, or in «Shelves» every drawn cell and
+    every section's icon; and the cells of the free slots."""
+    cell = layout.g.cell
+    if layout.shelves:
+        out = [(c.x, c.y, cell, cell, c.group) for c in llist(layout.cells) if Lay.IsDrawn(c)]
+        out += [(s.x, s.y, cell, cell, s.id) for s in llist(layout.sections)]
+    else:
+        out = [(b.x, b.y, b.w, b.h, b.group) for b in llist(layout.blocks) if not b.section.collapsed]
+    out += [(e.x, e.y, cell, cell, "empty") for e in llist(layout.empties)]
     return out
 
 
 def boxes_ok(layout):
     bx = drawn_boxes(layout)
-    inside = all(x >= 0 and x + w <= layout.g.width and y + h <= layout.height for x, y, w, h, _ in bx)
+    inside = all(x >= 0 and x + w <= layout.g.width and y >= 0 and y + h <= layout.height for x, y, w, h, _ in bx)
     clash = [(a[4], b[4]) for i, a in enumerate(bx) for b in bx[i + 1:]
              if a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]]
     return inside and not clash, clash[:3]
 
 
-cmp = build(dict(compact=True, measureHead=MEASURE))
-ok, clash = boxes_ok(cmp)
-check("compact: groups, headers and «Empty» fit the width and do not overlap", ok, str(clash))
-ccells = llist(cmp.cells)
-check("compact: no two cells overlap", not any(Lay.Overlaps(cmp, a, b) for i, a in enumerate(ccells) for b in ccells[i + 1:]))
-check("compact: every stack is shown once, in the same groups",
-      sorted((c.key, c.group) for c in ccells if c.kind == "slot") == sorted((c.key, c.group) for c in llist(build().cells) if c.kind == "slot"))
-csecs = llist(cmp.sections)
-cblocks = llist(cmp.blocks)
-firsts = [next(b for b in cblocks if same(b.section, s)) for s in csecs]
-
-
-def band_free(s):
-    """No group reaches into the line of this section's header."""
-    return not any(b.y < s.y + s.headH and s.y < b.y + b.h for b in cblocks if not b.section.collapsed)
-
-
-check("compact: an open section's header stands above its first group, in a band that holds no group",
-      all(s.x == b.x and s.y + s.headH <= b.y and band_free(s) for s, b in zip(csecs, firsts)))
-bands = {}
-for s in csecs:
-    bands.setdefault(s.y, []).append(s)
-check("compact: the headers of one band stand side by side, the last one reaches the right edge",
-      all(a.x + a.headW <= b.x for row in bands.values() for a, b in zip(row, row[1:]))
-      and all(abs(row[-1].x + row[-1].headW - cmp.g.width) < 0.01 for row in bands.values()))
-check("compact: a section goes on in the row of the one before it, and the window is lower",
-      any(s.x > 0 for s in csecs) and cmp.height < build().height, f"{cmp.height} vs {build().height}")
-before = positions(cmp)
-Lay.Reflow(cmp, ltable(lua, {csecs[1].id: True, csecs[2].id: True}))
-ok, clash = boxes_ok(cmp)
-check("compact: collapsed sections share a line of their own from the left edge, the next one starts below, nothing overlaps",
-      ok and band_free(csecs[1]) and (csecs[1].x, csecs[2].x, csecs[2].y) == (0, csecs[1].headW + cmp.gap, csecs[1].y)
-      and csecs[3].x == 0 and csecs[3].y > csecs[1].y, str(clash))
-Lay.Reflow(cmp, ltable(lua, {}))
-check("compact: opening it again restores every cell", positions(cmp) == before)
+usual = build()
+shv = build(dict(view="shelves"))
+ok, clash = boxes_ok(shv)
+check("shelves: icons, cells and free slots fit the width and do not overlap", ok, str(clash))
+scells = llist(shv.cells)
+check("shelves: every stack is shown once, in the same groups",
+      sorted((c.key, c.group) for c in scells if c.kind == "slot") == sorted((c.key, c.group) for c in llist(usual.cells) if c.kind == "slot"))
+ssecs = llist(shv.sections)
+check("shelves: the left column holds only the sections' icons, each at the first row of its shelf",
+      shv.g.rail == shv.g.step and all(c.x >= shv.g.rail for c in scells)
+      and all(s.x == 0 and s.y == min(c.y for c in scells if same(c.block.section, s)) for s in ssecs))
+check("shelves: every section starts a row of its own, under the one before it",
+      all(b.y >= a.y + a.bodyH + Lay.SHELF_GAP for a, b in zip(ssecs, ssecs[1:])))
+check("shelves: no group has a label; the window is one column wider than the usual view and lower",
+      not any(b.label for b in llist(shv.blocks)) and shv.g.width == usual.g.width + shv.g.step and shv.height < usual.height,
+      f"{shv.height} vs {usual.height}")
+before = positions(shv)
+Lay.Reflow(shv, ltable(lua, {ssecs[1].id: True, ssecs[2].id: True}))
+ok, clash = boxes_ok(shv)
+last = llist(shv.empties)[-1]
+check("shelves: collapsed sections are icons in the bottom row from the left edge, the free slots end that row, "
+      "nothing overlaps",
+      ok and (ssecs[1].x, ssecs[1].y, ssecs[2].x, ssecs[2].y) == (0, shv.emptyY, shv.g.step, shv.emptyY)
+      and (last.x + shv.g.cell, last.y) == (shv.g.width, shv.emptyY)
+      and all(s.y + s.bodyH + Lay.SHELF_GAP <= shv.emptyY for s in ssecs if not s.collapsed), str(clash))
+Lay.Reflow(shv, ltable(lua, {}))
+check("shelves: opening them again restores every cell", positions(shv) == before)
+Lay.Reflow(shv, ltable(lua, {s.id: True for s in ssecs}))
+ok, clash = boxes_ok(shv)
+check("shelves: with every section collapsed the window is its bottom row", ok and shv.emptyY == 0 and shv.height == shv.g.cell,
+      f"{shv.height} {clash}")
+each = build(dict(view="shelves", emptyEach=True, collapsed={ssecs[0].id: True}))
+ok, clash = boxes_ok(each)
+check("shelves: free slots that do not fit the bottom row beside the icons start under them, from the left edge",
+      ok and min((e.y, e.x) for e in llist(each.empties)) == (each.emptyY + each.g.step, 0), str(clash))
 
 
 def spares_ok(layout):
@@ -491,8 +496,9 @@ def spares_ok(layout):
     for b in llist(layout.blocks):
         own = [c for c in cs if same(c.block, b)]
         if own and not any(c.kind == "reserve" for c in own):
-            x = own[-1].x + step
-            alone = not any(g != b.group and x < bx + bw and b.y < by + bh and by < b.y + b.h for bx, by, bw, bh, g in boxes)
+            x, y = own[-1].x + step, own[-1].y
+            alone = not any(g != b.group and x < bx + bw and bx < x + cell and y < by + bh and by < y + cell
+                            for bx, by, bw, bh, g in boxes)
             if x + cell <= width and alone and not any(s.group == b.group for s in sp):
                 bad.append((b.group, "has room and no place"))
     blocks = sum(1 for b in llist(layout.blocks) if any(same(c.block, b) for c in cs))
@@ -501,11 +507,11 @@ def spares_ok(layout):
 
 ok, why = spares_ok(build(dict(reserve=False)))
 check("spares: reserve off - a place for «+» after a group only where a whole cell is free, nothing moves", ok, why)
-cmpr = build(dict(reserve=False, compact=True, measureHead=MEASURE))
-ok, why = spares_ok(cmpr)
-Lay.Reflow(cmpr, ltable(lua, {llist(cmpr.sections)[0].id: True}))
-ok2, why2 = spares_ok(cmpr)
-check("spares: the same in the compact layout, also beside a collapsed section", ok and ok2, why if not ok else why2)
+shr = build(dict(reserve=False, view="shelves"))
+ok, why = spares_ok(shr)
+Lay.Reflow(shr, ltable(lua, {llist(shr.sections)[0].id: True}))
+ok2, why2 = spares_ok(shr)
+check("spares: the same in «Shelves», also with a collapsed section", ok and ok2, why if not ok else why2)
 
 # ------------------------------------------------------------------ 3. store (pure)
 cdb = ltable(lua, dict(pins={}))
@@ -548,7 +554,7 @@ db = g.ShelfControlDB
 check("saved data: what 0.2.0 kept under «profTint» is the tint switch now",
       db.settings.profTint is None and db.settings.bagTint is False and ns.Opt("bagTint") is False)
 check("saved data: a window place kept by 0.2.0 is dropped, with its list of unlocked windows",
-      db.version == 4 and list(db.pos.items()) == [] and db.unlocked is None)
+      db.version == 5 and list(db.pos.items()) == [] and db.unlocked is None)
 check("settings: a number outside its limits is brought inside", ns.Opt("cols") == 20 and ns.Opt("cell") == 28)
 g.ShelfControlDB = ltable(lua, dict(version=3, settings=dict(collapse=False), collapsed=dict(bag=dict(quest=True)),
                                   folded=dict(bag=dict(potions=True))))
@@ -573,6 +579,16 @@ check("saved data: until 0.5.0 a group kept the item types ticked in it - each t
       and was.groupFilters.potions is None and was.groupFilters.food.types is None
       and llist(was.groupFilters.food.words) == ["y"]
       and G.TypeGroup("0:7") == "u1" and G.TypeGroup("0:8") == "potions")
+g.ShelfControlDB = ltable(lua, dict(version=4, settings=dict(compact=True),
+                                  profiles=dict(p1=dict(name="A", settings=dict(compact=True)),
+                                                p2=dict(name="B", settings=dict(compact=False)))))
+ns.InitDB()
+was = g.ShelfControlDB
+check("saved data: until 0.10.0 the second view was the switch «compact» - one that was on is the view «Shelves» now, "
+      "in a profile too; one that was off leaves the usual view",
+      was.settings.compact is None and was.settings.view == "shelves" and ns.Opt("view") == "shelves"
+      and was.profiles.p1.settings.compact is None and was.profiles.p1.settings.view == "shelves"
+      and was.profiles.p2.settings.compact is None and was.profiles.p2.settings.view is None)
 g.ShelfControlDB = ltable(lua, dict(version=4, settings=dict(cols=14, language="ruRU"), rules={5: "vendor"}, pos=dict(bag=dict(x=1)),
                                   profiles=dict(p1=dict(name="Raid", settings=dict(cols=8, conditionGroups=dict(junk="misc")),
                                                         rules={5: "gear"}),

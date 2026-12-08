@@ -41,8 +41,14 @@
   were confirmed on 2026-12-08, over "Sync with the bag's settings").
 - Inside a settings tab the order is by weight, not by kind of control: a block that changes more of the bag
   stands above one that changes less, and so do the rows inside a block. "Appearance" opens with the layout
-  (the compact layout first), the colours of special bags are its last block. The tabs themselves stay "Bag"
+  (the bag view first), the colours of special bags are its last block. The tabs themselves stay "Bag"
   and "Appearance": moving the small things to a tab "More" was rejected on 2026-12-08.
+- The bag has two views, one setting ("Bag view", key `view`) for the bag and the bank: "Standard"
+  (`headers`) and "Shelves" (`shelves`). The maintainer asked for shelves as a second view on 2026-12-08,
+  after rejecting the compact layout and a plain grid; the names of the views and the details of "Shelves"
+  (the icon column, no folding of groups, names on tags only under the key) were chosen by an agent and
+  wait for his look in the game. Every setting works in both views; one that only a single view needs
+  stays on its page and goes idle with a hint in the other.
 - Special bags keep a colour per bag type (confirmed 2026-12-08).
 - A section dragged onto a group's row in the settings stands next to that group's section (confirmed
   2026-12-08).

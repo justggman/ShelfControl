@@ -36,7 +36,7 @@ description too: `Settings\Pages.lua` draws nothing and does not know what draws
 - `Logic\Groups.lua` — the groups, the sections, the rule that gives an item its group (`G.GroupOf`,
   `G.BaseGroup`), the player's own groups, filters and names (`G.Configure`), the order inside a group.
 - `Logic\Layout.lua` — where every cell goes: `Build` at opening, `Reconcile` while open, `Reflow` when a
-  section collapses.
+  section collapses. Both views are laid out here (`ctx.view`; `lay.shelves` for the view "Shelves").
 - `Logic\Store.lua` — the pinned strip, the slot a moved item goes to.
 - `Game\Scan.lua` — the content of a set of bags (`C_Container`, `C_Item`), the bag types.
 - `UI\Style.lua` — the themes (`ns.RegisterTheme`, `ns.UseTheme`) and the drawing with the one in use:

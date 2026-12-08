@@ -32,7 +32,8 @@ ns.DEFAULTS = {
   footerMoney = true,   -- money in the footer
   merge = true,         -- stacks of one item are one cell (never while things are handed over: Features\Stacks.lua)
   emptyEach = false,    -- every free slot is a cell of its own instead of one cell with their number
-  compact = false,      -- no header rows: sections and groups flow in rows one after another (Logic\Layout.lua)
+  view = "headers",     -- "headers": a header row per section, a label per group; "shelves": a section is
+                        -- a shelf behind its icon, with no rows of text (Logic\Layout.lua)
   bankSame = true,      -- the bank has the bag's settings; off: its own (ns.PER_WINDOW)
   cols = 11,
   scale = 1,            -- the game's own scale: this bag shows everything at once, and enlarged it may be
@@ -58,7 +59,7 @@ ns.CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
 -- The settings of the account, whatever the profile.
 local ACCOUNT = { language = true, theme = true }
 
-local DB_VERSION = 4
+local DB_VERSION = 5
 function ns.InitDB()
   local db = ShelfControlDB
   if type(db) ~= "table" then db = {} end
@@ -74,6 +75,12 @@ function ns.InitDB()
   db.collapsed = type(db.collapsed) == "table" and db.collapsed or {}
   db.folded = type(db.folded) == "table" and db.folded or {}
   db.settings = type(db.settings) == "table" and db.settings or {}
+  -- until 0.10.0 the second view was the switch «compact»
+  local function View(s)
+    if s.compact then s.view = "shelves" end
+    s.compact = nil
+  end
+  View(db.settings)
   -- 0.2.0 called the tint of bags of another type «profTint»
   if db.settings.profTint ~= nil then db.settings.bagTint, db.settings.profTint = db.settings.profTint, nil end
   -- 0.3.0 had a switch «collapse»: off, nothing was shown folded whatever was kept. A click folds always
@@ -105,6 +112,7 @@ function ns.InitDB()
       db.profiles[id] = nil
     else
       p.settings = type(p.settings) == "table" and p.settings or {}
+      View(p.settings)
       p.rules = type(p.rules) == "table" and p.rules or {}
     end
   end

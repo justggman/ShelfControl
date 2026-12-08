@@ -5,6 +5,13 @@ local L, G, St, T = ns.Layout, ns.Groups, ns.Style, ns.L
 local W = ns.Window
 local PAD, TOP, TOOLBAR, FOOTER_H = W.PAD, W.TOP, W.TOOLBAR, W.FOOTER_H
 
+-- «Shelves»: the game's own bag icons stand for the built-in sections. A section the player made, or one
+-- whose art this client lacks, shows the first letters of its name instead.
+local SHELF_ICONS = {
+  consumables = "bags-icon-consumables", quest = "bags-icon-questitem", crafting = "bags-icon-profession-goods",
+  class = "bags-icon-reagents", sell = "bags-icon-junk", other = "bags-icon-multiple",
+}
+
 ---------------------------------------------------------------- drawing (out of combat)
 function W:Draw()
   local lay = self.lay
@@ -15,7 +22,8 @@ function W:Draw()
   -- only the ones left over are hidden at the end (hiding a button under the cursor would break a drag).
   for _, h in ipairs(self.pool) do h.cell = nil end
   for _, c in ipairs(self.cells) do c.data = nil end
-  local nPool, nCell, nLabel, nHeader = 0, 0, 0, 0
+  local nPool, nCell, nLabel, nHeader, nLine = 0, 0, 0, 0, 0
+  local shelves = lay.shelves
 
   local function PlaceHolder(cell, parent)
     nPool = nPool + 1
@@ -59,17 +67,39 @@ function W:Draw()
       PlaceCell(cell, parent, cell.x, cell.y)
     end
   end
-  local function PlaceLabel(blk, text, x, y, width)
+  -- tag: «Shelves» have no labels, so the name of a group is a tag over its first cells, there only while
+  -- the player's key is held (W:PaintSpare)
+  local function PlaceLabel(blk, text, x, y, width, tag)
     nLabel = nLabel + 1
     local b = self:GetLabel(nLabel)
-    b.group, b.block = blk and blk.group or nil, blk
-    b.text:SetText(text)
+    b.group, b.block, b.tag = blk and blk.group or nil, blk, tag
+    b.text:SetText(tag and "" or text)
+    b.tagText:SetText(tag and text or "")
+    b.tagText:SetWidth(math.max(1, width - 6))
+    b.back:SetShown(tag == true)
     b.arrow:SetShown(blk ~= nil and blk.folded)
     b:SetAlpha(1)
     b:SetWidth(width)
+    -- a tag lies over the item buttons (PlaceHolder: the overlay of a button is 8 levels up)
+    b:SetFrameLevel(content:GetFrameLevel() + (tag and 10 or 1))
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
-    b:Show()
+    b:SetShown(not tag or ns.ModDown())
+  end
+  -- «Shelves»: a thin line in the middle of the gap above a shelf
+  local function PlaceLine(y)
+    nLine = nLine + 1
+    local t = self.shelfLines[nLine]
+    if not t then
+      t = content:CreateTexture(nil, "ARTWORK")
+      t:SetColorTexture(St.LINE[1], St.LINE[2], St.LINE[3], 0.55)
+      t:SetHeight(1)
+      self.shelfLines[nLine] = t
+    end
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(y - (L.SHELF_GAP + 1) / 2))
+    t:SetWidth(g.width)
+    t:Show()
   end
 
   -- «Pinned»
@@ -87,29 +117,54 @@ function W:Draw()
     local hdr = self:GetHeader(nHeader)
     hdr.sec = sec
     hdr:ClearAllPoints()
-    if lay.compact then
-      -- over the section's groups in the row where it starts; a collapsed one is as wide as its text
-      hdr:SetSize(sec.headW, sec.headH)
+    local art = false
+    if shelves then
+      -- the icon of the section: at the left of its shelf, or in the bottom row while it is collapsed
+      hdr:SetSize(g.cell, g.cell)
       hdr:SetPoint("TOPLEFT", content, "TOPLEFT", sec.x, -sec.y)
+      local atlas = SHELF_ICONS[sec.id]
+      art = atlas ~= nil and St.HasAtlas(atlas)
+      if art then hdr.icon:SetAtlas(atlas) end
+      hdr.icon:SetSize(g.cell - 3, g.cell - 3)
+      hdr.letters:SetText(art and "" or ns.Letters(G.SectionName(sec.id), 2))
+      St.NumberFont(hdr.count, countSize)
+      hdr.rail:SetHeight(math.max(1, sec.bodyH - g.cell - 3))
+      if not sec.collapsed and sec.y > 0 then PlaceLine(sec.y) end
     else
       hdr:SetSize(g.width, L.HEADER_H)
       hdr:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -sec.y)
+      hdr.arrow:SetRotation(sec.collapsed and 0 or -math.pi / 2)
     end
-    -- compact: no line on a collapsed section, nor where it would be a stub between the text and the arrow
-    hdr.line:SetShown(not lay.compact or (not sec.collapsed and sec.headW - sec.headMin >= 50))
-    hdr.arrow:SetRotation(sec.collapsed and 0 or -math.pi / 2)
+    hdr.text:SetShown(not shelves); hdr.line:SetShown(not shelves); hdr.arrow:SetShown(not shelves)
+    hdr.icon:SetShown(art)
+    hdr.letters:SetShown(shelves and not art)
+    hdr.count:SetShown(shelves and sec.collapsed)
+    hdr.rail:SetShown(shelves and not sec.collapsed and sec.bodyH > g.cell)
     hdr:Show()
   end
-  for _, blk in ipairs(lay.blocks) do
-    if not blk.section.collapsed and blk.label then PlaceLabel(blk, blk.label, blk.x, blk.y, blk.w) end
+  for i, blk in ipairs(lay.blocks) do
+    if not blk.section.collapsed then
+      if blk.label then
+        PlaceLabel(blk, blk.label, blk.x, blk.y, blk.w)
+      elseif shelves then
+        -- a name longer than its group runs on over the gap, up to the next group of the row or the edge
+        local name, nxt = G.GroupName(blk.group), lay.blocks[i + 1]
+        local room = (nxt and nxt.section == blk.section and nxt.y == blk.y and nxt.x or g.width + 2) - blk.x - 2
+        PlaceLabel(blk, name, blk.x, math.max(0, blk.y - 6), math.min(self:Measure(name) + 8, math.max(room, g.cell - 2)), true)
+      end
+    end
   end
   for _, cell in ipairs(lay.cells) do
     cell.holder, cell.plain = nil, nil
     if L.IsDrawn(cell) then Place(cell, content) end
   end
 
-  -- «Empty»
-  PlaceLabel(nil, T.EMPTY, lay.emptyX, lay.emptyY, 120)
+  -- «Empty»: in «Shelves» the counters need no name, they end the bottom row
+  if shelves then
+    if lay.emptyY > 0 then PlaceLine(lay.emptyY) end
+  else
+    PlaceLabel(nil, T.EMPTY, lay.emptyX, lay.emptyY, 120)
+  end
   for _, e in ipairs(lay.empties) do PlaceCell(e, content, e.x, e.y) end
   -- with no reserve cells: the «+» that the player's key shows after a group (W:PaintSpare)
   if not ns.Opt("reserve") then
@@ -125,12 +180,13 @@ function W:Draw()
   self.emptyLine:ClearAllPoints()
   self.emptyLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(lay.emptyY - 8))
   self.emptyLine:SetWidth(g.width)
-  self.emptyLine:SetShown(not lay.compact)
+  self.emptyLine:SetShown(not shelves)
 
   for i = nPool + 1, #self.pool do self.pool[i]:Hide() end
   for i = nCell + 1, #self.cells do self.cells[i]:Hide() end
-  for i = nLabel + 1, #self.labels do self.labels[i]:Hide() end
+  for i = nLabel + 1, #self.labels do self.labels[i].tag = nil; self.labels[i]:Hide() end
   for i = nHeader + 1, #self.headers do self.headers[i]:Hide() end
+  for i = nLine + 1, #self.shelfLines do self.shelfLines[i]:Hide() end
 
   content:SetSize(g.width, lay.height)
   self:Resize()
@@ -279,7 +335,9 @@ function W:Paint()
   end
   for _, h in ipairs(self.headers) do
     if h:IsShown() and h.sec then
-      h.text:SetText(G.SectionName(h.sec.id) .. " (" .. (nSection[h.sec] or 0) .. ")")
+      h.n = nSection[h.sec] or 0
+      h.text:SetText(G.SectionName(h.sec.id) .. " (" .. h.n .. ")")
+      h.count:SetText(h.n)
       h:SetAlpha((not searching or hitSection[h.sec]) and 1 or 0.35)
     end
   end
@@ -310,7 +368,8 @@ end
 
 -- Where a dropped item moves to a group, shown while the player's key is held: the name on every group label
 -- (and on the header of a section of one group) turns gold, and the «+» stands after a group that has no
--- reserve cell. Only plain frames are shown and hidden, so this runs in combat too.
+-- reserve cell; in «Shelves» the name of every group shows as a tag. Only plain frames are shown and
+-- hidden, so this runs in combat too.
 function W:PaintSpare()
   local on = ns.ModDown()
   for _, c in ipairs(self.cells) do
@@ -320,6 +379,7 @@ function W:PaintSpare()
     end
   end
   for _, b in ipairs(self.labels) do
+    if b.tag then b:SetShown(on) end
     local c = on and b.group and St.GOLD or St.LABEL_SMALL
     b.text:SetTextColor(c[1], c[2], c[3])
   end
