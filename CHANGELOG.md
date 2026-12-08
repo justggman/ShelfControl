@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2
+
+- An item carried between the bank and the bags is put into the window it is let go over, in its own group, wherever that is: a group's name, a «+», a cell with another item, the space between. Before, a drop on a name or a «+» asked about moving the item to that group and left it where it was, and a drop on a cell with another item swapped the two. Let go over a stack of the same item it goes onto that stack, as in the game. A part of a stack (Shift-click) goes the same way.
+- The question about moving an item to another group says what each answer does. After «All like it» the chat says what moved and where in the settings it is taken back.
+
 ## 0.10.1
 
 - New setting for the view «Shelves»: Settings → Appearance → «A collapsed shelf stays in place». On: a collapsed section keeps its place as a row one cell high, with its icon and the number of its items. Off, as before: its icon goes to the bottom row.
