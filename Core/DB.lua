@@ -34,6 +34,8 @@ ns.DEFAULTS = {
   emptyEach = false,    -- every free slot is a cell of its own instead of one cell with their number
   view = "headers",     -- "headers": a header row per section, a label per group; "shelves": a section is
                         -- a shelf behind its icon, with no rows of text (Logic\Layout.lua)
+  shelfStays = false,   -- «Shelves»: a collapsed section keeps its place, one cell high; off: its icon goes
+                        -- to the bottom row
   bankSame = true,      -- the bank has the bag's settings; off: its own (ns.PER_WINDOW)
   cols = 11,
   scale = 1,            -- the game's own scale: this bag shows everything at once, and enlarged it may be

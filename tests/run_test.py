@@ -465,6 +465,19 @@ Lay.Reflow(shv, ltable(lua, {s.id: True for s in ssecs}))
 ok, clash = boxes_ok(shv)
 check("shelves: with every section collapsed the window is its bottom row", ok and shv.emptyY == 0 and shv.height == shv.g.cell,
       f"{shv.height} {clash}")
+stay = build(dict(view="shelves", shelfStays=True))
+tsecs, before = llist(stay.sections), positions(stay)
+Lay.Reflow(stay, ltable(lua, {tsecs[1].id: True}))
+ok, clash = boxes_ok(stay)
+check("shelves: with «A collapsed shelf stays in place» a collapsed section keeps its place as a row of one cell, "
+      "the shelves below move up to it, the bottom row holds only the free slots",
+      ok and (tsecs[1].x, tsecs[1].y) == (0, tsecs[0].y + tsecs[0].bodyH + Lay.SHELF_GAP)
+      and tsecs[2].y == tsecs[1].y + stay.g.cell + Lay.SHELF_GAP
+      and all(e.y == stay.emptyY for e in llist(stay.empties)) and stay.emptyY > tsecs[-1].y, str(clash))
+Lay.Reflow(stay, ltable(lua, {}))
+check("shelves: opening it again restores every cell there too", positions(stay) == before)
+check("shelves: the strip «Pinned» starts after the rail and has the columns of a shelf; in the usual view after its label",
+      (shv.g.pinX, shv.g.pinCols) == (shv.g.rail, shv.g.cols) and usual.g.pinX == Lay.PIN_LABEL_W)
 each = build(dict(view="shelves", emptyEach=True, collapsed={ssecs[0].id: True}))
 ok, clash = boxes_ok(each)
 check("shelves: free slots that do not fit the bottom row beside the icons start under them, from the left edge",

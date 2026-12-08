@@ -33,8 +33,10 @@ function L.Geometry(cell, cols, shelves)
   local step = cell + L.GAP
   local rail = shelves and step or 0
   local width = rail + cols * step - L.GAP
-  return { cell = cell, step = step, cols = cols, width = width, rail = rail,
-           pinCols = math.max(1, math.floor((width - L.PIN_LABEL_W + L.GAP) / step)) }
+  -- the strip «Pinned» starts after its label; in «Shelves» after its icon in the rail, as a shelf does
+  local pinX = shelves and rail or L.PIN_LABEL_W
+  return { cell = cell, step = step, cols = cols, width = width, rail = rail, pinX = pinX,
+           pinCols = math.max(1, math.floor((width - pinX + L.GAP) / step)) }
 end
 
 -- Size of a small group: how many cells it has in a row, and its width in px - its cells (with the
@@ -84,8 +86,9 @@ local function Count(u) return u.total or u.count or 0 end
 --                 its icon in the rail at their left; its groups stand in those rows one after another, a
 --                 gap between two of them. A collapsed section is its icon in the bottom row, next to the
 --                 free slots (L.PlaceEmpties). Anything else: the usual view with headers and labels.
+--   shelfStays    «Shelves»: a collapsed section keeps its place as a row of one cell with its icon
 --   sectionOrder, groupOrder   orders of ids (default: G.AllSections(), G.AllGroups())
--- Returns lay = { g, pins, sections, blocks, cells, empties, height, unplaced, shelves }.
+-- Returns lay = { g, pins, sections, blocks, cells, empties, height, unplaced, shelves, stays }.
 function L.Build(units, ctx)
   ctx = ctx or {}
   local shelves = ctx.view == "shelves"
@@ -95,7 +98,8 @@ function L.Build(units, ctx)
   local reserve = ctx.reserve ~= false
   local gap = ctx.groupGap or L.BLOCK_GAP
   local rowGap = shelves and L.GAP or L.RowGap(gap)
-  local lay = { g = g, pins = {}, sections = {}, blocks = {}, cells = {}, empties = {}, unplaced = {}, shelves = shelves }
+  local lay = { g = g, pins = {}, sections = {}, blocks = {}, cells = {}, empties = {}, unplaced = {}, shelves = shelves,
+                stays = shelves and ctx.shelfStays or false }
 
   -- «Pinned»: the player's order, stacks of one item by slot order.
   local pinned = {}
@@ -216,8 +220,8 @@ end
 -- slots change, it only makes the window taller or shorter. With no free slot at all there is nothing to
 -- draw one by one, so the cells with the number «0» stay.
 -- «Shelves»: the bottom row has no label. The icons of the collapsed sections stand in it from the left
--- edge (sec.x, sec.y) and the free slots at its right end; when both do not fit one row, the free slots
--- start under the icons, from the left.
+-- edge (sec.x, sec.y), unless they keep their places (lay.stays), and the free slots at its right end;
+-- when both do not fit one row, the free slots start under the icons, from the left.
 function L.PlaceEmpties(lay, empties, each)
   local g = lay.g
   lay.emptySrc, lay.emptyEach = empties, each
@@ -240,7 +244,7 @@ function L.PlaceEmpties(lay, empties, each)
     k = g.cols + 1
     local icons = 0
     for _, sec in ipairs(lay.sections) do
-      if sec.collapsed then
+      if sec.collapsed and not lay.stays then
         sec.x, sec.y = (icons % k) * g.step, lay.emptyY + math.floor(icons / k) * g.step
         icons = icons + 1
       end
@@ -270,10 +274,11 @@ function L.Reflow(lay, collapsed)
     sec.collapsed = collapsed and collapsed[sec.id] or false
     local bodyY = y
     if lay.shelves then
-      -- a collapsed shelf leaves the stack: L.PlaceEmpties puts its icon into the bottom row
-      if not sec.collapsed then
+      -- a collapsed shelf leaves the stack: L.PlaceEmpties puts its icon into the bottom row. Or, where the
+      -- player chose so (lay.stays), it keeps its place as a row of one cell with only its icon
+      if not sec.collapsed or lay.stays then
         sec.x, sec.y = 0, y
-        y = y + sec.bodyH + L.SHELF_GAP
+        y = y + (sec.collapsed and lay.g.cell or sec.bodyH) + L.SHELF_GAP
       end
     else
       y = y + L.SECTION_TOP

@@ -63,15 +63,43 @@ function W.New(opts)
   -- «Pinned»: label and the strip (the strip is a drop target for pinning).
   local pins = CreateFrame("Button", nil, f)
   self.pinsFrame = pins
-  pins:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + L.PIN_LABEL_W, -(TOP + TOOLBAR + 6))
   pins:SetSize(100, 36)
   pins:RegisterForClicks("LeftButtonUp")
   pins:SetScript("OnReceiveDrag", function() self:DropOnPins() end)
   pins:SetScript("OnClick", function() self:DropOnPins() end)
   self:Draggable(pins)
   local pinLabel = St.Text(pins, St.FONT_SMALL, St.LABEL_SMALL)
+  self.pinLabel = pinLabel
   pinLabel:SetPoint("TOPLEFT", pins, "TOPLEFT", -L.PIN_LABEL_W, -12)
   pinLabel:SetText(T.PINNED)
+  -- «Shelves»: the strip is a shelf too, its name is an icon in the rail (W:Draw) that says it without the key
+  local pinIcon = CreateFrame("Button", nil, pins)
+  self.pinIcon = pinIcon
+  pinIcon:SetPoint("TOPRIGHT", pins, "TOPLEFT", -L.GAP, 0)
+  -- the pin stands in a ring on a dark round ground, as the art of the sections' icons does
+  pinIcon.fill = pinIcon:CreateTexture(nil, "BACKGROUND")
+  pinIcon.fill:SetPoint("CENTER")
+  pinIcon.fill:SetColorTexture(0, 0, 0, 1)
+  local pinMask = pinIcon:CreateMaskTexture()
+  pinMask:SetAllPoints(pinIcon.fill)
+  pinMask:SetTexture(St.ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  pinIcon.fill:AddMaskTexture(pinMask)
+  pinIcon.ring = pinIcon:CreateTexture(nil, "BORDER")
+  pinIcon.ring:SetPoint("CENTER")
+  pinIcon.icon = pinIcon:CreateTexture(nil, "ARTWORK")
+  pinIcon.icon:SetPoint("CENTER")
+  pinIcon.letters = St.Text(pinIcon, St.FONT, St.LABEL)
+  pinIcon.letters:SetPoint("CENTER")
+  pinIcon:RegisterForClicks("LeftButtonUp")
+  pinIcon:SetScript("OnReceiveDrag", function() self:DropOnPins() end)
+  pinIcon:SetScript("OnClick", function() self:DropOnPins() end)
+  pinIcon:SetScript("OnEnter", function(icon)
+    GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
+    GameTooltip:SetText(T.PINNED, 1, 0.82, 0)
+    GameTooltip:Show()
+  end)
+  pinIcon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  self:Draggable(pinIcon)
 
   -- The groups scroll inside the window when they do not fit the screen.
   local scroll = CreateFrame("ScrollFrame", nil, f)
@@ -431,6 +459,7 @@ function W:Context()
     emptyEach = ns.Opt("emptyEach"),
     measure = function(t) return self:Measure(t) end,
     view = ns.Opt("view"),
+    shelfStays = ns.Opt("shelfStays"),
     cell = ns.Opt("cell"),
     cols = self:Opt("cols"),
     groupGap = ns.Opt("groupGap"),

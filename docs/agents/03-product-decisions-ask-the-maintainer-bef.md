@@ -46,8 +46,11 @@
 - The bag has two views, one setting ("Bag view", key `view`) for the bag and the bank: "Standard"
   (`headers`) and "Shelves" (`shelves`). The maintainer asked for shelves as a second view on 2026-12-08,
   after rejecting the compact layout and a plain grid; the names of the views and the details of "Shelves"
-  (the icon column, no folding of groups, names on tags only under the key) were chosen by an agent and
-  wait for his look in the game. Every setting works in both views; one that only a single view needs
+  (the icon column, no folding of groups, names on tags only under the key) were chosen by an agent; he saw
+  them in the game the same day and kept them. A collapsed section goes to the bottom row, which he is fine
+  with; on his word a setting (`shelfStays`, off at first) keeps it in its place as a row one cell high.
+  The strip "Pinned" has a pin there for its name, in a ring like the sections' icons: he asked for art
+  of the game that does not stand out. Every setting works in both views; one that only a single view needs
   stays on its page and goes idle with a hint in the other.
 - Special bags keep a colour per bag type (confirmed 2026-12-08).
 - A section dragged onto a group's row in the settings stands next to that group's section (confirmed

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+
+- New setting for the view «Shelves»: Settings → Appearance → «A collapsed shelf stays in place». On: a collapsed section keeps its place as a row one cell high, with its icon and the number of its items. Off, as before: its icon goes to the bottom row.
+- In «Shelves» the strip «Pinned» has an icon like a shelf: a pin in a ring in place of the word. Its items stand in the same columns as the items of the shelves. Pointing at the icon names the strip; an item dropped on it is pinned.
+
 ## 0.10.0
 
 - New bag view «Shelves» in place of the compact layout. Settings → Appearance → «Bag view»: «Standard» (the bag as it was, chosen at first) or «Shelves». Who had the compact layout on gets «Shelves». The bank takes the same view.

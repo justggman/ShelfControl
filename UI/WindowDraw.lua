@@ -11,6 +11,10 @@ local SHELF_ICONS = {
   consumables = "bags-icon-consumables", quest = "bags-icon-questitem", crafting = "bags-icon-profession-goods",
   class = "bags-icon-reagents", sell = "bags-icon-junk", other = "bags-icon-multiple",
 }
+-- The strip «Pinned» is a shelf there too: a pin of the game's art, the first one this client has, in a ring
+-- of the game's art that looks like the one drawn into those bag icons.
+local PIN_ICONS = { "friendslist-recentallies-pin-yellow", "friends-icon-pinned" }
+local PIN_RING = "UI-HUD-UnitFrame-TotemFrame"
 
 ---------------------------------------------------------------- drawing (out of combat)
 function W:Draw()
@@ -105,8 +109,30 @@ function W:Draw()
   -- «Pinned»
   if self:PinsOn() then
     for _, cell in ipairs(lay.pins) do Place(cell, self.pinsFrame) end
-    self.pinsFrame:SetSize(g.width - L.PIN_LABEL_W, math.max(g.cell, lay.pinsHeight))
+    self.pinsFrame:ClearAllPoints()
+    self.pinsFrame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", PAD + g.pinX, -(TOP + TOOLBAR + 6))
+    self.pinsFrame:SetSize(g.width - g.pinX, math.max(g.cell, lay.pinsHeight))
     self.pinsFrame:Show()
+    self.pinLabel:SetShown(not shelves)
+    self.pinIcon:SetShown(shelves)
+    if shelves then
+      local icon, atlas = self.pinIcon, nil
+      for _, name in ipairs(PIN_ICONS) do
+        if not atlas and St.HasAtlas(name) then atlas = name end
+      end
+      -- the ring's art has no margin and a bag icon's has one: these shares of an icon's size make the circles equal
+      local size, ring = g.cell - 3, atlas ~= nil and St.HasAtlas(PIN_RING)
+      local pin = ring and size * 0.55 or g.cell - 9
+      icon:SetSize(g.cell, g.cell)
+      if atlas then icon.icon:SetAtlas(atlas) end
+      if ring then icon.ring:SetAtlas(PIN_RING) end
+      icon.ring:SetSize(size * 0.88, size * 0.88)
+      icon.fill:SetSize(size * 0.7, size * 0.7)
+      icon.icon:SetSize(pin, pin)
+      icon.ring:SetShown(ring); icon.fill:SetShown(ring)
+      icon.icon:SetShown(atlas ~= nil)
+      icon.letters:SetText(atlas and "" or ns.Letters(T.PINNED, 2))
+    end
   else
     self.pinsFrame:Hide()
   end
@@ -129,7 +155,7 @@ function W:Draw()
       hdr.letters:SetText(art and "" or ns.Letters(G.SectionName(sec.id), 2))
       St.NumberFont(hdr.count, countSize)
       hdr.rail:SetHeight(math.max(1, sec.bodyH - g.cell - 3))
-      if not sec.collapsed and sec.y > 0 then PlaceLine(sec.y) end
+      if (lay.stays or not sec.collapsed) and sec.y > 0 then PlaceLine(sec.y) end
     else
       hdr:SetSize(g.width, L.HEADER_H)
       hdr:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -sec.y)
