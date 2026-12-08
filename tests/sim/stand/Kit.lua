@@ -161,12 +161,14 @@ function K.Reset()
   A_Admin.SetInCombat(false)
   A_Admin.SetAltKeyDown(false)
   A_Admin.SetShiftKeyDown(false)
+  A_Admin.SetControlKeyDown(false)
   SC_SIM.EllesmereUI(false)
   ns.UseTheme(ns.DEFAULTS.theme)
   A_Admin.SetMouseOverFrame(nil)
   GameTooltip:Hide()
   if ShelfControlSettings and ShelfControlSettings:IsShown() then ShelfControlSettings:Hide() end
   if ns.bankOpen then A_Admin.FireEvent("BANKFRAME_CLOSED") end
+  A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Merchant)
   for _, f in ipairs({ TradeFrame, MailFrame, AuctionHouseFrame }) do
     if f and f:IsShown() then
       if HideUIPanel then HideUIPanel(f) end

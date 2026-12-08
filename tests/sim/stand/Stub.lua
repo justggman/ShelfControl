@@ -5,9 +5,10 @@
 -- SC_SIM is what the cases and scenes steer and read: new = { ["bag:slot"] = true } the slots the game
 -- calls new, removed = the ones the add-on or the game's button told the game to forget, chat and
 -- errors = what was written to the chat frame and to the red line at the top, used = the slots whose
--- item was used.
+-- item was used (away from a vendor), sold = the slots whose stack a vendor took, deaf = the server drops
+-- every sale.
 -- families = { [bag] = the bag family the game reports for it }: the fifth bag is the player's herb bag.
-SC_SIM = { new = {}, removed = {}, chat = {}, errors = {}, used = {}, families = {} }
+SC_SIM = { new = {}, removed = {}, chat = {}, errors = {}, used = {}, sold = {}, families = {} }
 
 -- on: the player has EllesmereUI - its font function (SC_SIM.EUI_FONT, not the game's number font), and
 -- the currencies he ticked in its bag for this character ({ [currency id] = place }), which is all the
@@ -63,12 +64,12 @@ function SC_SIM.Restore()
       if n < 19 and s.bag >= 1 then n = n + 1; content[BANK1][n] = { id = s.id, count = s.count } end
     end
   end
-  for _, list in ipairs({ SC_SIM.new, SC_SIM.removed, SC_SIM.used }) do
+  for _, list in ipairs({ SC_SIM.new, SC_SIM.removed, SC_SIM.used, SC_SIM.sold }) do
     for k in pairs(list) do list[k] = nil end
   end
   for bag in pairs(SC_SIM.families) do SC_SIM.families[bag] = nil end
   SC_SIM.families[Enum.BagIndex.ReagentBag] = 32
-  cursor, money = nil, 1234567
+  cursor, money, SC_SIM.deaf = nil, 1234567, nil
 end
 SC_SIM.Restore()
 
@@ -206,6 +207,17 @@ end
 C_Container.UseContainerItem = function(bag, slot)
   local s = content[bag] and content[bag][slot]
   if not s then return end
+  if MerchantFrame and MerchantFrame:IsShown() then
+    -- at a vendor: the stack is sold for its price; an item without one, a locked one, and any item
+    -- while the server is deaf (SC_SIM.deaf: it drops the request, as it does when too many come) stay
+    local price = DATA.items[s.id].sell or 0
+    local locked = cursor ~= nil and cursor.bag == bag and cursor.slot == slot
+    if price == 0 or locked or SC_SIM.deaf then return end
+    content[bag][slot] = nil
+    money = money + price * s.count
+    SC_SIM.sold[#SC_SIM.sold + 1] = bag .. ":" .. slot
+    return
+  end
   SC_SIM.used[#SC_SIM.used + 1] = bag .. ":" .. slot
 end
 

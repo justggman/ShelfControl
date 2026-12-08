@@ -28,7 +28,7 @@ _Screenshots will be added here._
 - **Free slots.** One "Empty" cell per kind of bag with the number of free slots, or a cell for every free slot if you prefer to see them all. Drop an item on it to put the item into a free slot.
 - **Special bags.** Free slots of herb bags, quivers and other bags that take only some things are tinted in the bag's color (a color per bag type in the settings).
 - **Search** dims what does not match and moves nothing.
-- **Right click works as in the game**: use, equip, sell at a vendor, put into the bank. The item cells are the game's own secure item buttons, so this works in combat.
+- **Right click works as in the game**: use, equip, sell at a vendor, put into the bank. At a vendor a cell that stands for several stacks is sold whole. The item cells are the game's own secure item buttons, so this works in combat.
 - **Bank** with the same groups and look, in sync with the bag's settings unless you give it its own. Buttons: buy a bank slot, bank bags. **Alt + click a group label** while the bank is open moves the whole group between bags and bank.
 - **Nothing extra under the pointer.** The windows say nothing of their own until you hold the modifier key (Alt, or Ctrl if you choose so): with it tooltips show the add-on's lines (stacks, what a group holds), and the extra clicks work (the menu of an item, moving a whole group to the bank).
 - Movable window with a lock in its bottom bar, money and the currencies you choose, keyring button. The bags button shows your bag slots: drop a bag on one to put it in or swap it.

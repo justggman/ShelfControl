@@ -200,8 +200,18 @@ function W:NewHolder()
     if self.over and self.over.frame == holderOf[b] then self.over = nil end
   end)
   if type(btn.UpdateTooltip) == "function" then hooksecurefunc(btn, "UpdateTooltip", Extend) end
+  -- A right click is the game's own and takes the one stack the button is bound to. The other stacks
+  -- of a merged cell follow it where a place takes them (Features\WholeCell.lua); the money before the
+  -- click tells there whether the game's own sale went through.
+  local money
+  btn:HookScript("PreClick", function(_, mouse)
+    if mouse == "RightButton" then money = GetMoney() end
+  end)
   btn:HookScript("PostClick", function(b, mouse)
-    if mouse == "RightButton" and ns.ModDown() then ns.Safe("menu", self.ItemMenu, self, holderOf[b].cell, b) end
+    if mouse ~= "RightButton" then return end
+    local holder = holderOf[b]
+    if ns.ModDown() then return ns.Safe("menu", self.ItemMenu, self, holder.cell, b) end
+    ns.Safe("whole cell", ns.WholeCell, self, self.byKey[holder:GetID() .. ":" .. b:GetID()], money)
   end)
   -- With a key held the game's button takes a drag for a modified click and picks nothing up (its
   -- OnDragStart -> OnClick -> OnModifiedClick), and the player's key is held exactly when he drags an

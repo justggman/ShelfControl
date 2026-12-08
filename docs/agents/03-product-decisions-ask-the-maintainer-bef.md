@@ -62,6 +62,9 @@
 - The Russian name of the group "Gear" is «Экипировка», the game's own word (decided 2026-12-08).
 - The add-on sells nothing. "Sell all to vendor" was removed on 2026-12-08: selling is not about how the
   bag looks and is left to another add-on. The group "For the vendor" only sorts.
+  One exception, asked for on 2026-12-08: a right click at a vendor on a cell that stands for several
+  stacks sells all of them (`Features\WholeCell.lua`). It is the game's own click made to do what the
+  cell shows, not a button of ours: no setting, nothing sold that the player did not click.
 - No stock levels. They were removed on 2026-12-08 with their bar on the icon, the grey "0" of a used-up
   item and the box in the item's menu: the maintainer cut them, not a switch. A used-up item leaves a gap.
 - The settings window is the add-on's own and must not look like the game's default options (a page of

@@ -99,6 +99,9 @@ ns.LOCALES.enUS = {
   ST_MOVE_FULL = "No free slot: moved %d of %d.",
   ST_TAKE_FULL = "No free slot here.",
   ST_MOVE_REFUSED = "The game did not move \"%s\". Moved %d.",
+  ST_CELL_CLOSED = "The vendor's window closed: sold %d of %d stacks.",
+  ST_CELL_PART = "Sold %d of %d stacks. Click again for the rest.",
+  ST_CELL_LIMIT = "Sold %d of %d stacks: the vendor keeps %d for buyback. Click again for the rest.",
 
   -- chat
   CHAT_CONFLICT = "is off while \"%s\" is enabled: disable it in the AddOns list and log in again.",

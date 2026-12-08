@@ -52,6 +52,7 @@ description too: `Settings\Pages.lua` draws nothing and does not know what draws
 - `Features\Bag.lua` — the bag window, taking over the game's bag opening, the game's events, the strip
   of bag slots (the bank's too).
   `Bank.lua` — the bank window and its buttons. `Stacks.lua` — when stacks are one cell.
+  `WholeCell.lua` — a right click on a cell of several stacks at a vendor sells them all.
   `Keyring.lua` — the keys panel. `MoveGroup.lua` — the key + a click on a label
   moves a group between bags and bank.
 - `Settings\Actions.lua` — every function that changes a setting or a list of the player and tells the

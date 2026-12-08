@@ -4,6 +4,7 @@
 
 - An item carried between the bank and the bags is put into the window it is let go over, in its own group, wherever that is: a group's name, a «+», a cell with another item, the space between. Before, a drop on a name or a «+» asked about moving the item to that group and left it where it was, and a drop on a cell with another item swapped the two. Let go over a stack of the same item it goes onto that stack, as in the game. A part of a stack (Shift-click) goes the same way.
 - The question about moving an item to another group says what each answer does. After «All like it» the chat says what moved and where in the settings it is taken back.
+- A right click at a vendor on a cell that stands for several stacks sells all of them. Before, the cell showed the sum (20 + 5 = 25) and the click sold one stack. One click sells at most 12 stacks, as many as the vendor keeps for buyback; the red line says when some are left, and the next click sells them. A click with Shift, Ctrl or Alt, and a click on a single stack, are as they were.
 
 ## 0.10.1
 

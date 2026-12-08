@@ -29,6 +29,7 @@ UI\WindowDraw.lua
 UI\WindowInput.lua
 Themes\EllesmereUI.lua
 Features\Stacks.lua
+Features\WholeCell.lua
 Features\Keyring.lua
 Features\MoveGroup.lua
 Features\Bag.lua
