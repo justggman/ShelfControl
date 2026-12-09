@@ -85,9 +85,14 @@ local function SettingRow(page, d, height)
   row:SetScript("OnEnter", RowEnter)
   row:SetScript("OnLeave", RowLeave)
   function row:Off() return self.d.off and self.d.off() and true or false end
-  function row:Default() return self.d.default end
-  function row:IsDefault() return self.d.get() == self.d.default end
-  function row:DefaultText() return self.d.text and self.d.text(self.d.default) or tostring(self.d.default) end
+  -- the standard value as d.default holds it (a colour's is a table); a function when another setting decides it
+  local function Base(r)
+    if type(r.d.default) == "function" then return r.d.default() end
+    return r.d.default
+  end
+  function row:Default() return Base(self) end
+  function row:IsDefault() return self.d.get() == Base(self) end
+  function row:DefaultText() return self.d.text and self.d.text(Base(self)) or tostring(Base(self)) end
   function row:Set(...)
     self.d.set(...)
     page.undo = nil
@@ -368,6 +373,38 @@ function Rows.note(page, d)
   return row
 end
 
+-- A fold: a heading that opens and closes the rows under it (the rows with fold = its id). It starts closed
+-- whenever the interface is loaded.
+Live.folds = Live.folds or {}
+function Rows.fold(page, d)
+  local row = CreateFrame("Button", nil, page)
+  row.d, row.h = d, LOOK.heading
+  row:SetSize(W, row.h)
+  local hl = row:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints()
+  hl:SetColorTexture(St.UI.hover[1], St.UI.hover[2], St.UI.hover[3], St.UI.hover[4])
+  row.arrow = row:CreateTexture(nil, "ARTWORK")
+  row.arrow:SetSize(12, 12)
+  row.arrow:SetPoint("BOTTOMLEFT", 0, 6)
+  row.arrow:SetTexture(St.ARROW)
+  row.label = St.Text(row, St.FONT_SMALL, St.UI.accent)
+  row.label:SetPoint("LEFT", row.arrow, "RIGHT", 4, 0)
+  row.label:SetText(T[d.label])
+  local line = row:CreateTexture(nil, "ARTWORK")
+  line:SetColorTexture(St.UI.edge[1], St.UI.edge[2], St.UI.edge[3], 1)
+  line:SetHeight(1)
+  line:SetPoint("BOTTOMLEFT", 0, 2)
+  line:SetPoint("BOTTOMRIGHT", 0, 2)
+  row:SetScript("OnClick", function()
+    Live.folds[d.id] = not Live.folds[d.id]
+    Live.Refresh()
+  end)
+  function row:Refresh()
+    self.arrow:SetRotation(Live.folds[self.d.id] and -math.pi / 2 or 0)   -- the arrow points down when open
+  end
+  return row
+end
+
 -- A row of the list of the parts: its name, and at the right what is off or absent now.
 function Rows.part(page, d)
   local part = d.part
@@ -415,7 +452,7 @@ local function BuildPage(panel, part, rows)
   function page:Refresh()
     local y, top = 0, 0
     for _, row in ipairs(self.rows) do
-      local on = not row.d.shown or row.d.shown()
+      local on = (not row.d.shown or row.d.shown()) and (not row.d.fold or Live.folds[row.d.fold])
       row:SetShown(on)
       if on then
         row:ClearAllPoints()

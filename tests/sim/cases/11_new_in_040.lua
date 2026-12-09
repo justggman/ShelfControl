@@ -53,7 +53,7 @@ test("«every group on a new row» for one section: its groups stand one under a
   assertNil(ShelfControlDB.settings.sectionRows)
 end)
 
-test("the gap between groups is a setting: the groups of a row stand that far apart", function()
+test("groups of a row: one cell step apart on the cell columns; «Own gap» stands them as far apart as set", function()
   local bag = K.Reset()
   -- the spaces between neighbours in the rows of groups, as the window was laid out
   local function Gaps()
@@ -64,14 +64,18 @@ test("the gap between groups is a setting: the groups of a row stand that far ap
     end
     return set
   end
-  assertTrue(Gaps()[14])
+  assertTrue(Gaps()[7])
   local width = ShelfControlBag:GetWidth()
+  ns.SetOpt("groupSpacing", "free")
+  assertTrue(Gaps()[14])
   ns.SetOpt("groupGap", 30)
   assertTrue(Gaps()[30])
   assertNil(Gaps()[14])
   assertAlmostEquals(width, ShelfControlBag:GetWidth(), 0.01)
   ns.SetOpt("groupGap", 14)
   assertNil(ShelfControlDB.settings.groupGap)
+  ns.SetOpt("groupSpacing", "aligned")
+  assertNil(ShelfControlDB.settings.groupSpacing)
 end)
 
 test("a new group is made in the section it was asked for and is drawn there, empty, as a place to drop things", function()

@@ -34,14 +34,25 @@ ns.DEFAULTS = {
   emptyEach = false,    -- every free slot is a cell of its own instead of one cell with their number
   view = "headers",     -- "headers": a header row per section, a label per group; "shelves": a section is
                         -- a shelf behind its icon, with no rows of text (Logic\Layout.lua)
-  shelfStays = false,   -- «Shelves»: a collapsed section keeps its place, one cell high; off: its icon goes
-                        -- to the bottom row
+  density = "normal",   -- «Sections»: "compact" | "normal" | "spacious": every vertical distance (Logic\Layout.lua)
+  shelfDensity = "normal", -- «Shelves»: the same
+  groupSpacing = "aligned", -- "aligned": one cell step between two groups, on the cell columns; "free": groupGap
+  groupMarks = "tint",  -- «Sections»: where one group ends: "off" | "line" (in the gap) | "tint" (behind it)
+  shelfMarks = "both",  -- «Shelves»: "off" | "line" | "tint" | "both"
+  headerStyle = "slim", -- «Sections»: the section header row: "full" | "slim" | "thin"
+  shelfNames = "hold",  -- «Shelves»: group names "hold" (while the key is held) | "need" (2+ groups) | "always"
+  altTags = "room",     -- «Shelves»: while the key is held "room" (the rows open) | "overlay" (nothing moves)
+  shelfCollapsed = "bottom", -- «Shelves»: a collapsed section "bottom" (its icon in the bottom row) | "stay"
+                        -- (keeps its place, one cell high) | "slim" (a thin bar in its place)
+  hideVendor = false,   -- «For the vendor» drawn only with items in it
+  -- rowGap, sectionGap («Sections»), shelfRowGap, shelfGap, nameH, tagH («Shelves»): no default, the
+  -- density decides unless the player set one
   bankSame = true,      -- the bank has the bag's settings; off: its own (ns.PER_WINDOW)
   cols = 11,
   scale = 1,            -- the game's own scale: this bag shows everything at once, and enlarged it may be
                         -- taller than the screen
   cell = 37,            -- the game's own item button size
-  groupGap = 14,        -- px between two groups that stand in one row (the rows of groups keep the same ratio)
+  groupGap = 14,        -- «free» spacing: px between two groups that stand in one row
   countSize = 14,       -- the game's own size of the numbers on items
   anchor = "auto",      -- the corner that stays put when the window grows: "auto" or a corner
   bgOpacity = 100,      -- how solid the window background is, %
@@ -53,7 +64,8 @@ ns.DEFAULTS = {
 -- stack or opens its sockets, and both would happen at once.
 ns.MOD_KEYS = { "ALT", "CTRL" }
 ns.LIMITS = { cols = { 6, 20, 1 }, scale = { 0.6, 1.6, 0.05 }, cell = { 28, 48, 1 }, countSize = { 8, 20, 1 },
-              groupGap = { 4, 40, 1 }, bgOpacity = { 0, 100, 5 } }
+              groupGap = { 10, 36, 1 }, bgOpacity = { 0, 100, 5 }, rowGap = { 6, 14, 1 }, shelfRowGap = { 6, 14, 1 }, shelfGap = { 9, 20, 1 },
+              nameH = { 13, 18, 1 }, tagH = { 10, 15, 1 }, sectionGap = { 4, 20, 1 } }
 -- Settings the bank may have a value of its own for, while «bankSame» is off (else it has the bag's).
 ns.PER_WINDOW = { cols = true, scale = true, pins = true, anchor = true }
 ns.CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
@@ -81,6 +93,9 @@ function ns.InitDB()
   local function View(s)
     if s.compact then s.view = "shelves" end
     s.compact = nil
+    -- until 0.13.0 a collapsed shelf kept its place under the switch «shelfStays»
+    if s.shelfStays and s.shelfCollapsed == nil then s.shelfCollapsed = "stay" end
+    s.shelfStays = nil
   end
   View(db.settings)
   -- 0.2.0 called the tint of bags of another type «profTint»

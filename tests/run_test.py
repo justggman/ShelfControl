@@ -301,8 +301,9 @@ check("layout: groups fit the width", all(b.x + b.w <= W for b in blocks))
 bover = [(a.group, b.group) for i, a in enumerate(blocks) for b in blocks[i + 1:]
          if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h]
 check("layout: groups do not overlap", not bover, str(bover[:3]))
-check("layout: a group is as wide as its cells and not narrower than its label",
-      all(b.w == max(b.cols * lay.g.step - 7, len(b.label.encode()) * 3 + Lay.LABEL_PAD) for b in blocks if b.label)
+snap = lambda w: -(-(w + 7) // lay.g.step) * lay.g.step - 7   # a labelled group ends on a cell column
+check("layout: a group is as wide as its cells and not narrower than its label, up to the next cell column",
+      all(b.w == snap(max(b.cols * lay.g.step - 7, len(b.label.encode()) * 3 + Lay.LABEL_PAD)) for b in blocks if b.label)
       and any(b.cols == 1 for b in blocks))
 
 
@@ -312,11 +313,13 @@ def row_gaps(layout):
     return [b.x - (a.x + a.w) for a, b in zip(bl, bl[1:]) if same(a.section, b.section) and a.y == b.y]
 
 
-check("layout: the space between two groups of a row is the same everywhere (14 px by default)",
-      row_gaps(lay) and set(row_gaps(lay)) == {14}, str(sorted(set(row_gaps(lay)))))
-wide = build(dict(groupGap=30))
-check("settings: the gap between groups - wider in a row, and the rows of groups further apart",
-      set(row_gaps(wide)) == {30} and Lay.RowGap(30) > Lay.RowGap(14) == 8 and wide.height > lay.height)
+check("layout: groups of a row stand on the cell columns: one cell step from a group to the next (7 px apart)",
+      row_gaps(lay) and set(row_gaps(lay)) == {7}, str(sorted(set(row_gaps(lay)))))
+wide = build(dict(groupSpacing="free", groupGap=30))
+narrow = build(dict(groupSpacing="free", groupGap=4))
+check("settings: «Own gap» - the gap between groups of a row as set, never under 10 px; the rows stay as they were",
+      set(row_gaps(wide)) == {30} and set(row_gaps(narrow)) == {10} and wide.q.rowGap == lay.q.rowGap,
+      f"{sorted(set(row_gaps(wide)))} {sorted(set(row_gaps(narrow)))}")
 rows = build(dict(sectionRows=dict(consumables=True)))
 cons_rows = [b for b in llist(rows.blocks) if b.section.id == "consumables"]
 check("settings: in a section set so, every group starts a new row; the other sections stay as they were",
@@ -409,7 +412,7 @@ first = llist(lay.sections)[0]
 below = [(c.key, c.kind, c.x, c.y) for c in llist(lay.cells) if not same(c.block.section, first)]
 col = ltable(lua, {first.id: True})
 Lay.Reflow(lay, col)
-moved = [(c.key, c.kind, c.x, c.y + first.bodyH + Lay.BODY_TOP) for c in llist(lay.cells) if not same(c.block.section, first)]
+moved = [(c.key, c.kind, c.x, c.y + first.bodyH + lay.q.bodyTop) for c in llist(lay.cells) if not same(c.block.section, first)]
 check("collapse: the sections below move up by the collapsed body", below == moved)
 Lay.Reflow(lay, ltable(lua, {}))
 check("collapse: opening it again restores every cell", below == [(c.key, c.kind, c.x, c.y) for c in llist(lay.cells)
@@ -449,7 +452,7 @@ check("shelves: the left column holds only the sections' icons, each at the firs
       shv.g.rail == shv.g.step and all(c.x >= shv.g.rail for c in scells)
       and all(s.x == 0 and s.y == min(c.y for c in scells if same(c.block.section, s)) for s in ssecs))
 check("shelves: every section starts a row of its own, under the one before it",
-      all(b.y >= a.y + a.bodyH + Lay.SHELF_GAP for a, b in zip(ssecs, ssecs[1:])))
+      all(b.y >= a.y + a.bodyH + shv.q.shelfGap for a, b in zip(ssecs, ssecs[1:])))
 check("shelves: no group has a label; the window is one column wider than the usual view and lower",
       not any(b.label for b in llist(shv.blocks)) and shv.g.width == usual.g.width + shv.g.step and shv.height < usual.height,
       f"{shv.height} vs {usual.height}")
@@ -461,30 +464,46 @@ check("shelves: collapsed sections are icons in the bottom row from the left edg
       "nothing overlaps",
       ok and (ssecs[1].x, ssecs[1].y, ssecs[2].x, ssecs[2].y) == (0, shv.emptyY, shv.g.step, shv.emptyY)
       and (last.x + shv.g.cell, last.y) == (shv.g.width, shv.emptyY)
-      and all(s.y + s.bodyH + Lay.SHELF_GAP <= shv.emptyY for s in ssecs if not s.collapsed), str(clash))
+      and all(s.y + s.bodyH + shv.q.shelfGap <= shv.emptyY for s in ssecs if not s.collapsed), str(clash))
 Lay.Reflow(shv, ltable(lua, {}))
 check("shelves: opening them again restores every cell", positions(shv) == before)
 Lay.Reflow(shv, ltable(lua, {s.id: True for s in ssecs}))
 ok, clash = boxes_ok(shv)
-check("shelves: with every section collapsed the window is its bottom row", ok and shv.emptyY == 0 and shv.height == shv.g.cell,
+check("shelves: with every section collapsed the window is its bottom row, under the line of «Pinned»",
+      ok and shv.emptyY == shv.top == shv.q.shelfGap and shv.height == shv.top + shv.g.cell,
       f"{shv.height} {clash}")
-stay = build(dict(view="shelves", shelfStays=True))
+stay = build(dict(view="shelves", shelfCollapsed="stay"))
 tsecs, before = llist(stay.sections), positions(stay)
 Lay.Reflow(stay, ltable(lua, {tsecs[1].id: True}))
 ok, clash = boxes_ok(stay)
-check("shelves: with «A collapsed shelf stays in place» a collapsed section keeps its place as a row of one cell, "
+check("shelves: with «Collapsed shelf: stays in place» a collapsed section keeps its place as a row of one cell, "
       "the shelves below move up to it, the bottom row holds only the free slots",
-      ok and (tsecs[1].x, tsecs[1].y) == (0, tsecs[0].y + tsecs[0].bodyH + Lay.SHELF_GAP)
-      and tsecs[2].y == tsecs[1].y + stay.g.cell + Lay.SHELF_GAP
+      ok and (tsecs[1].x, tsecs[1].y) == (0, tsecs[0].y + tsecs[0].bodyH + stay.q.shelfGap)
+      and tsecs[2].y == tsecs[1].y + stay.g.cell + stay.q.shelfGap
       and all(e.y == stay.emptyY for e in llist(stay.empties)) and stay.emptyY > tsecs[-1].y, str(clash))
 Lay.Reflow(stay, ltable(lua, {}))
 check("shelves: opening it again restores every cell there too", positions(stay) == before)
-check("shelves: the strip «Pinned» starts after the rail and has the columns of a shelf; in the usual view after its label",
-      (shv.g.pinX, shv.g.pinCols) == (shv.g.rail, shv.g.cols) and usual.g.pinX == Lay.PIN_LABEL_W)
+
+# sizes by density on bagdata.json, «+» off: compact < normal < spacious in height, the width stays; every
+# group starts on a cell column; nothing overlaps
+for view, key in (("headers", "density"), ("shelves", "shelfDensity")):
+    sized = {d: build(dict(view=view, reserve=False, **{key: d})) for d in ("compact", "normal", "spacious")}
+    hs = [sized[d].height for d in ("compact", "normal", "spacious")]
+    fits = all(boxes_ok(x)[0] for x in sized.values())
+    cols_ok = all((b.x - x.g.rail) % x.g.step == 0 for x in sized.values() for b in llist(x.blocks))
+    check(f"density ({view}): compact is lower than normal, normal than spacious, the width is the same, "
+          f"groups start on cell columns, nothing overlaps",
+          hs[0] < hs[1] < hs[2] and len({x.g.width for x in sized.values()}) == 1 and fits and cols_ok,
+          f"heights {hs} width {sized['normal'].g.width}")
+check("shelves: the strip «Pinned» starts after the rail and has the columns of a shelf; in the usual view after its "
+      "label, on the first cell column past it",
+      (shv.g.pinX, shv.g.pinCols) == (shv.g.rail, shv.g.cols) and usual.g.pinX == 2 * usual.g.step >= Lay.PIN_LABEL_W)
 each = build(dict(view="shelves", emptyEach=True, collapsed={ssecs[0].id: True}))
 ok, clash = boxes_ok(each)
-check("shelves: free slots that do not fit the bottom row beside the icons start under them, from the left edge",
-      ok and min((e.y, e.x) for e in llist(each.empties)) == (each.emptyY + each.g.step, 0), str(clash))
+check("shelves: every free slot drawn: they stand in the item columns on a shelf of their own, under the icons "
+      "of the collapsed sections",
+      ok and min((e.y, e.x) for e in llist(each.empties)) == (each.emptyY + each.g.cell + each.q.shelfGap, each.g.rail)
+      and all(e.x >= each.g.rail for e in llist(each.empties)), str(clash))
 
 
 def spares_ok(layout):
@@ -712,6 +731,9 @@ used.discard("F")
 BAG_TYPES = re.search(r"St\.BAG_TYPES = \{([^}]*)\}", code["UI\\Style.lua"]).group(1)
 built = ["BAGTYPE_" + t.upper() for t in re.findall(r'"(\w+)"', BAG_TYPES)]
 built += ["OPT_ANCHOR_" + a for a in ("AUTO", "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT")]
+# the choices of a drop: Drop("key", "OPT_X", { "a", "b" }) shows OPT_X_A, OPT_X_B
+for label, keys in re.findall(r'Drop\("\w+", "(\w+)", \{([^}]*)\}', code["Settings\\LiveParts.lua"]):
+    built += [label + "_" + k.upper() for k in re.findall(r'"(\w+)"', keys)]
 check("strings: the settings name eight types of bags", len([b for b in built if b.startswith("BAGTYPE_")]) == 8, str(built))
 unknown = sorted(k for k in list(used) + built if en[k] is None)
 check("strings: every string the code shows is written", not unknown, str(unknown[:8]))

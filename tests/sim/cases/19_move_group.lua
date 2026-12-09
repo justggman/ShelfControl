@@ -1,6 +1,7 @@
 -- A whole group between the bags and the bank by one click (Features\MoveGroup.lua): while the bank is
--- open every «+» stands whatever the setting, the player's key turns the «+» of a group that holds
--- something into the exchange button, a click on it moves the group. Not tried in the game: the stand's
+-- open the player's key turns the «+» of a group that holds something into the exchange button, a click on
+-- it moves the group. With the «+» cells off the bank shows no «+» at all: under the key the name of every
+-- group that holds something carries the exchange badge, a click on the name moves it. Not tried in the game: the stand's
 -- server moves a stack at once and locks a slot only under the cursor.
 local K = SC_KIT
 local ns = K.NS()
@@ -96,27 +97,85 @@ local function Spares(win)
   return shown, all
 end
 
+-- The groups of a window that hold something, and those whose name (a label, a tag, the header of a
+-- section of one group) shows the exchange badge now.
+local function Badges(win)
+  local full, badged = {}, {}
+  for _, cell in ipairs(win.lay.cells) do
+    if cell.state == "item" and not cell.pinned then full[cell.group] = true end
+  end
+  for _, b in ipairs(win.labels) do
+    if b:IsVisible() and b.swap:IsShown() then badged[b.group] = true end
+  end
+  for _, h in ipairs(win.headers) do
+    if h:IsVisible() and h.swap:IsShown() then badged[h.sec.groups[1]] = true end
+  end
+  return full, badged
+end
+
+local function Count(set)
+  local n = 0
+  for _ in pairs(set) do n = n + 1 end
+  return n
+end
+
 for _, view in ipairs({ "shelves", "standard" }) do
-  test(view .. ": the bank open - every «+» stands without the key and with the setting off; the bank closed - they go, the setting is as it was", function()
+  test(view .. ": the «+» cells off, the bank open - no «+» at all; the key down - every group that holds something has the badge on its name", function()
     local bag = K.Reset()
     ns.SetOpt("view", view)
     ns.SetOpt("reserve", false)
-    local shown, all = Spares(bag)
-    assertTrue(all > 0)
-    assertEquals(0, shown)
     A_Admin.FireEvent("BANKFRAME_OPENED")
     K.Run(0.15)
     Check(function()
       for _, win in ipairs({ bag, ns.bank }) do
-        local s, a = Spares(win)
-        assertTrue(a > 0)
-        assertEquals(a, s)
+        assertEquals(0, (Spares(win)))
+        local _, badged = Badges(win)
+        assertEquals(0, Count(badged))
       end
-      assertTrue(IsPlus(K.Cell(bag, function(d) return d.spare end)))
+      Key(true)
+      for _, win in ipairs({ bag, ns.bank }) do
+        assertEquals(0, (Spares(win)))
+        local full, badged = Badges(win)
+        assertTrue(Count(full) > 0)
+        for group in pairs(full) do assertTrue(badged[group] == true, tostring(group)) end
+        for group in pairs(badged) do assertTrue(full[group] == true, tostring(group)) end
+      end
+      Key(false)
+      for _, win in ipairs({ bag, ns.bank }) do
+        local _, badged = Badges(win)
+        assertEquals(0, Count(badged))
+      end
       assertFalse(ns.Opt("reserve"))
     end)
     assertFalse(ns.Opt("reserve"))
     assertEquals(0, (Spares(bag)))
+  end)
+
+  test(view .. ": the «+» cells off, the bank open - the key + a click on a group's name moves the group to the bank", function()
+    local bag, bank = Open(view, false)
+    Check(function()
+      local full = Badges(bag)
+      local group, n
+      for g in pairs(full) do
+        local k = Stacks(bag, g)
+        if not n or k > n then group, n = g, k end
+      end
+      local there = Stacks(bank, group)
+      Key(true)
+      local name
+      for _, b in ipairs(bag.labels) do
+        if b:IsVisible() and b.group == group and b.swap:IsShown() then name = b end
+      end
+      for _, h in ipairs(bag.headers) do
+        if h:IsVisible() and h.swap:IsShown() and h.sec.groups[1] == group then name = h end
+      end
+      assertNotNil(name)
+      name:GetScript("OnClick")(name, "LeftButton")
+      K.Run(0.15 * (n + 3))
+      Events()
+      assertEquals(0, Stacks(bag, group))
+      assertEquals(there + n, Stacks(bank, group))
+    end)
   end)
 
   test(view .. ": the key down - the «+» of a group with items is the exchange button at once, up - a «+» again; an empty group keeps its «+»", function()
@@ -175,6 +234,8 @@ end
 
 test("the exchange button says what a click does: to the bank in the bag, to the bags in the bank; a «+» says nothing", function()
   local bag, bank = Open("shelves")
+  -- the names lie over the cells under the key: the rows do not open, the «+» stays under the pointer
+  ns.SetOpt("altTags", "overlay")
   Check(function()
     for win, text in pairs({ [bag] = T.CLICK_TO_BANK, [bank] = T.CLICK_TO_BAGS }) do
       local cell = Plus(win, (Group(win, 1)))

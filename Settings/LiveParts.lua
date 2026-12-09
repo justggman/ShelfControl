@@ -149,16 +149,72 @@ local function Views()
   return { { key = "headers", text = T.OPT_VIEW_HEADERS }, { key = "shelves", text = T.OPT_VIEW_SHELVES } }
 end
 local function ViewName(v) return v == "shelves" and T.OPT_VIEW_SHELVES or T.OPT_VIEW_HEADERS end
+local function Shelves() return ns.Opt("view") == "shelves" end
+local function Sections() return ns.Opt("view") ~= "shelves" end
+
+-- A drop of named choices: the key of each text is prefix .. the choice in capitals.
+local function Choices(prefix, keys)
+  local function name(v) return T[prefix .. v:upper()] end
+  return function()
+    local list = {}
+    for _, k in ipairs(keys) do list[#list + 1] = { key = k, text = name(k) } end
+    return list
+  end, name
+end
+local function Drop(key, label, keys, row)
+  row = row or {}
+  row.label = label
+  row.choices, row.text = Choices(label .. "_", keys)
+  return Opt("drop", key, row)
+end
+
+-- A number the density sets unless the player set it himself: the slider shows the number in use, and
+-- the density's own number is its «по умолчанию» (setting it back clears the player's one).
+local function Number(key, label, shelves, shown)
+  local row = Opt("slider", key, { label = label, indent = true, fold = "numbers", shown = shown })
+  local function Base()
+    local L = ns.Layout
+    local d = shelves and (L.SHELF_DENSITY[ns.Opt("shelfDensity")] or L.SHELF_DENSITY.normal)
+      or (L.DENSITY[ns.Opt("density")] or L.DENSITY.normal)
+    return d[key == "shelfRowGap" and "rowGap" or key]
+  end
+  row.default = Base
+  row.get = function() return ns.Opt(key) or Base() end
+  row.set = function(v) ns.SetOpt(key, v ~= Base() and v or nil) end
+  return row
+end
+
+local NUMBERS = { "rowGap", "sectionGap", "shelfRowGap", "shelfGap", "nameH", "tagH" }
+local LAYOUT_KEYS = { "view", "cols", "density", "shelfDensity", "groupSpacing", "groupGap", "groupMarks", "shelfMarks",
+                      "headerStyle", "shelfNames", "altTags", "shelfCollapsed", "hideVendor" }
+for _, k in ipairs(NUMBERS) do LAYOUT_KEYS[#LAYOUT_KEYS + 1] = k end
 
 local layout = {
   id = "layout", name = "LIVE_PART_LAYOUT", list = "bag",
-  reset = Reset("LIVE_RESET_LAYOUT", { "view", "shelfStays", "cols", "groupGap" }),
+  reset = Reset("LIVE_RESET_LAYOUT", LAYOUT_KEYS),
   rows = {
     Opt("drop", "view", { label = "OPT_VIEW", tip = "OPT_VIEW_TIP", choices = Views, text = ViewName }),
-    Opt("switch", "shelfStays", { label = "OPT_SHELF_STAYS", tip = "OPT_SHELF_STAYS_TIP", indent = true,
-      off = function() return ns.Opt("view") ~= "shelves" and T.OPT_SHELF_STAYS_OFF or nil end }),
+    Drop("density", "OPT_DENSITY", { "compact", "normal", "spacious" }, { shown = Sections }),
+    Drop("shelfDensity", "OPT_DENSITY", { "compact", "normal", "spacious" }, { shown = Shelves }),
     Opt("slider", "cols", { label = "OPT_COLS" }),
-    Opt("slider", "groupGap", { label = "OPT_GROUP_GAP" }),
+    Drop("groupSpacing", "OPT_SPACING", { "aligned", "free" }, { tip = "OPT_SPACING_TIP" }),
+    Opt("slider", "groupGap", { label = "OPT_GROUP_GAP", indent = true,
+      shown = function() return ns.Opt("groupSpacing") == "free" end }),
+    Drop("groupMarks", "OPT_MARKS", { "off", "line", "tint" }, { shown = Sections }),
+    Drop("shelfMarks", "OPT_MARKS", { "off", "line", "tint", "both" }, { shown = Shelves }),
+    Drop("headerStyle", "OPT_HEADER", { "full", "slim", "thin" }, { shown = Sections }),
+    Drop("shelfNames", "OPT_NAMES", { "hold", "need", "always" }, { shown = Shelves, tip = "OPT_NAMES_TIP" }),
+    Drop("altTags", "OPT_ALT_TAGS", { "room", "overlay" }, { tip = "OPT_ALT_TAGS_TIP",
+      shown = function() return Shelves() and ns.Opt("shelfNames") ~= "always" end }),
+    Drop("shelfCollapsed", "OPT_COLLAPSED", { "bottom", "stay", "slim" }, { shown = Shelves }),
+    Opt("switch", "hideVendor", { label = "OPT_HIDE_VENDOR", tip = "OPT_HIDE_VENDOR_TIP" }),
+    { kind = "fold", id = "numbers", label = "OPT_NUMBERS" },
+    Number("rowGap", "OPT_NUM_ROW_GAP", false, Sections),
+    Number("sectionGap", "OPT_NUM_SECTION_GAP", false, Sections),
+    Number("shelfRowGap", "OPT_NUM_ROW_GAP", true, Shelves),
+    Number("shelfGap", "OPT_NUM_SHELF_GAP", true, Shelves),
+    Number("nameH", "OPT_NUM_NAME_H", true, Shelves),
+    Number("tagH", "OPT_NUM_TAG_H", true, Shelves),
     { kind = "reset" },
   },
 }

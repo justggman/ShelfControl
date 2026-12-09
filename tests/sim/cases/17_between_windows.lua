@@ -6,12 +6,12 @@ local K = SC_KIT
 local ns = K.NS()
 local BANK = Enum.BagIndex.CharacterBankTab_1
 
--- The bag and the bank open in «Shelves», no reserve cells (so the «+» are the spare ones), the key held
--- as the player holds it to see the names and the «+».
-local function Open()
+-- The bag and the bank open in «Shelves», no reserve cells unless «reserve» (with them off the bank shows no
+-- «+» at all, W:PaintSpare), the key held as the player holds it to see the names and the «+».
+local function Open(reserve)
   local bag = K.Reset()
   ns.SetOpt("view", "shelves")
-  ns.SetOpt("reserve", false)
+  ns.SetOpt("reserve", reserve == true)
   A_Admin.FireEvent("BANKFRAME_OPENED")
   K.Run(0.15)
   A_Admin.SetAltKeyDown(true)
@@ -91,8 +91,8 @@ local function Landed(bag, bank, id, group, inBag, inBank, moved)
   assertTrue(cells > 0)
 end
 
-local function Try(target, part)
-  local bag, bank = Open()
+local function Try(target, part, reserve)
+  local bag, bank = Open(reserve)
   Check(function()
     local slot, id, group, other = Pick(bag)
     if part then                                   -- a stack big enough to take a part of
@@ -111,7 +111,7 @@ local function Try(target, part)
   end)
 end
 
-local function Plus(bag) return K.Cell(bag, function(d) return d.spare end) end
+local function Plus(bag) return K.Cell(bag, function(d) return d.kind == "reserve" and d.group ~= nil end) end
 local function Name(bag, group) return K.Label(bag, group) end
 local function OtherName(bag, group)
   for _, l in ipairs(bag.labels) do
@@ -126,7 +126,7 @@ local function Same(bag, _, _, id)
 end
 
 test("from the bank onto a «+» of the bag: the item is in the bag, in its own group, nothing is asked", function()
-  Try(Plus)
+  Try(Plus, nil, true)
 end)
 
 test("from the bank onto the name of its group in the bag (another group follows in the row)", function()
@@ -173,7 +173,7 @@ test("from the bank onto a stack of the same item: the two stack, as in the game
   end)
 end)
 
-test("a part of a stack (Shift-click) from the bank onto a «+»", function() Try(Plus, 1) end)
+test("a part of a stack (Shift-click) from the bank onto a «+»", function() Try(Plus, 1, true) end)
 test("a part of a stack (Shift-click) from the bank onto a group's name", function() Try(Name, 1) end)
 test("a part of a stack (Shift-click) from the bank onto a cell with another item", function() Try(Occupied, 1) end)
 

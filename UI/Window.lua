@@ -131,6 +131,7 @@ function W.New(opts)
     if InCombatLockdown() then return end
     local max = math.max(0, content:GetHeight() - sf:GetHeight())
     sf:SetVerticalScroll(math.min(max, math.max(0, sf:GetVerticalScroll() - delta * 43)))
+    self:PlaceThumb()
   end)
 
   local footer = St.Footer(f)
@@ -302,12 +303,17 @@ function W:GetLabel(i)
   b.back = b:CreateTexture(nil, "BACKGROUND")
   b.back:SetColorTexture(0, 0, 0, 0.85)
   b.back:SetPoint("TOPLEFT", 0, 0)
-  b.back:SetPoint("BOTTOMRIGHT", 0, 3)
+  b.back:SetPoint("BOTTOMRIGHT", 0, 0)
   b.back:Hide()
   b.tagText = St.Text(b, St.FONT_SMALL, St.GOLD)
-  b.tagText:SetPoint("TOPLEFT", 3, -2)
+  b.tagText:SetPoint("LEFT", 3, 0)
   b.tagText:SetJustifyH("LEFT")
   b.tagText:SetWordWrap(false)
+  -- the bank is open: the key + a click on the name moves the group (W:PaintSpare)
+  b.swap = b:CreateTexture(nil, "OVERLAY")
+  b.swap:SetSize(14, 14)
+  St.SwapIcon(b.swap)
+  b.swap:Hide()
   b:SetScript("OnReceiveDrag", function(lbl) self:DropOnGroup(lbl.group) end)
   b:RegisterForDrag("LeftButton")
   b:SetScript("OnDragStart", function(lbl) self:StartOrderDrag("group", lbl) end)
@@ -331,6 +337,11 @@ function W:GetHeader(i)
   h = CreateFrame("Button", nil, self.content)
   h:SetHeight(L.HEADER_H)
   h:RegisterForClicks("LeftButtonUp")
+  -- «Sections», a slim or thin header: a faint band behind the row
+  h.band = h:CreateTexture(nil, "BACKGROUND")
+  h.band:SetColorTexture(0.89, 0.78, 0.58, 0.07)
+  h.band:SetPoint("TOPLEFT", -4, 0)
+  h.band:SetPoint("BOTTOMRIGHT", 4, 0)
   h.text = St.Text(h, St.FONT, St.LABEL)
   h.text:SetPoint("LEFT", 0, 0)
   h.line = h:CreateTexture(nil, "ARTWORK")
@@ -343,12 +354,23 @@ function W:GetHeader(i)
   h.arrow:SetPoint("RIGHT", h, "RIGHT", 0, 0)
   h.arrow:SetVertexColor(0.5, 0.41, 0.29)
   h.line:SetPoint("RIGHT", h.arrow, "LEFT", -8, 0)
+  h.swap = h:CreateTexture(nil, "OVERLAY")
+  h.swap:SetSize(14, 14)
+  h.swap:SetPoint("LEFT", h.text, "RIGHT", 3, 0)
+  St.SwapIcon(h.swap)
+  h.swap:Hide()
   -- «Shelves»: the header is the icon of its section (W:Draw) - the game's art or the first letters of the
   -- name, the number of items while collapsed, a line down the side of a shelf of several rows
+  -- a section the player made: its letters stand in a ring on a dark round ground, as the built-in icons do
+  h.fill = h:CreateTexture(nil, "BACKGROUND", nil, 1)
+  h.fill:SetColorTexture(0.14, 0.11, 0.055, 1)
+  local mask = h:CreateMaskTexture()
+  mask:SetAllPoints(h.fill)
+  mask:SetTexture(St.ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  h.fill:AddMaskTexture(mask)
+  h.ring = h:CreateTexture(nil, "BORDER")
   h.icon = h:CreateTexture(nil, "ARTWORK")
-  h.icon:SetPoint("CENTER")
-  h.letters = St.Text(h, St.FONT, St.LABEL)
-  h.letters:SetPoint("CENTER")
+  h.letters = St.Text(h, St.FONT, St.GOLD)
   h.count = h:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
   h.count:SetPoint("BOTTOMRIGHT", -1, 1)
   h.rail = h:CreateTexture(nil, "ARTWORK")
@@ -387,6 +409,11 @@ end
 function W:Opt(key) return ns.Opt(key, self.key) end
 function W:Pins() return S.Pins(ns.cdb, self.key) end
 function W:PinsOn() return self:Opt("pins") end
+-- The bank hides its «Pinned» strip while none of its items is pinned, unless an item is on the cursor
+-- (the strip is where it would be dropped to pin it). L.Build drops the strip, W:CursorChanged brings it back.
+function W:HidesEmptyPins()
+  return self.key == "bank" and not (CursorHasItem and CursorHasItem())
+end
 function W:IsPinned(itemID) return self:PinsOn() and S.IndexOf(self:Pins(), itemID) ~= nil end
 function W:Collapsed() return ns.Collapsed(self.key) end
 function W:Folded() return ns.Folded(self.key) end
@@ -482,15 +509,30 @@ end
 function W:Context()
   return {
     pins = self:PinsOn() and self:Pins() or {},
+    pinsOn = self:PinsOn(),
+    hideEmptyPins = self:HidesEmptyPins(),
     collapsed = self:Collapsed(),
     folded = self:Folded(),
     empties = self.empties,
     emptyEach = ns.Opt("emptyEach"),
     measure = function(t) return self:Measure(t) end,
     view = ns.Opt("view"),
-    shelfStays = ns.Opt("shelfStays"),
+    shelfCollapsed = ns.Opt("shelfCollapsed"),
+    shelfNames = ns.Opt("shelfNames"),
+    altTags = ns.Opt("altTags"),
+    density = ns.Opt("density"),
+    shelfDensity = ns.Opt("shelfDensity"),
+    headerStyle = ns.Opt("headerStyle"),
+    rowGap = ns.Opt("rowGap"),
+    sectionGap = ns.Opt("sectionGap"),
+    shelfRowGap = ns.Opt("shelfRowGap"),
+    shelfGap = ns.Opt("shelfGap"),
+    nameH = ns.Opt("nameH"),
+    tagH = ns.Opt("tagH"),
+    hideVendor = ns.Opt("hideVendor"),
     cell = ns.Opt("cell"),
     cols = self:Opt("cols"),
+    groupSpacing = ns.Opt("groupSpacing"),
     groupGap = ns.Opt("groupGap"),
     sectionRows = ns.db.settings.sectionRows,
     reserve = ns.Opt("reserve"),
@@ -554,6 +596,8 @@ function W:Relayout()
     return
   end
   self.lay = L.Build(self.units, self:Context())
+  -- «Shelves»: the key is already held, the rows stand open for the tags (W:ModChanged)
+  if self.lay.roomable and ns.ModDown() then L.Reflow(self.lay, self:Collapsed(), true) end
   local t2 = Clock()
   self:Draw()
   self.perf = { scan = t1 - t0, layout = t2 - t1, draw = Clock() - t2, items = #self.stacks }

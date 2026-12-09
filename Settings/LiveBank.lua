@@ -60,6 +60,14 @@ end
 ---------------------------------------------------------------- the bank's parts
 local SHARED = { kind = "caption", label = "LIVE_BANK_SHARED" }
 
+-- The bank's «Раскладка»: its own columns, then every other row of the bag's part under «Общее с сумкой».
+local function BankLayout(rows)
+  for _, d in ipairs(Live.Part("layout").rows) do
+    if d.kind ~= "reset" and d.key ~= "cols" then rows[#rows + 1] = d end
+  end
+  return rows
+end
+
 local function BankParts()
   local anchor = BagRow("window", "anchor")
   return {
@@ -73,13 +81,10 @@ local function BankParts()
       SHARED,
       BagRow("window", "bgOpacity"),
     },
-    layout = {
+    layout = BankLayout({
       Own("slider", "cols", { label = "OPT_COLS" }),
       SHARED,
-      BagRow("layout", "view"),
-      BagRow("layout", "shelfStays"),
-      BagRow("layout", "groupGap"),
-    },
+    }),
     pins = {
       Own("switch", "pins", { label = "OPT_PINS", tip = "OPT_PINS_TIP" }),
     },

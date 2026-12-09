@@ -17,17 +17,48 @@ local PIN_ICONS = { "friendslist-recentallies-pin-yellow", "friends-icon-pinned"
 local PIN_RING = "UI-HUD-UnitFrame-TotemFrame"
 
 ---------------------------------------------------------------- drawing (out of combat)
+-- A font string in the font of «object» at «ratio» of its size (1: the font object itself).
+local function ScaleFont(fs, object, ratio)
+  local o = type(object) == "string" and _G[object] or object
+  if ratio == 1 or not (o and o.GetFont) then
+    if fs.SetFontObject then fs:SetFontObject(object) end
+    return
+  end
+  local path, size, flags = o:GetFont()
+  if path and size then fs:SetFont(path, math.floor(size * ratio + 0.5), flags) end
+end
+
+-- the colours of the marks between groups
+local SEP = { 0.54, 0.44, 0.28 }            -- «Shelves»: divider and the mark of a wrapped row
+local VSEP = { 0.42, 0.32, 0.2, 0.85 }      -- «Sections»: hairline in the gap
+local TINT = { 0.91, 0.78, 0.55 }           -- «Shelves»: the faint tint behind a group
+local SHADES = { 0, 1, 1.8, 2.6 }
+-- the exchange badge on a group's name (W:PaintSpare): 14 px and a gap of 2
+local BADGE_W = 16
+local function Clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+
+-- «Shelves»: the ring of a round icon (the bag icons' art has one drawn in; a section the player made, the
+-- free slots and «Pinned» get this one): ring, dark round ground and what stands in it, all at «size».
+local function Ring(owner, size, atlasOK)
+  owner.ring:SetSize(size * 0.88, size * 0.88)
+  owner.fill:SetSize(size * 0.7, size * 0.7)
+  if atlasOK then owner.ring:SetAtlas(PIN_RING) end
+  owner.ring:SetShown(atlasOK); owner.fill:SetShown(atlasOK)
+end
+
 function W:Draw()
   local lay = self.lay
-  local g = lay.g
+  local g, q = lay.g, lay.q
   local content = self.content
   local countSize = ns.Opt("countSize")
   -- Frames are reused in the same order, so an unchanged layout puts every button back where it was;
   -- only the ones left over are hidden at the end (hiding a button under the cursor would break a drag).
   for _, h in ipairs(self.pool) do h.cell = nil end
   for _, c in ipairs(self.cells) do c.data = nil end
-  local nPool, nCell, nLabel, nHeader, nLine = 0, 0, 0, 0, 0
+  local nPool, nCell, nLabel, nHeader, nLine, nMark = 0, 0, 0, 0, 0, 0
   local shelves = lay.shelves
+  self.marks = self.marks or {}
+  local ringOK = St.HasAtlas(PIN_RING)
 
   local function PlaceHolder(cell, parent)
     nPool = nPool + 1
@@ -71,26 +102,27 @@ function W:Draw()
       PlaceCell(cell, parent, cell.x, cell.y)
     end
   end
-  -- tag: «Shelves» have no labels, so the name of a group is a tag over its first cells, there only while
-  -- the player's key is held (W:PaintSpare)
-  local function PlaceLabel(blk, text, x, y, width, tag)
+  -- tag: in «Shelves» without a name row the name of a group is a tag over its first cells, there only
+  -- while the player's key is held (W:PaintSpare)
+  local function PlaceLabel(blk, text, x, y, width, tag, height, ratio)
     nLabel = nLabel + 1
     local b = self:GetLabel(nLabel)
     b.group, b.block, b.tag = blk and blk.group or nil, blk, tag
     b.text:SetText(tag and "" or text)
     b.tagText:SetText(tag and text or "")
+    ScaleFont(tag and b.tagText or b.text, St.FONT_SMALL, ratio or 1)
     b.tagText:SetWidth(math.max(1, width - 6))
     b.back:SetShown(tag == true)
     b.arrow:SetShown(blk ~= nil and blk.folded)
     b:SetAlpha(1)
-    b:SetWidth(width)
+    b:SetSize(width, height or q.labelH)
     -- a tag lies over the item buttons (PlaceHolder: the overlay of a button is 8 levels up)
     b:SetFrameLevel(content:GetFrameLevel() + (tag and 10 or 1))
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
     b:SetShown(not tag or ns.ModDown())
   end
-  -- «Shelves»: a thin line in the middle of the gap above a shelf
+  -- «Shelves»: a thin line across the window, in the middle of a gap between shelves
   local function PlaceLine(y)
     nLine = nLine + 1
     local t = self.shelfLines[nLine]
@@ -101,13 +133,28 @@ function W:Draw()
       self.shelfLines[nLine] = t
     end
     t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(y - (L.SHELF_GAP + 1) / 2))
+    t:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -math.floor(y))
     t:SetWidth(g.width)
     t:Show()
   end
+  -- a mark between groups: a plain rectangle under the cells, it takes no room
+  local function Mark(x, y, w, h, r, gr, b, a)
+    nMark = nMark + 1
+    local t = self.marks[nMark]
+    if not t then
+      t = content:CreateTexture(nil, "BACKGROUND", nil, 2)
+      self.marks[nMark] = t
+    end
+    t:SetColorTexture(r, gr, b, a)
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
+    t:SetSize(math.max(1, w), math.max(1, h))
+    t:Show()
+  end
+  local function Drawn(blk) return not blk.section.collapsed and not blk.folded end
 
   -- «Pinned»
-  if self:PinsOn() then
+  if lay.pinsOn then
     for _, cell in ipairs(lay.pins) do Place(cell, self.pinsFrame) end
     self.pinsFrame:ClearAllPoints()
     self.pinsFrame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", PAD + g.pinX, -(TOP + TOOLBAR + 6))
@@ -121,76 +168,232 @@ function W:Draw()
         if not atlas and St.HasAtlas(name) then atlas = name end
       end
       -- the ring's art has no margin and a bag icon's has one: these shares of an icon's size make the circles equal
-      local size, ring = g.cell - 3, atlas ~= nil and St.HasAtlas(PIN_RING)
+      local size, ring = g.cell - 3, atlas ~= nil and ringOK
       local pin = ring and size * 0.55 or g.cell - 9
       icon:SetSize(g.cell, g.cell)
       if atlas then icon.icon:SetAtlas(atlas) end
-      if ring then icon.ring:SetAtlas(PIN_RING) end
-      icon.ring:SetSize(size * 0.88, size * 0.88)
-      icon.fill:SetSize(size * 0.7, size * 0.7)
+      Ring(icon, size, ring)
       icon.icon:SetSize(pin, pin)
-      icon.ring:SetShown(ring); icon.fill:SetShown(ring)
       icon.icon:SetShown(atlas ~= nil)
       icon.letters:SetText(atlas and "" or ns.Letters(T.PINNED, 2))
+      -- the line under the strip: the strip is a shelf too
+      PlaceLine((lay.top - 1) / 2)
     end
   else
     self.pinsFrame:Hide()
   end
 
   -- sections, the labels of their groups, the cells
+  local head = q.head
   for _, sec in ipairs(lay.sections) do
     nHeader = nHeader + 1
     local hdr = self:GetHeader(nHeader)
     hdr.sec = sec
     hdr:ClearAllPoints()
-    local art = false
+    local art, slim, custom = false, false, false
+    hdr.icon:ClearAllPoints(); hdr.letters:ClearAllPoints(); hdr.ring:ClearAllPoints(); hdr.fill:ClearAllPoints()
+    hdr.text:ClearAllPoints(); hdr.arrow:ClearAllPoints()
     if shelves then
-      -- the icon of the section: at the left of its shelf, or in the bottom row while it is collapsed
-      hdr:SetSize(g.cell, g.cell)
-      hdr:SetPoint("TOPLEFT", content, "TOPLEFT", sec.x, -sec.y)
+      local drawn = not sec.collapsed or lay.stays
+      slim = sec.collapsed and lay.slim
       local atlas = SHELF_ICONS[sec.id]
       art = atlas ~= nil and St.HasAtlas(atlas)
+      custom = not art
       if art then hdr.icon:SetAtlas(atlas) end
-      hdr.icon:SetSize(g.cell - 3, g.cell - 3)
+      -- the icon of the section: at the left of its shelf, or in the bottom row while it is collapsed; a
+      -- collapsed shelf that keeps its place as a slim bar: a small icon, the name and the number, the arrow
+      local h = slim and L.SLIM_H or g.cell
+      local size = slim and (L.SLIM_H - 2) or (g.cell - 3)
+      hdr:SetSize(slim and g.width or g.cell, h)
+      hdr:SetPoint("TOPLEFT", content, "TOPLEFT", sec.x, -sec.y)
+      for _, r in ipairs({ hdr.icon, hdr.letters, hdr.ring, hdr.fill }) do
+        r:SetPoint("CENTER", hdr, "TOPLEFT", g.cell / 2, -h / 2)
+      end
+      hdr.icon:SetSize(size, size)
+      Ring(hdr, size, custom and ringOK)
       hdr.letters:SetText(art and "" or ns.Letters(G.SectionName(sec.id), 2))
+      ScaleFont(hdr.letters, St.FONT, slim and 0.75 or 1)
       St.NumberFont(hdr.count, countSize)
+      -- a collapsed shelf is dimmer, its number in the labels' gold (the free slots' number stays white)
+      local dim = sec.collapsed and not slim
+      hdr.icon:SetAlpha(dim and 0.78 or 1)
+      hdr.count:SetTextColor(St.LABEL[1], St.LABEL[2], St.LABEL[3])
       hdr.rail:SetHeight(math.max(1, sec.bodyH - g.cell - 3))
-      if (lay.stays or not sec.collapsed) and sec.y > 0 then PlaceLine(sec.y) end
+      if slim then
+        hdr.text:SetPoint("LEFT", hdr, "LEFT", g.rail, 0)
+        ScaleFont(hdr.text, St.FONT, 12 / 14)
+        hdr.text:SetTextColor(St.FAINT[1], St.FAINT[2], St.FAINT[3])
+        hdr.arrow:SetPoint("RIGHT", hdr, "RIGHT", -2, 0)
+        hdr.arrow:SetSize(10, 10)
+        hdr.arrow:SetRotation(0)
+      end
+      if drawn then PlaceLine(sec.y + sec.h + (q.shelfGap - 1) / 2) end
     else
-      hdr:SetSize(g.width, L.HEADER_H)
+      hdr:SetSize(g.width, head.h)
       hdr:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -sec.y)
+      hdr.text:SetPoint("LEFT", hdr, "LEFT", 0, 0)
+      ScaleFont(hdr.text, St.FONT, head.font / 14)
+      hdr.text:SetTextColor(St.LABEL[1], St.LABEL[2], St.LABEL[3])
+      hdr.arrow:SetPoint("RIGHT", hdr, "RIGHT", 0, 0)
+      hdr.arrow:SetSize(head.arrow, head.arrow)
       hdr.arrow:SetRotation(sec.collapsed and 0 or -math.pi / 2)
+      hdr.ring:Hide(); hdr.fill:Hide()
     end
-    hdr.text:SetShown(not shelves); hdr.line:SetShown(not shelves); hdr.arrow:SetShown(not shelves)
+    hdr.band:SetShown(not shelves and head.band)
+    hdr.text:SetShown(not shelves or slim)
+    hdr.line:SetShown(not shelves)
+    hdr.arrow:SetShown(not shelves or slim)
     hdr.icon:SetShown(art)
     hdr.letters:SetShown(shelves and not art)
-    hdr.count:SetShown(shelves and sec.collapsed)
+    hdr.count:SetShown(shelves and sec.collapsed and not slim)
     hdr.rail:SetShown(shelves and not sec.collapsed and sec.bodyH > g.cell)
     hdr:Show()
   end
-  for i, blk in ipairs(lay.blocks) do
-    if not blk.section.collapsed then
-      if blk.label then
-        PlaceLabel(blk, blk.label, blk.x, blk.y, blk.w)
-      elseif shelves then
-        -- a name longer than its group runs on over the gap, up to the next group of the row or the edge
-        local name, nxt = G.GroupName(blk.group), lay.blocks[i + 1]
-        local room = (nxt and nxt.section == blk.section and nxt.y == blk.y and nxt.x or g.width + 2) - blk.x - 2
-        PlaceLabel(blk, name, blk.x, math.max(0, blk.y - 6), math.min(self:Measure(name) + 8, math.max(room, g.cell - 2)), true)
+
+  -- the marks between groups (no room of their own: inside the gaps)
+  local shades = L.Shades(lay)
+  if shelves then
+    local marks = ns.Opt("shelfMarks", self.key)
+    local tint = marks == "tint" or marks == "both"
+    local line = marks == "line" or marks == "both"
+    local padX = Clamp(math.floor(q.gap / 2) - 1, 2, 8)
+    for _, blk in ipairs(lay.blocks) do
+      local s = shades[blk] or 0
+      if tint and s > 0 and Drawn(blk) then
+        local a = 0.07 * SHADES[s + 1]
+        local padY = Clamp(math.floor(blk.section.rowGap / 2) - 1, 2, 5)
+        if blk.label then
+          Mark(blk.x - padX, blk.y - padY, blk.w + 2 * padX, blk.h + 2 * padY, TINT[1], TINT[2], TINT[3], a)
+        else
+          for i, r in ipairs(blk.rects) do
+            local top = i == 1 and padY or 0
+            local bottom = i < #blk.rects and blk.rects[i + 1].y - r.y - r.h or padY
+            Mark(r.x - padX, r.y - top, r.w + 2 * padX, r.h + top + bottom, TINT[1], TINT[2], TINT[3], a)
+          end
+        end
+      end
+      if line and Drawn(blk) then
+        -- a wrapped row of a group: a short mark at its left, so its first cells are not taken for a new group
+        for i, r in ipairs(blk.rects) do
+          if i > 1 then
+            local th = math.min(26, r.h)
+            Mark(r.x - 4, r.y + (r.h - th) / 2, 2, th, SEP[1], SEP[2], SEP[3], 1)
+          end
+        end
       end
     end
+    if line then
+      for _, s in ipairs(lay.seps) do
+        if not s.section.collapsed then
+          local wd = s.gapW >= 10 and 2 or 1
+          Mark(math.floor(s.x - wd / 2 + 0.5), s.y, wd, s.h, SEP[1], SEP[2], SEP[3], 1)
+        end
+      end
+    end
+  else
+    local marks = ns.Opt("groupMarks", self.key)
+    local rows = {}
+    for _, b in ipairs(lay.blocks) do
+      if not b.section.collapsed and b.label then
+        local key = tostring(b.section) .. ":" .. b.y
+        if not rows[key] then rows[key] = {}; rows[#rows + 1] = rows[key] end
+        table.insert(rows[key], b)
+      end
+    end
+    local pad = math.min(5, math.floor((q.gap - 4) / 2))
+    for _, row in ipairs(rows) do
+      local rh = 0
+      for _, b in ipairs(row) do rh = math.max(rh, b.h) end
+      for i, b in ipairs(row) do
+        if marks == "tint" then
+          -- a faint plate behind each group, with a fainter edge
+          local x, y, w, h = b.x - pad, b.y - 2, b.w + 2 * pad, b.h + 4
+          Mark(x, y, w, 1, 1, 0.92, 0.75, 0.07)
+          Mark(x, y + h - 1, w, 1, 1, 0.92, 0.75, 0.07)
+          Mark(x, y + 1, 1, h - 2, 1, 0.92, 0.75, 0.07)
+          Mark(x + w - 1, y + 1, 1, h - 2, 1, 0.92, 0.75, 0.07)
+          Mark(x + 1, y + 1, w - 2, h - 2, 1, 0.92, 0.75, 0.055)
+        elseif marks == "line" and i < #row then
+          Mark(b.x + b.w + q.gap / 2 - 0.5, b.y - 1, 1, rh + 2, VSEP[1], VSEP[2], VSEP[3], VSEP[4])
+        end
+      end
+    end
+  end
+
+  -- group labels, name rows and tags
+  local tags = {}
+  -- the bank is open with the reserve cells off: the tag of a group that holds something carries the
+  -- exchange badge at its end (W:PaintSpare), so it needs room for it too
+  local badged = {}
+  if self:MoveHint() and not ns.Opt("reserve") then
+    for _, cell in ipairs(lay.cells) do
+      if cell.state == "item" and not cell.pinned then badged[cell.group] = true end
+    end
+  end
+  for _, blk in ipairs(lay.blocks) do
+    if not blk.section.collapsed then
+      if blk.label then
+        -- «Shelves»: the name row's font steps down with its height
+        local ratio = shelves and (q.nameH >= 16 and 1 or q.nameH >= 14 and 11 / 12 or 10 / 12) or 1
+        PlaceLabel(blk, blk.label, blk.x, blk.y, blk.w, nil, blk.labelH, ratio)
+      elseif shelves and not blk.section.labelled then
+        -- How high a tag may rise: above the first row of a shelf into the gap (up to the line), above a
+        -- later row up to the cells over it. Room (the rows opened for the key): it covers nothing.
+        local sec = blk.section
+        local cap
+        if math.abs(blk.y - sec.bodyY) < 0.5 then
+          cap = sec.cap + sec.extra
+        else
+          local above = -math.huge
+          for _, c in ipairs(lay.cells) do
+            if c.block.section == sec and c.y + g.cell <= blk.y + 0.5 then above = math.max(above, c.y + g.cell) end
+          end
+          cap = blk.y - above - 1
+        end
+        local rise = lay.room and math.min(q.tagH + 1, cap) or math.min(q.tagH, cap)
+        local name = G.GroupName(blk.group)
+        local need = math.ceil(self:Measure(name)) + 8 + (badged[blk.group] and BADGE_W or 0)
+        tags[#tags + 1] = { blk = blk, name = name, x = blk.x, top = blk.y - rise, need = need }
+      end
+    end
+  end
+  -- a tag is as wide as its name needs, up to the next tag of its height, never narrower than its group
+  for _, t in ipairs(tags) do
+    local limit = g.width - t.x
+    for _, u in ipairs(tags) do
+      if u ~= t and u.x > t.x and t.top < u.top + q.tagH and u.top < t.top + q.tagH then limit = math.min(limit, u.x - t.x - 2) end
+    end
+    local w = math.max(math.min(t.need, limit), math.min(t.need, math.max(t.blk.w, g.cell - 2)))
+    PlaceLabel(t.blk, t.name, t.x, t.top, w, true, q.tagH, math.max(9, q.tagH - 2) / 12)
+    -- a tag cut short by the next one gives the badge its room from the name
+    if badged[t.blk.group] then self:GetLabel(nLabel).tagText:SetWidth(math.max(1, w - 6 - BADGE_W)) end
   end
   for _, cell in ipairs(lay.cells) do
     cell.holder, cell.plain = nil, nil
     if L.IsDrawn(cell) then Place(cell, content) end
   end
 
-  -- «Empty»: in «Shelves» the counters need no name, they end the bottom row
+  -- «Empty»: in «Shelves» the counters need no name, they end the bottom row; every free slot one by one is
+  -- a shelf of its own, with the bag's icon in the rail
+  local free = self.freeIcon
   if shelves then
-    if lay.emptyY > 0 then PlaceLine(lay.emptyY) end
+    if lay.emptyLine then PlaceLine(lay.emptyLine) end
+    if lay.emptyShelf then
+      free = free or self:MakeFreeIcon()
+      local size = g.cell - 3
+      free:SetSize(g.cell, g.cell)
+      free:ClearAllPoints()
+      free:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -lay.emptyShelf.y)
+      Ring(free, size, ringOK)
+      free.icon:SetSize(size * 0.7, size * 0.7)
+      local h = lay.emptyShelf.rows * g.step - L.GAP
+      free.rail:SetHeight(math.max(1, h - g.cell - 3))
+      free.rail:SetShown(h > g.cell)
+    end
   else
     PlaceLabel(nil, T.EMPTY, lay.emptyX, lay.emptyY, 120)
   end
+  if free then free:SetShown(shelves and lay.emptyShelf ~= nil) end
   for _, e in ipairs(lay.empties) do PlaceCell(e, content, e.x, e.y) end
   -- the «+» after a group that has no reserve cell, shown by W:PaintSpare: under the player's key when the
   -- reserve cells are off, and always while a click on it can move the group (the bank is open)
@@ -204,7 +407,7 @@ function W:Draw()
     self.emptyLine:SetHeight(1.5)
   end
   self.emptyLine:ClearAllPoints()
-  self.emptyLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(lay.emptyY - 8))
+  self.emptyLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(lay.emptyLineY or 0))
   self.emptyLine:SetWidth(g.width)
   self.emptyLine:SetShown(not shelves)
 
@@ -213,19 +416,54 @@ function W:Draw()
   for i = nLabel + 1, #self.labels do self.labels[i].tag = nil; self.labels[i]:Hide() end
   for i = nHeader + 1, #self.headers do self.headers[i]:Hide() end
   for i = nLine + 1, #self.shelfLines do self.shelfLines[i]:Hide() end
+  for i = nMark + 1, #self.marks do self.marks[i]:Hide() end
 
   content:SetSize(g.width, lay.height)
   self:Resize()
   self:Paint()
 end
 
--- Window size: everything fits, up to the screen; beyond that the groups scroll.
+-- «Shelves»: the icon of the shelf of free slots (every free slot one by one): a bag in the ring of the
+-- section icons, and the rail down a shelf of several rows.
+function W:MakeFreeIcon()
+  local b = CreateFrame("Button", nil, self.content)
+  b.fill = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+  b.fill:SetPoint("CENTER")
+  b.fill:SetColorTexture(0.14, 0.11, 0.055, 1)
+  b.ring = b:CreateTexture(nil, "BORDER")
+  b.ring:SetPoint("CENTER")
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetPoint("CENTER")
+  b.icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_03")
+  for _, t in ipairs({ b.fill, b.icon }) do
+    local mask = b:CreateMaskTexture()
+    mask:SetAllPoints(t)
+    mask:SetTexture(St.ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    t:AddMaskTexture(mask)
+  end
+  b.rail = b:CreateTexture(nil, "ARTWORK")
+  b.rail:SetColorTexture(St.LINE[1], St.LINE[2], St.LINE[3], 1)
+  b.rail:SetWidth(2)
+  b.rail:SetPoint("TOP", b, "BOTTOM", 0, -3)
+  b:SetScript("OnEnter", function(icon)
+    GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
+    GameTooltip:SetText(T.FREE_SLOTS, 1, 0.82, 0)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  self:Draggable(b)
+  self.freeIcon = b
+  return b
+end
+
+-- Window size: everything fits, up to the screen; beyond that the groups scroll, with a thin thumb in the
+-- right margin that says so.
 function W:Resize()
   local f, lay = self.frame, self.lay
   local g = lay.g
   f:SetWidth(g.width + 2 * PAD)
   local y = TOP + TOOLBAR + 6
-  if self:PinsOn() then y = y + math.max(g.cell, lay.pinsHeight) + 8 end
+  if lay.pinsOn then y = y + math.max(g.cell, lay.pinsHeight) + lay.q.pinAfter end
   local below = FOOTER_H + 6
   local screen = (UIParent and UIParent:GetHeight() or 1000) / math.max(0.1, (f:GetScale() or 1))
   local maxContent = math.max(120, screen - 40 - y - below)
@@ -236,7 +474,31 @@ function W:Resize()
   local max = math.max(0, lay.height - contentH)
   if self.scroll:GetVerticalScroll() > max then self.scroll:SetVerticalScroll(max) end
   f:SetHeight(y + contentH + below)
+  self:PlaceThumb()
   self:PlaceButtons()
+end
+
+-- The scroll thumb: shown only while the groups do not fit; its place follows the scroll.
+function W:PlaceThumb()
+  local lay = self.lay
+  if not lay then return end
+  local t = self.thumb
+  if not t then
+    t = self.frame:CreateTexture(nil, "OVERLAY")
+    t:SetColorTexture(St.LINE[1] * 1.6, St.LINE[2] * 1.6, St.LINE[3] * 1.6, 0.9)
+    t:SetWidth(3)
+    self.thumb = t
+  end
+  local view = self.scroll:GetHeight() or 0
+  local total = lay.height
+  if total <= view + 0.5 or view <= 0 then t:Hide(); return end
+  local h = math.max(16, view * view / total)
+  local max = total - view
+  local at = (max > 0 and self.scroll:GetVerticalScroll() / max or 0) * (view - h)
+  t:SetHeight(h)
+  t:ClearAllPoints()
+  t:SetPoint("TOPLEFT", self.scroll, "TOPRIGHT", math.floor((PAD - 3) / 2), -at)
+  t:Show()
 end
 
 -- Collapsed sections changed: every body moves as a whole, nothing is sorted again.
@@ -384,6 +646,7 @@ function W:Paint()
   local all = #self.stacks
   for _, e in ipairs(self.empties or {}) do all = all + e.free end
   f.slotCount:SetText(T.F("SLOTS", #self.stacks, all))
+  St.FitTitle(f)
   self:PaintFooter()
   self:PaintCatcher()
 end
@@ -400,12 +663,23 @@ end
 -- Where a dropped item moves to a group, shown while the player's key is held: the name on every group label
 -- (and on the header of a section of one group) turns gold, and the «+» stands after a group that has no
 -- reserve cell; in «Shelves» the name of every group shows as a tag. While the bank is open (W:MoveHint)
--- every «+» there is room for stands without the key, whatever the setting, and the key turns the «+» of
--- a group that holds something into the exchange button: a click on it moves the group to the other window. Only
+-- the key turns the «+» of a group that holds something into the exchange button: a click on it moves the
+-- group to the other window. Only
 -- plain frames are shown and hidden, so this runs in combat too.
 function W:PaintSpare()
   local on = ns.ModDown()
-  local spares = self:MoveHint() ~= nil or (on and self.spareKey)
+  local hint = self:MoveHint() ~= nil
+  -- The bank is open and the reserve cells are off: a «+» stands only where a group's row has room for it,
+  -- so it would seem that the others cannot move. Then no «+» at all, and under the key every group that holds
+  -- something shows the exchange badge on its name (a click on the name moves it).
+  local spares = (hint and not self.spareKey) or (on and self.spareKey and not hint)
+  local badge = on and hint and self.spareKey
+  local full = {}
+  if badge then
+    for _, cell in ipairs(self.lay.cells) do
+      if cell.state == "item" and not cell.pinned then full[cell.group] = true end
+    end
+  end
   for _, c in ipairs(self.cells) do
     local d = c.data
     if d and d.kind == "reserve" then
@@ -417,10 +691,19 @@ function W:PaintSpare()
     if b.tag then b:SetShown(on) end
     local c = on and b.group and St.GOLD or St.LABEL_SMALL
     b.text:SetTextColor(c[1], c[2], c[3])
+    local show = badge and b.group ~= nil and full[b.group] == true and b:IsShown()
+    if show then
+      local fs = b.tag and b.tagText or b.text
+      b.swap:ClearAllPoints()
+      b.swap:SetPoint("LEFT", fs, "LEFT", math.min(fs:GetStringWidth() or 0, fs:GetWidth() or 0) + 2, 0)
+    end
+    b.swap:SetShown(show)
   end
   for _, h in ipairs(self.headers) do
     local c = on and h.sec and h.sec.single and St.GOLD or h.nameColor
     h.text:SetTextColor(c[1], c[2], c[3])
+    local show = badge and h:IsShown() and h.text:IsShown() and h.sec ~= nil and h.sec.single and full[h.sec.groups[1]] == true
+    h.swap:SetShown(show or false)
   end
 end
 

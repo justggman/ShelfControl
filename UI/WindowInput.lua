@@ -1,7 +1,7 @@
 -- WindowInput: what the player does in a window - tooltips, clicks, dropping an item on a group, the
 -- strip or a free slot, folding, the order of groups by dragging, the menu of an item.
 local _, ns = ...
-local G, S, Scan, St, T = ns.Groups, ns.Store, ns.Scan, ns.Style, ns.L
+local G, L, S, Scan, St, T = ns.Groups, ns.Layout, ns.Store, ns.Scan, ns.Style, ns.L
 local W = ns.Window
 
 ---------------------------------------------------------------- tooltips
@@ -84,7 +84,14 @@ end
 
 -- What is under the pointer (UI\Window.lua keeps it in self.over), told again when the key goes down or up.
 function W:ModChanged()
-  self:PaintSpare()
+  local lay = self.lay
+  if lay and lay.roomable and not InCombatLockdown() then
+    -- «Shelves»: the rows open for the tags while the key is held and close again (in combat the tags lie over the cells)
+    L.Reflow(lay, self:Collapsed(), ns.ModDown())
+    self:Draw()
+  else
+    self:PaintSpare()
+  end
   local o = self.over
   if not o then return end
   if not (o.frame:IsVisible() and o.frame:IsMouseOver()) then self.over = nil; return end
@@ -102,6 +109,24 @@ end
 ns.On("MODIFIER_STATE_CHANGED", function()
   for _, w in ipairs(ns.windows or {}) do
     if w:IsShown() then w:ModChanged() end
+  end
+end)
+
+-- The bank's empty «Pinned» strip stands while an item is on the cursor (W:HidesEmptyPins). Nothing is sorted
+-- again: the sections only move down or up by the strip.
+function W:CursorChanged()
+  local lay = self.lay
+  if not lay or self.key ~= "bank" or not self:PinsOn() or InCombatLockdown() then return end
+  local on = not (self:HidesEmptyPins() and #lay.pins == 1)
+  if on == lay.pinsOn then return end
+  lay.pinsOn = on
+  L.Reflow(lay, self:Collapsed())
+  self:Draw()
+end
+
+ns.On("CURSOR_CHANGED", function()
+  for _, w in ipairs(ns.windows or {}) do
+    if w:IsShown() then w:CursorChanged() end
   end
 end)
 

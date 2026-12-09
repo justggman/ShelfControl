@@ -159,10 +159,10 @@ test("the view «Shelves»: the window is lower, a section is its icon at the le
   assertAlmostEquals(top, K.Header(bag, "crafting"):GetTop(), 0.01)
 end)
 
-test("the view «Shelves» with «A collapsed shelf stays in place»: a collapsed section stays where it was, one cell high, with its number", function()
+test("the view «Shelves» with «Collapsed shelf: stays in place»: a collapsed section stays where it was, one cell high, with its number", function()
   local bag = K.Reset()
   ns.SetOpt("view", "shelves")
-  ns.SetOpt("shelfStays", true)
+  ns.SetOpt("shelfCollapsed", "stay")
   local hdr = K.Header(bag, "crafting")
   local all, h, top = Count(K.Holders(bag)), bag.content:GetHeight(), bag.content:GetTop() - hdr:GetTop()
   hdr:Click()

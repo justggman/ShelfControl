@@ -1,5 +1,6 @@
--- A known limit, kept on purpose: the bag near the top of the screen (the add-on's default place,
--- BOTTOMRIGHT -80, 110, with the full stand bag: its top 38 below the top of the screen). The strip of
+-- A known limit, kept on purpose: the bag near the top of the screen (until 0.13.0 the add-on's default
+-- place, BOTTOMRIGHT -80, 110, put the full stand bag there; the lower views of 0.13.0 do not, so the case
+-- moves the bag so its top is 38 below the top of the screen). The strip of
 -- bag slots stands above the window and is held on the screen, so there it is pressed down onto the
 -- title bar and covers the close
 -- button and the count of slots (Features/Bag.lua ns.BagSlots). The player keeps the bag lower in the game
@@ -24,8 +25,10 @@ local KNOWN = table.concat({
   "textunder Bag.top[FontString]: '…' under Bag.bagSlots",
 }, "\n")
 
-test("the bag at its default place, its top near the top of the screen: the strip of bag slots covers the close button and the count (known limit)", function()
+test("the bag with its top near the top of the screen: the strip of bag slots covers the close button and the count (known limit)", function()
   K.Reset()
+  ShelfControlBag:ClearAllPoints()
+  ShelfControlBag:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -80, -38)
   local top = ShelfControlBag:GetTop()
   assertTrue(top > UIParent:GetHeight() - 60)
   assertEquals("", Findings())

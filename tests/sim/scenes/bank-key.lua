@@ -1,6 +1,5 @@
--- The bank open in «Shelves» with the reserve cells switched off and the player's key held: a «+» stands
--- after every group that has room for it, and it is the round exchange button where the group holds
--- something (a click moves the whole group).
+-- The bank open in «Shelves» with the reserve cells switched off and the player's key held: no «+» at all,
+-- the name of every group that holds something carries the exchange badge (a click on it moves the whole group).
 local ns = SC_KIT.NS()
 ns.SetLanguage("ruRU")
 local s = ShelfControlDB.settings

@@ -113,6 +113,27 @@ local function Rock(f, shade)
   return bg
 end
 
+St.BAND_Y = -(3 + 1 + 10) * 0.8
+St.TITLE_LEFT = 38     -- a title that does not fit in the middle starts here, after the portrait
+
+-- The title stands in the middle of the band unless it would run into the slot count (a narrow window,
+-- a long title): then it starts after the portrait and is cut short before the count.
+function St.FitTitle(f)
+  local t, count = f.title, f.slotCount
+  t:SetWidth(0)
+  local tw, w = t:GetStringWidth() or 0, f:GetWidth() or 0
+  local countLeft = w - 34 - (count:GetStringWidth() or 0) - 8
+  t:ClearAllPoints()
+  if w / 2 + tw / 2 <= countLeft then
+    t:SetPoint("CENTER", f, "TOP", 0, St.BAND_Y)
+    return
+  end
+  t:SetPoint("LEFT", f, "TOPLEFT", St.TITLE_LEFT, St.BAND_Y)
+  t:SetJustifyH("LEFT")
+  t:SetWordWrap(false)
+  t:SetWidth(math.max(20, math.min(tw, countLeft - St.TITLE_LEFT)))
+end
+
 -- Window frame: background, the game's held-bag border with a round portrait, title and slot count.
 function St.Window(f, title, portrait)
   f.bg = Rock(f, 0.55)
@@ -174,7 +195,7 @@ function St.Window(f, title, portrait)
   -- middle of that band whatever the font: the game's own title of a frame with this border is 20 high
   -- and 1 below the border's top (PortraitFrameTemplate, TitleContainer), and the border here is drawn at
   -- 0.8 of its size, 3 below the window's top.
-  local BAND_Y = -(3 + 1 + 10) * 0.8
+  local BAND_Y = St.BAND_Y
   local top = CreateFrame("Frame", nil, f)
   top:SetAllPoints(f)
   top:SetFrameLevel(border:GetFrameLevel() + 2)
