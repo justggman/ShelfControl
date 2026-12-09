@@ -14,7 +14,7 @@ param(
 )
 $proj = Split-Path -Parent $PSScriptRoot
 
-$running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^Wow' })
+$running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^Wow' -and $_.ProcessName -notmatch '^wow-sim' })
 if ($running.Count -gt 0) {
   Write-Output "The game is running ($($running[0].ProcessName)): close it first. Nothing was copied."
   exit 3
