@@ -92,24 +92,74 @@ function Live.PartFrames(part, sub)
   return list
 end
 
+-- A group is outlined as a whole, not cell by cell: one box (screen pixels) round its label and its items.
+-- In «Shelves» a group runs on from row to row, so there it is one box per row. A section: its header and
+-- the boxes of its groups.
+function Live.GroupBoxes(sub)
+  local shelves = ns.Opt("view") == "shelves"
+  local boxes, at = {}, {}
+  local function Grow(key, f, right)
+    local l, b, r, t = Box(f)
+    if not l then return end
+    if right then r = math.min(r, l + right) end
+    local box = at[key]
+    if not box then
+      box = { l, b, r, t }
+      at[key], boxes[#boxes + 1] = box, box
+    else
+      box[1], box[2], box[3], box[4] = math.min(box[1], l), math.min(box[2], b), math.max(box[3], r), math.max(box[4], t)
+    end
+  end
+  local frames = Live.PartFrames("groups", sub)
+  for _, f in ipairs(frames) do
+    if f.sec then
+      Grow(f, f)
+    elseif f.cell then
+      local _, _, _, top = Box(f)
+      Grow(f.cell.group .. (shelves and top and (":" .. math.floor(top + 0.5)) or ""), f)
+    end
+  end
+  for _, f in ipairs(frames) do
+    if not f.sec and not f.cell then
+      local key = f.group
+      if shelves then   -- the name tag belongs to the row it stands in
+        local _, b, _, t = Box(f)
+        key = f
+        for k, box in pairs(at) do
+          if type(k) == "string" and k:sub(1, #f.group + 1) == f.group .. ":" and b and (b + t) / 2 >= box[2] and (b + t) / 2 <= box[4] then key = k end
+        end
+      end
+      -- a label is as wide as its group with the «+» cell; the box takes only its name
+      local fs = f.tag and f.tagText or f.text
+      Grow(key, f, fs and (fs:GetStringWidth() + 4) * f:GetEffectiveScale() or nil)
+    end
+  end
+  return boxes
+end
+
+local function GoodSub(sub)
+  return sub == nil or (sub.group ~= nil and G.IsGroup(sub.group)) or (sub.section ~= nil and G.IsSection(sub.section))
+end
+
 -- What is under the point (screen pixels); nil outside the bag. The deepest part wins.
 function Live.ZoneAt(x, y)
   local win = ns.bag
   if not (win and win:IsShown() and In(win.frame, x, y)) then return nil end
   local inScroll = In(win.scroll, x, y)
-  local function Zone(part, name, sub, strong)
-    return { part = part, name = name or Live.PartName(part), sub = sub, strong = strong, frames = Live.PartFrames(part, sub) }
+  local function Zone(part, name, sub, strong, line)
+    return { part = part, name = name or Live.PartName(part), sub = sub, strong = strong, line = line,
+             frames = Live.PartFrames(part, sub) }
   end
   if inScroll then
     for _, l in ipairs(win.labels) do
       if l:IsShown() and In(l, x, y) then
-        if l.group then return Zone("groups", T.F("LIVE_TAG_GROUP", G.GroupName(l.group)), { group = l.group }) end
+        if l.group then return Zone("groups", T.F("LIVE_TAG_GROUP", G.GroupName(l.group)), { group = l.group }, nil, l) end
         return Zone("free")
       end
     end
     for _, h in ipairs(win.headers) do
       if h:IsShown() and h.sec and In(h, x, y) then
-        return Zone("groups", T.F("LIVE_TAG_SECTION", G.SectionName(h.sec.id)), { section = h.sec.id })
+        return Zone("groups", T.F("LIVE_TAG_SECTION", G.SectionName(h.sec.id)), { section = h.sec.id }, nil, h)
       end
     end
   end
@@ -254,15 +304,33 @@ local function Paint()
   local o = Live.overlay
   if not o then return end
   local zone = Live.hover or Live.shown
-  local frames = zone and zone.frames or {}
-  for i, f in ipairs(frames) do
-    local r = o:RingAt(i)
-    r:ClearAllPoints()
-    r:SetAllPoints(f)
-    r:SetAlpha((zone.strong and f ~= zone.strong) and 0.35 or 1)
-    r:Show()
+  -- the group or section whose page is open stays outlined
+  if not zone and Live.part == "groups" and Live.sub then
+    zone = { part = "groups", sub = Live.sub, frames = Live.PartFrames("groups", Live.sub) }
   end
-  for i = #frames + 1, #o.rings do o.rings[i]:Hide() end
+  local frames = zone and zone.frames or {}
+  local boxes = zone and zone.part == "groups" and Live.GroupBoxes(zone.sub) or nil
+  if boxes then
+    local s = o:GetEffectiveScale()
+    local l, b = Box(o)
+    for i, box in ipairs(boxes) do
+      local r = o:RingAt(i)
+      r:ClearAllPoints()
+      r:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", (box[1] - l) / s - 1, (box[2] - b) / s - 1)
+      r:SetSize((box[3] - box[1]) / s + 2, (box[4] - box[2]) / s + 2)
+      r:SetAlpha(1)
+      r:Show()
+    end
+  else
+    for i, f in ipairs(frames) do
+      local r = o:RingAt(i)
+      r:ClearAllPoints()
+      r:SetAllPoints(f)
+      r:SetAlpha((zone.strong and f ~= zone.strong) and 0.35 or 1)
+      r:Show()
+    end
+  end
+  for i = #(boxes or frames) + 1, #o.rings do o.rings[i]:Hide() end
 
   local hover = Live.hover
   if hover and hover.x then
@@ -274,7 +342,13 @@ local function Paint()
     local x = hover.x + 16 * s
     if x + o.tag:GetWidth() * s > r then x = math.max(l, hover.x - 8 * s - o.tag:GetWidth() * s) end
     o.tag:ClearAllPoints()
-    o.tag:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", (x - l) / s, (hover.y - b) / s + 6)
+    -- above the pointer; the tag of a group or a section on the line of its name, so it covers no other name
+    local y = (hover.y - b) / s + 6
+    if hover.line then
+      local _, lb, _, lt = Box(hover.line)
+      if lb then y = ((lb + lt) / 2 - b) / s - 10 end
+    end
+    o.tag:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", (x - l) / s, y)
     o.tag:Show()
   else
     o.tag:Hide()
@@ -316,6 +390,7 @@ local function Snapshot()
   return {
     settings = Copy(ns.db.settings), account = account ~= ns.db.settings and Copy(account) or nil,
     locked = Copy(ns.db.locked), pos = Copy(ns.db.pos), currencies = Copy(ns.cdb.currencies),
+    rules = Copy(ns.db.rules),
   }
 end
 
@@ -330,6 +405,7 @@ function Live.Revert()
   if s.account then Refill(ShelfControlDB.settings, s.account) end
   Refill(ns.db.locked, s.locked)
   Refill(ns.db.pos, s.pos)
+  Refill(ns.db.rules, s.rules)
   ns.cdb.currencies = Copy(s.currencies)
   for _, w in ipairs(ns.windows or {}) do St.SetLock(w.footer.lock, ns.IsLocked(w.key)) end
   ns.OnSettingChanged()
@@ -345,6 +421,8 @@ end
 -- A setting was changed from the panel, or the bag was drawn anew: the panel and the marks follow.
 function Live.Refresh()
   if not Live.on then return end
+  -- the group or section of the open page is no more (deleted, or the changes were undone): its list
+  if Live.part == "groups" and not GoodSub(Live.sub) then return Live.Pick("groups") end
   if Live.shown then Live.shown.frames = Live.PartFrames(Live.shown.part, Live.shown.sub) end
   Live.hover = nil
   Paint()
@@ -356,6 +434,7 @@ end
 function Live.Pick(part, sub)
   if not Live.on then return end
   Kit.CloseMenu()
+  if part == "groups" and not GoodSub(sub) then sub = nil end
   Live.part, Live.sub, Live.status = part, sub, nil
   Live.shown = nil
   Live.panel:Open(part)

@@ -26,7 +26,7 @@ local function RowTip(row)
   local d = row.d
   local why = d.off and d.off() or nil
   local body = why or (d.tip and T[d.tip]) or nil
-  local back = d.get and not why and not row:IsDefault() and T.F("LIVE_RMB_LINE", row:DefaultText()) or nil
+  local back = d.get and not d.plain and not why and not row:IsDefault() and T.F("LIVE_RMB_LINE", row:DefaultText()) or nil
   if not (body or back) then return end
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
   GameTooltip:SetText(T[d.label], 1, 0.82, 0)
@@ -47,7 +47,7 @@ end
 -- Right click on a setting: one line that puts its standard value back.
 local function RowMenu(row)
   local d = row.d
-  if not d.get or (d.off and d.off()) then return end
+  if not d.get or d.plain or (d.off and d.off()) then return end
   local same = row:IsDefault()
   Kit.OpenMenu(row, {
     rows = function()
@@ -282,12 +282,23 @@ function Rows.button(page, d)
   row.button = b
   b:SetPoint("TOPLEFT", 0, -3)
   b:SetPoint("TOPRIGHT", 0, -3)
-  b:SetLabel(T[d.label])
+  b:SetLabel(d.label and T[d.label] or "")
   b:SetScript("OnClick", function()
     d.click()
     page.undo = nil
     Live.Refresh()
   end)
+  -- an idle button takes no mouse: the row under it says why
+  row:EnableMouse(true)
+  row:SetScript("OnEnter", function(self)
+    local why = self.d.off and self.d.off()
+    if type(why) ~= "string" then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(self.button.text:GetText(), 1, 0.82, 0)
+    GameTooltip:AddLine(why, 0.85, 0.85, 0.85, true)
+    GameTooltip:Show()
+  end)
+  row:SetScript("OnLeave", function() GameTooltip:Hide() end)
   function row:Refresh()
     if self.d.text then self.button:SetLabel(self.d.text()) end
     self.button:SetOff(self.d.off and self.d.off() and true or false)
@@ -345,10 +356,15 @@ function Rows.note(page, d)
   row.label:SetJustifyH("LEFT")
   row.label:SetWidth(W)
   row.label:SetPoint("TOPLEFT", 0, -5)
-  row.label:SetText(T[d.label])
+  row.label:SetText(d.label and T[d.label] or "")
   row.h = math.ceil(row.label:GetStringHeight()) + 10
   row:SetSize(W, row.h)
-  function row:Refresh() end
+  function row:Refresh()
+    if not self.d.text then return end
+    self.label:SetText(self.d.text())
+    self.h = math.ceil(self.label:GetStringHeight()) + 10
+    self:SetHeight(self.h)
+  end
   return row
 end
 
@@ -380,26 +396,35 @@ function Rows.part(page, d)
   return row
 end
 
+-- The kinds of rows of «Группы» are in Settings\LiveGroupRows.lua.
+Live.Rows, Live.SettingRow, Live.WideButton, Live.Bind = Rows, SettingRow, WideButton, Bind
+
 ---------------------------------------------------------------- pages
 -- A page: the rows of one part, built once. Its rows are placed anew at every refresh (a row may hide).
+-- A row with fixed = true stands above the rows that scroll.
 local function BuildPage(panel, part, rows)
   local page = CreateFrame("Frame", nil, panel.body)
   page.part, page.rows = part, {}
   page:SetPoint("TOPLEFT")
   page:SetWidth(W)
-  for _, d in ipairs(rows) do page.rows[#page.rows + 1] = Rows[d.kind](page, d) end
+  for _, d in ipairs(rows) do
+    local row = Rows[d.kind](page, d)
+    if d.fixed then row:SetParent(panel.top) end
+    page.rows[#page.rows + 1] = row
+  end
   function page:Refresh()
-    local y = 0
+    local y, top = 0, 0
     for _, row in ipairs(self.rows) do
       local on = not row.d.shown or row.d.shown()
       row:SetShown(on)
       if on then
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 0, -y)
+        row:SetPoint("TOPLEFT", 0, -(row.d.fixed and top or y))
         row:Refresh()
-        y = y + row.h
+        if row.d.fixed then top = top + row.h else y = y + row.h end
       end
     end
+    self.fixed = top
     self:SetHeight(math.max(1, y))
   end
   page:Hide()
@@ -499,6 +524,16 @@ function Live.BuildPanel()
   p.crumb:SetPoint("RIGHT", p, "RIGHT", -pad, 0)
   p.crumb:SetJustifyH("LEFT")
   p.crumb:SetWordWrap(false)
+  -- «/ Группы» in the path of a group or a section: the way back to their list
+  local mid = CreateFrame("Button", nil, p)
+  p.mid = mid
+  mid:SetPoint("LEFT", all, "RIGHT", 2, 0)
+  mid.text = St.Text(mid, St.FONT_SMALL, St.UI.text)
+  mid.text:SetPoint("LEFT")
+  mid:SetScript("OnClick", function() Live.Pick(Live.part) end)
+  mid:SetScript("OnEnter", function(self) Color(self.text, St.UI.accent) end)
+  mid:SetScript("OnLeave", function(self) Color(self.text, St.UI.text) end)
+  mid:Hide()
   local function Rule(y, fromTop)
     local t = p:CreateTexture(nil, "ARTWORK")
     t:SetColorTexture(St.UI.edge[1], St.UI.edge[2], St.UI.edge[3], 1)
@@ -518,6 +553,10 @@ function Live.BuildPanel()
   p.body = body
   body:SetSize(W, 1)
   scroll:SetScrollChild(body)
+  -- the rows of a page that do not scroll
+  p.top = CreateFrame("Frame", nil, p)
+  p.top:SetPoint("TOPLEFT", pad, -LOOK.head)
+  p.top:SetSize(W, 1)
   p.bar = Kit.ScrollBar(p)
   p.bar:SetPoint("TOPRIGHT", p, "TOPRIGHT", -3, -LOOK.head)
   local function ScrollTo(at)
@@ -590,21 +629,30 @@ function Live.BuildPanel()
     end)
   end
   p:SetScript("OnUpdate", function() Live.StepAside() end)
-  p:SetScript("OnHide", function(self) self.ask:Hide() end)
+  p:SetScript("OnHide", function(self)
+    self.ask:Hide()
+    if Live.dialog then Live.dialog.veil:Hide() end
+  end)
 
+  -- A part with pages() has several: it says which one is open now (its key and its rows).
   local pages = {}
   function p:Page(id)
-    local key = id or "root"
+    local part = id and Live.Part(id) or nil
+    local key, rows = id or "root", nil
+    if part and part.pages then key, rows = part.pages() end
     if not pages[key] then
-      local part = id and Live.Part(id) or nil
-      pages[key] = BuildPage(self, part, part and (part.old and OldRows(part) or part.rows) or RootRows())
+      pages[key] = BuildPage(self, part, rows or (part and (part.old and OldRows(part) or part.rows)) or RootRows())
     end
     return pages[key]
   end
 
   -- Show a part's page (nil: the list of the parts).
   function p:Open(id)
-    if self.page then self.page.undo = nil; self.page:Hide() end
+    if self.page then
+      self.page.undo = nil
+      self.page:Hide()
+      for _, row in ipairs(self.page.rows) do if row.d.fixed then row:Hide() end end
+    end
     self.page = self:Page(id)
     self.page:Show()
     self.ask:Hide()
@@ -616,8 +664,19 @@ function Live.BuildPanel()
     local id = Live.part
     Color(self.all.text, id and St.UI.text or St.UI.accent)
     self.all:EnableMouse(id ~= nil)
-    self.crumb:SetText(id and ("/ " .. Live.PartName(id)) or "")
+    local part = id and Live.Part(id) or nil
+    local leaf = part and part.leaf and part.leaf() or nil
+    self.mid:SetShown(leaf ~= nil)
+    if leaf then
+      self.mid.text:SetText("/ " .. Live.PartName(id))
+      self.mid:SetSize(self.mid.text:GetStringWidth() + 2, 16)
+    end
+    self.crumb:SetPoint("LEFT", leaf and self.mid or self.all, "RIGHT", 2, 0)
+    self.crumb:SetText(id and ("/ " .. (leaf or Live.PartName(id))) or "")
     self.page:Refresh()
+    self.top:SetHeight(math.max(1, self.page.fixed))
+    scroll:SetPoint("TOPLEFT", pad, -(LOOK.head + self.page.fixed))
+    self.bar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3, -(LOOK.head + self.page.fixed))
     body:SetHeight(self.page:GetHeight())
     ScrollTo(scroll:GetVerticalScroll())
     self.status:SetText(Live.status or "")
@@ -629,6 +688,7 @@ end
 function Live.Escape()
   local p = Live.panel
   if Kit.MenuOwner() then Kit.CloseMenu()
+  elseif Live.dialog and Live.dialog.veil:IsShown() then Live.dialog.veil:Hide()
   elseif p.ask:IsShown() then p.ask:Hide()
   else Live.Leave() end
 end

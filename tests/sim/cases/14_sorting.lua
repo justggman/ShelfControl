@@ -93,12 +93,13 @@ test("Alt+right click on an item opens its menu and does not use the item: every
   local rows = OpenMenu(h)
   assertNotNil(rows)
   assertEquals(0, #SC_SIM.used)
-  assertTrue(rows[1].header and rows[1].text == T.ITEM_TO_GROUP)
+  assertEquals("potions", rows[1].configure)            -- «Настроить группу»: the way to its page
+  assertTrue(rows[2].header and rows[2].text == T.ITEM_TO_GROUP)
   assertTrue(RowOf(rows, "potions").picked)
   assertFalse(RowOf(rows, "food").picked)
   local groups = 0
   for _, row in ipairs(rows) do
-    if not row.header then
+    if not row.header and not row.configure then
       groups = groups + 1
       assertTrue(G.IsGroup(row.key) and G.IsOn(row.key))
     end

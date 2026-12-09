@@ -449,15 +449,17 @@ end
 ---------------------------------------------------------------- dialog
 -- A question over the settings window, which waits behind a veil: Confirm (two buttons) and Ask (a text
 -- box too). The button that does the thing is named by what it does.
-function Kit.Dialog(owner)
+-- bare (the settings mode, owner the whole screen): nothing is dimmed and the box stands in the upper
+-- third; clicks elsewhere still do nothing until the question is answered.
+function Kit.Dialog(owner, bare)
   local veil = CreateFrame("Button", nil, owner)
   veil:SetAllPoints(owner)
   veil:SetFrameLevel(owner:GetFrameLevel() + 100)
-  Kit.Fill(veil, { 0, 0, 0, 0.6 })
+  if bare then veil:SetFrameStrata("DIALOG") else Kit.Fill(veil, { 0, 0, 0, 0.6 }) end
   veil:Hide()
   local d = CreateFrame("Frame", nil, veil)
   d:SetWidth(400)
-  d:SetPoint("CENTER")
+  if bare then d:SetPoint("TOP", 0, -math.floor(owner:GetHeight() / 6)) else d:SetPoint("CENTER") end
   d:EnableMouse(true)
   Kit.Fill(d, St.UI.menu)
   Kit.Edge(d)

@@ -370,6 +370,10 @@ function W:ItemMenu(cell, anchor)
     rows = function()
       local home, now = Groups()
       local rows = {}
+      -- an item shown inside a group of the bag: the way to that group's page in the settings mode
+      if self == ns.bag and cell.group and not self:IsPinned(id) then
+        table.insert(rows, { configure = cell.group, text = T.LIVE_G_CONFIGURE })
+      end
       if now ~= home then table.insert(rows, { key = home, text = T.F("ITEM_BACK", G.GroupName(home)) }) end
       table.insert(rows, { header = true, text = T.ITEM_TO_GROUP })
       for _, row in ipairs(ns.GroupRows(now ~= home and home or nil)) do
@@ -379,6 +383,10 @@ function W:ItemMenu(cell, anchor)
       return rows
     end,
     onPick = function(row)
+      if row.configure then
+        ns.Live.Enter()
+        return ns.Live.Pick("groups", { group = row.configure })
+      end
       local home = Groups()
       if self:PinsOn() then S.Unpin(self:Pins(), id) end
       G.SetRule(ns.db.rules, id, row.key, home)

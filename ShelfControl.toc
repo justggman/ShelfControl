@@ -41,4 +41,6 @@ Settings\Widgets.lua
 Settings\Live.lua
 Settings\LiveParts.lua
 Settings\LivePanel.lua
+Settings\LiveGroupRows.lua
+Settings\LiveGroups.lua
 Settings\Window.lua

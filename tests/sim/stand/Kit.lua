@@ -441,8 +441,20 @@ function K.Lint(root, allow)
   local screen = Rect(UIParent)
   local whole = Rect(root)
   local frames, buttons, mice, veils, texts = {}, {}, {}, {}, {}
+  -- a scroll frame clips what it holds: a frame not wholly in view there is not checked
+  local function Clipped(f)
+    local r, p = nil, f:GetParent()
+    while p do
+      if p:IsObjectType("ScrollFrame") then
+        r = r or Rect(f)
+        local pr = Rect(p)
+        if r and pr and Sticks(r, pr) then return true end
+      end
+      p = p:GetParent()
+    end
+  end
   K.Walk(root, function(f)
-    if f:IsVisible() then
+    if f:IsVisible() and not Clipped(f) then
       frames[#frames + 1] = f
       -- a veil (a frame over the whole window that takes the mouse, as behind a question) shuts the window on purpose
       local r = Rect(f)

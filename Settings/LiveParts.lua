@@ -260,7 +260,7 @@ Live.PARTS = {
   window,
   layout,
   pins,
-  Old("groups", "PAGE_GROUPS", "bag", "groups"),
+  { id = "groups", name = "PAGE_GROUPS", list = "bag" },   -- its pages: Settings\LiveGroups.lua
   cells,
   free,
   special,

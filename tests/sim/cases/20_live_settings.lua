@@ -98,11 +98,11 @@ test("the list of the parts: every part is there, the ones not moved say so and 
   local p = Enter()
   for _, part in ipairs(Live.PARTS) do assertTrue(K.HasText(p, T[part.name])) end
   local rows = p.page.rows
-  local groups
-  for _, row in ipairs(rows) do if row.d.part and row.d.part.id == "groups" then groups = row end end
-  assertEquals(T.LIVE_BADGE_OLD, groups.badge:GetText())
-  Click(groups)
-  assertEquals("groups", Live.part)
+  local old
+  for _, row in ipairs(rows) do if row.d.part and row.d.part.id == "profiles" then old = row end end
+  assertEquals(T.LIVE_BADGE_OLD, old.badge:GetText())
+  Click(old)
+  assertEquals("profiles", Live.part)
   assertTrue(K.HasText(p, T.LIVE_OLD_NOTE))
   Click(Row("LIVE_OLD_OPEN").button)
   assertFalse(Live.on)

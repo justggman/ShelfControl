@@ -5,4 +5,4 @@ local Live = ns.Live
 ns.SetLanguage("ruRU")
 K.OpenBag()
 Live.Enter()
-Live.Pick("groups")
+Live.Pick("profiles")
