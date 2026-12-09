@@ -496,6 +496,43 @@ function ns.DeleteProfile(id)
 end
 
 ---------------------------------------------------------------- the footer, the colours
+-- The currencies the game lists for this character (its currency window as it is now), with the ones
+-- already shown in the footer first if the list does not have them (a collapsed heading hides its rows).
+function ns.CurrencyItems()
+  local items, seen = {}, {}
+  local C = C_CurrencyInfo
+  if not (C and C.GetCurrencyListSize and C.GetCurrencyListInfo) then return items end
+  for i = 1, C.GetCurrencyListSize() or 0 do
+    local info = C.GetCurrencyListInfo(i)
+    if info and info.isHeader then
+      table.insert(items, { isHeader = true, label = info.name or "" })
+    elseif info and info.name then
+      local link = C.GetCurrencyListLink and C.GetCurrencyListLink(i)
+      local id = link and C.GetCurrencyIDFromLink and C.GetCurrencyIDFromLink(link)
+      if id and not seen[id] then
+        seen[id] = true
+        table.insert(items, { key = id, label = info.name, icon = info.iconFileID })
+      end
+    end
+  end
+  local n = 0
+  for _, id in ipairs(St.CurrencyList()) do
+    local info = not seen[id] and C.GetCurrencyInfo and C.GetCurrencyInfo(id)
+    if info and info.name then
+      n = n + 1
+      table.insert(items, n, { key = id, label = info.name, icon = info.iconFileID })
+    end
+  end
+  return items
+end
+
+function ns.CurrencyShown(id)
+  for _, v in ipairs(St.CurrencyList()) do
+    if v == id then return true end
+  end
+  return false
+end
+
 -- The footer's currencies become the player's own list with his first click: what was shown until then
 -- (Style.DefaultCurrencies) plus or minus the one he clicked, new ones at the end.
 function ns.SetCurrencyShown(id, shown)

@@ -83,43 +83,6 @@ local function PutBack(win)
 end
 
 ---------------------------------------------------------------- page «Bag»
--- The currencies the game lists for this character (its currency window as it is now), with the ones
--- already shown in the footer first if the list does not have them (a collapsed heading hides its rows).
-local function CurrencyItems()
-  local items, seen = {}, {}
-  local C = C_CurrencyInfo
-  if not (C and C.GetCurrencyListSize and C.GetCurrencyListInfo) then return items end
-  for i = 1, C.GetCurrencyListSize() or 0 do
-    local info = C.GetCurrencyListInfo(i)
-    if info and info.isHeader then
-      table.insert(items, { isHeader = true, label = info.name or "" })
-    elseif info and info.name then
-      local link = C.GetCurrencyListLink and C.GetCurrencyListLink(i)
-      local id = link and C.GetCurrencyIDFromLink and C.GetCurrencyIDFromLink(link)
-      if id and not seen[id] then
-        seen[id] = true
-        table.insert(items, { key = id, label = info.name, icon = info.iconFileID })
-      end
-    end
-  end
-  local n = 0
-  for _, id in ipairs(St.CurrencyList()) do
-    local info = not seen[id] and C.GetCurrencyInfo and C.GetCurrencyInfo(id)
-    if info and info.name then
-      n = n + 1
-      table.insert(items, n, { key = id, label = info.name, icon = info.iconFileID })
-    end
-  end
-  return items
-end
-
-local function CurrencyShown(id)
-  for _, v in ipairs(St.CurrencyList()) do
-    if v == id then return true end
-  end
-  return false
-end
-
 -- A setting the windows and these pages take when they are built (the language, the theme): the new value
 -- shows after the interface is loaded again, so the player is asked at once.
 local function SetThenReload(key, title, text)
@@ -172,8 +135,8 @@ local function BuildBag(P)
 
   P:Header(T.OPT_FOOTER)
   P:Row(Toggle(T.OPT_FOOTER_MONEY, nil, "footerMoney"),
-        { kind = "checks", text = T.OPT_CURRENCIES, tip = T.OPT_CURRENCIES_TIP, items = CurrencyItems, long = true,
-          get = CurrencyShown, set = ns.SetCurrencyShown })
+        { kind = "checks", text = T.OPT_CURRENCIES, tip = T.OPT_CURRENCIES_TIP, items = ns.CurrencyItems, long = true,
+          get = ns.CurrencyShown, set = ns.SetCurrencyShown })
 end
 
 -- How the windows look: the layout, the theme and the language, small sizes, the bag's place, and last the

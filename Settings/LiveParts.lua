@@ -13,7 +13,8 @@
 --          slider: min, max, step;  drop: choices() -> { { key, text } };  color: get() -> r, g, b,
 --          set(r, g, b), default { r, g, b }, show (what its hover outlines on the bag);
 --          switch: sample(frame) draws a small picture beside it and gives the frame Set(on);
---          button: click(), text() -> its text when that changes.
+--          button: click(), text() -> its text when that changes;
+--          checks: items() -> the list (Actions: ns.CurrencyItems), has(key), toggle(key, on), text().
 local _, ns = ...
 local St, T, Kit, G = ns.Style, ns.L, ns.SettingsKit, ns.Groups
 local Live = ns.Live
@@ -220,6 +221,37 @@ local free = {
   },
 }
 
+---------------------------------------------------------------- «Деньги и валюты»
+-- The currency list is the character's own (nil: the game's tracked ones), so its reset is written out.
+local moneyReset = {
+  label = "LIVE_RESET_MONEY",
+  state = function() return { money = ns.Opt("footerMoney"), list = Live.Copy(ns.cdb.currencies) } end,
+  restore = function(s)
+    if ns.Opt("footerMoney") ~= s.money then ns.SetOpt("footerMoney", s.money) end
+    ns.cdb.currencies = Live.Copy(s.list)
+    ns.OnSettingChanged("currencies")
+  end,
+  defaults = function()
+    if ns.Opt("footerMoney") ~= ns.DEFAULTS.footerMoney then ns.SetOpt("footerMoney", ns.DEFAULTS.footerMoney) end
+    ns.cdb.currencies = nil
+    ns.OnSettingChanged("currencies")
+  end,
+}
+
+local money = {
+  id = "money", name = "LIVE_PART_MONEY", list = "bag", reset = moneyReset,
+  rows = {
+    Opt("switch", "footerMoney", { label = "OPT_FOOTER_MONEY" }),
+    { kind = "checks", label = "OPT_CURRENCIES", tip = "OPT_CURRENCIES_TIP",
+      items = ns.CurrencyItems, has = ns.CurrencyShown, toggle = ns.SetCurrencyShown,
+      text = function()
+        local n = #St.CurrencyList()
+        return n > 0 and T.F("LIVE_CURR_CHOSEN", n) or T.LIVE_CURR_NONE
+      end },
+    { kind = "reset" },
+  },
+}
+
 ---------------------------------------------------------------- the parts
 -- Not moved to the panel yet: their settings are in the old window, on the page named here.
 local function Old(id, name, list, page) return { id = id, name = name, list = list, old = page } end
@@ -232,7 +264,7 @@ Live.PARTS = {
   cells,
   free,
   special,
-  Old("money", "LIVE_PART_MONEY", "bag", "bag"),
+  money,
   Old("profiles", "PAGE_PROFILES", "other", "profiles"),
   Old("general", "LIVE_PART_GENERAL", "other", "look"),
 }

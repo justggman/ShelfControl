@@ -194,6 +194,45 @@ function Rows.drop(page, d)
   return row
 end
 
+-- A list to tick several things in: the button says what is ticked, the list stays open while ticking.
+function Rows.checks(page, d)
+  local row = SettingRow(page, d, LOOK.drop)
+  row.label:ClearAllPoints()
+  row.label:SetPoint("TOPLEFT", 0, -4)
+  local b = Kit.Drop(row)
+  row.drop = b
+  b:SetPoint("BOTTOMLEFT", 0, 4)
+  b:SetPoint("BOTTOMRIGHT", 0, 4)
+  b:RegisterForClicks("LeftButtonUp")
+  b:SetScript("OnClick", function(self)
+    if Kit.MenuOwner() == self then return Kit.CloseMenu() end
+    Kit.OpenMenu(self, {
+      search = true, max = 10,
+      rows = function()
+        local list = {}
+        for _, it in ipairs(d.items()) do
+          if it.isHeader then
+            list[#list + 1] = { header = true, text = it.label }
+          else
+            list[#list + 1] = { key = it.key, text = it.label, icon = it.icon, ticked = d.has(it.key) and true or false }
+          end
+        end
+        return list
+      end,
+      onPick = function(picked)
+        d.toggle(picked.key, not picked.ticked)
+        page.undo = nil
+        Live.status = nil
+        Live.Refresh()
+        return true
+      end,
+    })
+  end)
+  Bind(row, b)
+  function row:Refresh() self.drop.text:SetText(self.d.text()) end
+  return row
+end
+
 function Rows.color(page, d)
   local row = SettingRow(page, d, LOOK.color)
   local sw = Kit.Swatch(row)

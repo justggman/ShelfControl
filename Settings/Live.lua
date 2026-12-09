@@ -315,7 +315,7 @@ local function Snapshot()
   local account = ShelfControlDB.settings
   return {
     settings = Copy(ns.db.settings), account = account ~= ns.db.settings and Copy(account) or nil,
-    locked = Copy(ns.db.locked), pos = Copy(ns.db.pos),
+    locked = Copy(ns.db.locked), pos = Copy(ns.db.pos), currencies = Copy(ns.cdb.currencies),
   }
 end
 
@@ -330,6 +330,7 @@ function Live.Revert()
   if s.account then Refill(ShelfControlDB.settings, s.account) end
   Refill(ns.db.locked, s.locked)
   Refill(ns.db.pos, s.pos)
+  ns.cdb.currencies = Copy(s.currencies)
   for _, w in ipairs(ns.windows or {}) do St.SetLock(w.footer.lock, ns.IsLocked(w.key)) end
   ns.OnSettingChanged()
   Live.Dock()
