@@ -282,6 +282,7 @@ ns.LOCALES.ruRU = {
   LIVE_RESET_PINS = "Сбросить настройки закреплённого",
   LIVE_RESET_CELLS = "Сбросить настройки ячеек",
   LIVE_OPEN_GROUP = "Открыть группу «%s»",
+  LIVE_RESET_FREE = "Сбросить настройки свободных ячеек",
   LIVE_RESET_SPECIAL = "Сбросить цвета специальных сумок",
   LIVE_UNDO_RESET = "Отменить сброс",
   LIVE_TINT = "Красить ячейки специальных сумок",

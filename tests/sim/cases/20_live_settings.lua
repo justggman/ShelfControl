@@ -459,3 +459,50 @@ test("«Ячейки»: the sizes change the bag at once, the sample cell glows 
   assertEquals(44, ns.Opt("cell"))
   assertFalse(ns.Opt("newItems"))
 end)
+
+-- The cells of the free slots that «Свободные ячейки» covers now.
+local function FreeCells()
+  local n = 0
+  for _, f in ipairs(Live.PartFrames("free")) do if f.data then n = n + 1 end end
+  return n
+end
+
+test("«Свободные ячейки»: every free slot as a cell, the «+» of the groups, the reset", function()
+  Enter()
+  Live.Pick("free")
+  local few = FreeCells()
+  assertTrue(few > 0)
+  Click(Row("OPT_EMPTY_EACH"))
+  assertTrue(ns.Opt("emptyEach"))
+  assertTrue(FreeCells() > few)
+  Click(Row("OPT_RESERVE"))
+  assertFalse(ns.Opt("reserve"))
+  local reset = ResetButton()
+  assertEquals(T.LIVE_RESET_FREE, reset.text:GetText())
+  Click(reset)
+  assertFalse(ns.Opt("emptyEach"))
+  assertTrue(ns.Opt("reserve"))
+  assertEquals(few, FreeCells())
+  Click(reset)
+  assertTrue(ns.Opt("emptyEach"))
+  assertFalse(ns.Opt("reserve"))
+end)
+
+test("a full bag keeps the cell of the free slots, and it still leads to «Свободные ячейки»", function()
+  K.Reset()
+  local id = SC_SIM_BAGDATA.slots[1].id
+  for bag = 0, Enum.BagIndex.ReagentBag do
+    for slot = 1, SC_SIM.sizes[bag] or 0 do
+      if not SC_SIM.content[bag][slot] then SC_SIM.content[bag][slot] = { id = id, count = 1 } end
+    end
+  end
+  K.CloseBag()
+  K.OpenBag()
+  Live.Enter()
+  local cell
+  for _, f in ipairs(Live.PartFrames("free")) do if f.data then cell = cell or f end end
+  assertNotNil(cell)
+  assertEquals("free", Live.ZoneAt(Mid(cell)).part)
+  SC_SIM.Restore()
+  K.Reset()
+end)

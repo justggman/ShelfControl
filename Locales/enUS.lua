@@ -287,6 +287,7 @@ ns.LOCALES.enUS = {
   LIVE_RESET_PINS = "Reset pinned settings",
   LIVE_RESET_CELLS = "Reset slot settings",
   LIVE_OPEN_GROUP = "Open group \"%s\"",
+  LIVE_RESET_FREE = "Reset free slot settings",
   LIVE_RESET_SPECIAL = "Reset special bag colors",
   LIVE_UNDO_RESET = "Undo reset",
   LIVE_TINT = "Tint special bag slots",

@@ -189,7 +189,7 @@ local function NewItemSample(f)
   local glow = f:CreateTexture(nil, "OVERLAY")
   glow:SetPoint("TOPLEFT", -1, 1)
   glow:SetPoint("BOTTOMRIGHT", 1, -1)
-  if glow.SetAtlas then glow:SetAtlas("bags-glow-green") end
+  if glow.SetAtlas then glow:SetAtlas(NEW_ITEM_ATLAS_BY_QUALITY and NEW_ITEM_ATLAS_BY_QUALITY[2] or "bags-glow-green") end
   glow:SetBlendMode("ADD")
   f.glow = glow
   function f:Set(on) self.glow:SetShown(on) end
@@ -210,6 +210,16 @@ local cells = {
   },
 }
 
+---------------------------------------------------------------- «Свободные ячейки»
+local free = {
+  id = "free", name = "LIVE_PART_FREE", list = "bag", reset = Reset("LIVE_RESET_FREE", { "emptyEach", "reserve" }),
+  rows = {
+    Opt("switch", "emptyEach", { label = "OPT_EMPTY_EACH", tip = "OPT_EMPTY_EACH_TIP" }),
+    Opt("switch", "reserve", { label = "OPT_RESERVE", tip = "OPT_RESERVE_TIP" }),
+    { kind = "reset" },
+  },
+}
+
 ---------------------------------------------------------------- the parts
 -- Not moved to the panel yet: their settings are in the old window, on the page named here.
 local function Old(id, name, list, page) return { id = id, name = name, list = list, old = page } end
@@ -220,7 +230,7 @@ Live.PARTS = {
   pins,
   Old("groups", "PAGE_GROUPS", "bag", "groups"),
   cells,
-  Old("free", "LIVE_PART_FREE", "bag", "bag"),
+  free,
   special,
   Old("money", "LIVE_PART_MONEY", "bag", "bag"),
   Old("profiles", "PAGE_PROFILES", "other", "profiles"),
