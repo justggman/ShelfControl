@@ -430,7 +430,7 @@ function Live.DropItem()
   ClearCursor()
   if not group then return true end
   if carry and carry.pinned then
-    ns.Fail(T.LIVE_G_DROP_PINNED)
+    Live.Say(T.LIVE_G_DROP_PINNED)
     return true
   end
   local d = win:MoveOf(id, group)

@@ -265,6 +265,7 @@ local function PaintOverlay(self, o, cell, st)
   local group = cell and cell.group or (st and st.group)
   local dim = self.query ~= "" and not self:Matches(st, group)
   if self.hoverKind and not (st and InBagKind(st, self.hoverKind)) then dim = true end
+  if self.flashGroup and group ~= self.flashGroup then dim = true end   -- the settings mode: a rule just changed
   o.dim:SetShown(dim and true or false)
 end
 

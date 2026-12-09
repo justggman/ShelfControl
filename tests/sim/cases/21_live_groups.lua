@@ -147,6 +147,10 @@ test("«Группы»: a rule taken from another group comes back by its cross"
   assertNotNil(line)
   assertTrue(line.back:IsShown())
   Click(line.back)
+  -- the change lights the open group's items for a moment and dims the rest of the bag
+  assertEquals(g1, ns.bag.flashGroup)
+  K.Run(2)
+  assertNil(ns.bag.flashGroup)
   for _, r in ipairs(ns.RuleRows(g2)) do if r.key == key then line = nil end end
   assertNil(line, "the rule is back in its group")
 end)
@@ -271,14 +275,11 @@ test("«Группы»: an item let go over another group's name asks; one moves
     Click(d.yes)
     assertEquals(g1, ns.db.rules[id])
     -- a pinned carry is refused
-    local said
-    local fail = ns.Fail
-    ns.Fail = function(text) said = text end
     K.Hold(bag, slot)
     Live.carry = { pinned = true }
     Live.DropItem()
-    ns.Fail = fail
-    assertEquals(T.LIVE_G_DROP_PINNED, said)
+    assertEquals(T.LIVE_G_DROP_PINNED, Live.status)
+    assertTrue(K.HasText(Live.panel, T.LIVE_G_DROP_PINNED))
     assertFalse(Live.dialog:IsVisible())
   end)
   GetCursorPosition = cursor

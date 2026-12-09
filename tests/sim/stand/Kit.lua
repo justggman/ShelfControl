@@ -598,6 +598,7 @@ K.LINT_ALLOW = {
   "^textunder .* under %a+%.border$",
   -- the same for the rim of a panel (UI/Style.lua St.Panel: a backdrop with an edge and no middle)
   "^textunder Live%.crumb: .* under Live%.edge$",
+  "^textunder Live%.status: .* under Live%.edge$",   -- the status line, like the path: the panel's border runs round it
   -- the question «Отменить изменения» stands over the dimmed rows of the panel, its veil takes their clicks
   -- (Settings/LivePanel.lua: ask)
   "^overlap Live%.scroll%..* covers Live%.ask%.box",

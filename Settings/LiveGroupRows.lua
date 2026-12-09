@@ -17,6 +17,28 @@ local function Changed()
   Live.Refresh()
 end
 
+-- Right after a rule of the open group changed: its items stay bright and the rest of the bag goes dim
+-- for a moment, so what the change took in is seen at once.
+local FLASH = 1.5
+function Live.Flash(group)
+  local win = ns.bag
+  if not (win and group) then return end
+  local token = {}
+  Live.flash = token
+  win.flashGroup = group
+  win:Paint()
+  C_Timer.After(FLASH, function()
+    if Live.flash ~= token then return end
+    Live.flash, win.flashGroup = nil, nil
+    win:Paint()
+  end)
+end
+
+local function RuleChanged()
+  Changed()
+  Live.Flash(Live.sub and Live.sub.group)
+end
+
 -- A pool of the lines of a row whose length changes: Line(i) makes the i-th, Use(n) hides the rest.
 local function Pool(row, make)
   row.lines = {}
@@ -144,7 +166,7 @@ function Rows.field(page, d)
         d.set(text)
         page.undo = nil
         box.kept = text
-        Changed()
+        RuleChanged()
       end
       return
     end
@@ -477,13 +499,13 @@ function Rows.rules(page, d)
         onPick = function(picked)
           ns.MoveRule(f.key, group, picked.key)
           page.undo = nil
-          Changed()
+          RuleChanged()
         end })
     end)
     f.back = BackButton(f, function()
       ns.MoveRule(f.key, self.d.group(), nil)
       page.undo = nil
-      Changed()
+      RuleChanged()
     end)
     f.back:SetPoint("TOPRIGHT", -1, -5)
     return f
@@ -532,7 +554,7 @@ function Rows.pick(page, d)
       onPick = function(picked)
         d.pick(picked.key)
         page.undo = nil
-        Changed()
+        RuleChanged()
       end })
   end)
   function row:Refresh() end
@@ -560,7 +582,7 @@ function Rows.items(page, d)
     f.back = BackButton(f, function()
       ns.SetItemGroup(f.key, nil)
       page.undo = nil
-      Changed()
+      RuleChanged()
     end)
     f.back:SetPoint("RIGHT", -1, 0)
     return f
