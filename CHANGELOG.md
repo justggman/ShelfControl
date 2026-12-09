@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0
+
+- The bag view «Standard» is now called «Sections». Saved settings keep working.
+- Groups that share a row are told apart without extra space: «Where a group ends» — gap only, line, tint, or line and tint (the default: line and tint in «Shelves», tint in «Sections»).
+- «Groups in a row»: «On the cell columns» (the new default) leaves one empty cell between two groups, so every group starts on a column; «Own gap» keeps a set gap of 10 to 36 px.
+- «Density» for each view: Compact, Normal, Spacious. The exact sizes are under «All numbers».
+- «Sections»: «Section header» — Full, Slim (the default), Thin. «Hide empty "For the vendor"» shows that group only with something in it (off at first).
+- «Shelves»: with the key held, the names of the groups open rows of their own and no longer cover the items; «Names under the key» → «Over the items» keeps the window still. «Group names»: while the key is held, where a shelf has 2+ groups, or always.
+- «Shelves»: «Collapsed shelf» — to the bottom row, stays in place, or a slim bar in place. It replaces «A collapsed shelf stays in place».
+- With the key held, every group's name has the round bank button, also when «Reserve cells» is off. With «Reserve cells» off, the bank no longer adds «+» after the groups.
+- Fixes: custom section icons have the ring of the built-in ones; «Pinned» stands on the cell grid and leaves no empty row at the bank; with 6–7 columns the title no longer runs into the counter; free slots stay in the item columns.
+
 ## 0.12.0
 
 - The settings open right on the bag. The gear button on the bag, /shelf and «Open bag settings» on the add-on's page in the game's Options put the bag into the edit mode, with a panel at its side. Each change shows on the open bag at once. «Revert changes» takes back everything changed since the settings opened.
