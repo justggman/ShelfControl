@@ -8,7 +8,7 @@ local W = ns.Window
 -- A window says nothing of its own under the pointer until the player holds his key (ns.ModDown): then
 -- an item's tooltip gets the add-on's lines, a group label tells what the group holds, and
 -- a free cell of «Empty» names its bags. The cell of an item that ran out shows that item's own tooltip,
--- as any item does.
+-- as any item does. The swap cell is a button that is only an icon: it names its group with no key.
 
 -- Lines of ours under the game's own tooltip of an item. The game builds that tooltip anew several times
 -- a second while the pointer stays (UI\Window.lua hooks both), so the lines come and go with the key.
@@ -27,13 +27,42 @@ function W:MoveHint()
   return self.opts.onLabelClick and self.opts.labelHint and self.opts.labelHint(self) or nil
 end
 
--- A «+» of a group that is the exchange button now: the key is held, there is where to move, the group holds an item.
-function W:MovesGroup(d)
-  if not (d and d.kind == "reserve" and d.group and ns.ModDown() and self:MoveHint()) then return false end
+-- The swap cells stand while there is where to move and the setting is on (Logic\Layout.lua, ctx.swap).
+function W:SwapCells()
+  return ns.Opt("swapCell") and self:MoveHint() ~= nil
+end
+
+-- Does the group hold an item that a move would take (a pinned one stays)?
+function W:GroupHasItems(group)
   for _, cell in ipairs(self.lay and self.lay.cells or {}) do
-    if cell.group == d.group and cell.state == "item" and not cell.pinned then return true end
+    if cell.group == group and cell.state == "item" and not cell.pinned then return true end
   end
   return false
+end
+
+-- A group that got its first item while the swap cells stand has none yet (Reconcile fills only the places
+-- there are): the window then lays out anew.
+function W:SwapMissing()
+  if not (self.lay and self.lay.swap) then return false end
+  local held, swap = {}, {}
+  for _, cell in ipairs(self.lay.cells) do
+    if cell.kind == "swap" then swap[cell.group] = true
+    elseif cell.state == "item" and not cell.pinned then held[cell.group] = true end
+  end
+  for group in pairs(held) do
+    if not swap[group] then return true end
+  end
+  return false
+end
+
+-- A cell a click on which moves its group now: the swap cell, with no key (it stands only for this; with
+-- nothing left in the group the click says so in the chat), or, while the swap cells are off, the «+» of a
+-- group that holds an item, under the player's key.
+function W:MovesGroup(d)
+  if not (d and d.group and self:MoveHint()) then return false end
+  if d.kind == "swap" then return true end
+  if d.kind ~= "reserve" or not ns.ModDown() or (self.lay and self.lay.swap) then return false end
+  return self:GroupHasItems(d.group)
 end
 
 local GroupTooltip

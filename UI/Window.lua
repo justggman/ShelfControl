@@ -254,7 +254,7 @@ function W:GetCell(i)
   c.plus = St.Text(c, "GameFontNormalLarge", { 0.84, 0.71, 0.47 })
   c.plus:SetPoint("CENTER")
   c.plus:SetText("+")
-  c.swap = c:CreateTexture(nil, "ARTWORK")   -- in place of the «+»: a click moves the group (W:MovesGroup)
+  c.swap = c:CreateTexture(nil, "ARTWORK")   -- the swap cell, or the «+» under the key: a click moves the group (W:MovesGroup)
   St.SwapIcon(c.swap)
   c.swap:SetAllPoints()
   c.swap:Hide()
@@ -536,6 +536,7 @@ function W:Context()
     groupGap = ns.Opt("groupGap"),
     sectionRows = ns.db.settings.sectionRows,
     reserve = ns.Opt("reserve"),
+    swap = self:SwapCells(),
     sectionOrder = ns.db.settings.sectionOrder,
     groupOrder = ns.db.settings.groupOrder,
     isPinned = function(id) return self:IsPinned(id) end,
@@ -622,8 +623,9 @@ function W:Update(scanned)
     return
   end
   local unplaced = L.Reconcile(self.lay, self.units, self:Context())
-  -- An item with no place left in its group would not be seen at all: the window lays out again.
-  if #unplaced > 0 then return self:Relayout() end
+  -- An item with no place left in its group would not be seen at all, a group that got its first item has no
+  -- swap cell: the window lays out again.
+  if #unplaced > 0 or self:SwapMissing() then return self:Relayout() end
   -- «Empty» is not part of the frozen grid: it follows the free slots
   L.PlaceEmpties(self.lay, self.empties, ns.Opt("emptyEach"))
   if not self:WarmPool(#self.units) then return end

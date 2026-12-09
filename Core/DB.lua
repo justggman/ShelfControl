@@ -27,6 +27,8 @@ local _, ns = ...
 ns.DEFAULTS = {
   pins = true,          -- strip «Pinned»
   reserve = true,       -- one reserve cell per group
+  swapCell = true,      -- while the bank is open, a cell after each group that holds an item: a click on it
+                        -- moves the group to the other window (Features\MoveGroup.lua)
   newItems = true,      -- the game's glow on new items
   bagTint = true,       -- free slots of a bag of another type (herb bag, quiver...) are tinted in its colour
   footerMoney = true,   -- money in the footer

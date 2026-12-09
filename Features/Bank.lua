@@ -91,9 +91,12 @@ end
 ---------------------------------------------------------------- the window
 local BankClosed
 
--- The bank opened or closed under an open bag: its «+» stand or go, its exchange buttons too (W:PaintSpare).
+-- The bank opened or closed under an open bag: its swap cells stand or go (a new layout, unless the
+-- stacks already had one made), its «+» and exchange buttons too (W:PaintSpare).
 local function BagSpares()
-  if ns.bag and ns.bag:IsShown() and ns.bag.lay then ns.bag:PaintSpare() end
+  local bag = ns.bag
+  if not (bag and bag:IsShown() and bag.lay) then return end
+  if bag.lay.swap ~= (bag:SwapCells() and true or false) then bag:Relayout() else bag:PaintSpare() end
 end
 
 local function MakeBank()

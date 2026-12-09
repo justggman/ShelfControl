@@ -268,10 +268,12 @@ local cells = {
 
 ---------------------------------------------------------------- «Свободные ячейки»
 local free = {
-  id = "free", name = "LIVE_PART_FREE", list = "bag", reset = Reset("LIVE_RESET_FREE", { "emptyEach", "reserve" }),
+  id = "free", name = "LIVE_PART_FREE", list = "bag",
+  reset = Reset("LIVE_RESET_FREE", { "emptyEach", "reserve", "swapCell" }),
   rows = {
     Opt("switch", "emptyEach", { label = "OPT_EMPTY_EACH", tip = "OPT_EMPTY_EACH_TIP" }),
     Opt("switch", "reserve", { label = "OPT_RESERVE", tip = "OPT_RESERVE_TIP" }),
+    Opt("switch", "swapCell", { label = "OPT_SWAP_CELL", tip = "OPT_SWAP_CELL_TIP" }),
     { kind = "reset" },
   },
 }

@@ -1,6 +1,7 @@
 -- A whole group between the bags and the bank by one click (Features\MoveGroup.lua): while the bank is
--- open the player's key turns the «+» of a group that holds something into the exchange button, a click on
--- it moves the group. With the «+» cells off the bank shows no «+» at all: under the key the name of every
+-- open every group that holds something has the swap cell after its «+», with no key; a click on it moves
+-- the group. With the swap cells off (the setting) the player's key turns the «+» of such a group into the
+-- exchange button; with the «+» cells off too the bank shows no «+» at all: under the key the name of every
 -- group that holds something carries the exchange badge, a click on the name moves it. Not tried in the game: the stand's
 -- server moves a stack at once and locks a slot only under the cursor.
 local K = SC_KIT
@@ -17,10 +18,12 @@ local function Events()
   K.Run(0.15)
 end
 
-local function Open(view, reserve)
+-- The bank open; the swap cells only when «swap» is true (most cases here are about the key).
+local function Open(view, reserve, swap)
   local bag = K.Reset()
   if view then ns.SetOpt("view", view) end
   if reserve == false then ns.SetOpt("reserve", false) end
+  ns.SetOpt("swapCell", swap == true)
   A_Admin.FireEvent("BANKFRAME_OPENED")
   K.Run(0.15)
   return bag, ns.bank
@@ -49,6 +52,24 @@ end
 -- The «+» of a group (its reserve cell or the spare one), shown now.
 local function Plus(win, group)
   return K.Cell(win, function(d) return d.kind == "reserve" and d.group == group end)
+end
+
+-- The swap cell of a group, shown now.
+local function Swap(win, group)
+  return K.Cell(win, function(d) return d.kind == "swap" and d.group == group end)
+end
+
+-- The groups of a window that hold something, and how many swap cells each group shows now.
+local function SwapCells(win)
+  local held, cells = {}, {}
+  for _, cell in ipairs(win.lay.cells) do
+    if cell.state == "item" and not cell.pinned then held[cell.group] = true end
+  end
+  for _, c in ipairs(win.cells) do
+    local d = c:IsVisible() and c.data
+    if d and d.kind == "swap" then cells[d.group] = (cells[d.group] or 0) + 1 end
+  end
+  return held, cells
 end
 
 -- A group of a window with a «+» and at least «least» stacks; the one with the most of them.
@@ -124,6 +145,7 @@ for _, view in ipairs({ "shelves", "standard" }) do
     local bag = K.Reset()
     ns.SetOpt("view", view)
     ns.SetOpt("reserve", false)
+    ns.SetOpt("swapCell", false)
     A_Admin.FireEvent("BANKFRAME_OPENED")
     K.Run(0.15)
     Check(function()
@@ -345,5 +367,137 @@ test("the only free slot is in a profession bag: a stack that bag does not take 
     assertEquals(n, Stacks(bag, group))
     assertEquals(chat + 1, #SC_SIM.chat)
     assertNotNil(SC_SIM.chat[#SC_SIM.chat]:find(T.F("ST_MOVE_FULL", 0, n), 1, true))
+  end)
+end)
+
+for _, view in ipairs({ "shelves", "standard" }) do
+  test(view .. ": the bank open - every group that holds something shows one swap cell, with no key; an empty group none; the key changes nothing", function()
+    local bag, bank = Open(view, nil, true)
+    Check(function()
+      for _, win in ipairs({ bag, bank }) do
+        local held, cells = SwapCells(win)
+        assertTrue(Count(held) > 0)
+        for group in pairs(held) do assertEquals(1, cells[group], tostring(group)) end
+        for group in pairs(cells) do assertTrue(held[group] == true, tostring(group)) end
+        local group = Group(win, 1)
+        assertTrue(IsSwap(Swap(win, group)))
+        assertEquals(1, Swap(win, group).swap:GetAlpha())
+        assertTrue(IsPlus(Plus(win, group)))
+      end
+      local empty = K.Cell(bag, function(d) return d.kind == "reserve" and d.group and Stacks(bag, d.group) == 0 end)
+      assertNotNil(empty)
+      assertNil(Swap(bag, empty.data.group))
+      Key(true)
+      for _, win in ipairs({ bag, bank }) do
+        local _, badged = Badges(win)
+        assertEquals(0, Count(badged))
+        assertTrue(IsPlus(Plus(win, (Group(win, 1)))))
+      end
+    end)
+  end)
+
+  test(view .. ": the «+» cells off - the swap cells stand all the same, and no name has the badge under the key", function()
+    local bag, bank = Open(view, false, true)
+    Check(function()
+      Key(true)
+      for _, win in ipairs({ bag, bank }) do
+        local held, cells = SwapCells(win)
+        for group in pairs(held) do assertEquals(1, cells[group], tostring(group)) end
+        local _, badged = Badges(win)
+        assertEquals(0, Count(badged))
+      end
+    end)
+  end)
+
+  test(view .. ": a click on the swap cell, with no key, moves the whole group to the bank, and from the bank back", function()
+    local bag, bank = Open(view, nil, true)
+    Check(function()
+      local group, n = Group(bag)
+      local there = Stacks(bank, group)
+      local chat = #SC_SIM.chat
+      Click(Swap(bag, group))
+      K.Run(0.15 * (n + 3))
+      Events()
+      assertEquals(0, Stacks(bag, group))
+      assertEquals(there + n, Stacks(bank, group))
+      assertNil(GetCursorInfo())
+      -- the bag keeps its places till it opens again: the cell stays, faint
+      assertTrue(Swap(bag, group).swap:GetAlpha() < 1)
+      local cell = Swap(bank, group)
+      assertNotNil(cell)
+      assertTrue(IsSwap(cell))
+      Click(cell)
+      K.Run(0.15 * (there + n + 3))
+      Events()
+      assertEquals(0, Stacks(bank, group))
+      assertEquals(there + n, Stacks(bag, group))
+      assertEquals(chat, #SC_SIM.chat)
+    end)
+  end)
+end
+
+test("the bank closed - the bag has no swap cell; open again - each group that holds something has it again", function()
+  local bag = Open("shelves", nil, true)
+  Check(function()
+    local _, cells = SwapCells(bag)
+    assertTrue(Count(cells) > 0)
+    A_Admin.FireEvent("BANKFRAME_CLOSED")
+    K.Run(0.15)
+    if not bag:IsShown() then K.OpenBag() end
+    _, cells = SwapCells(bag)
+    assertEquals(0, Count(cells))
+    assertFalse(bag.lay.swap)
+    A_Admin.FireEvent("BANKFRAME_OPENED")
+    K.Run(0.15)
+    local held
+    held, cells = SwapCells(bag)
+    for group in pairs(held) do assertEquals(1, cells[group], tostring(group)) end
+  end)
+end)
+
+test("the swap cells off in the settings while the bank is open: they go at once, the key turns the «+» into the exchange button again", function()
+  local bag, bank = Open("shelves", nil, true)
+  Check(function()
+    ns.SetOpt("swapCell", false)
+    K.Run(0.15)
+    for _, win in ipairs({ bag, bank }) do
+      local _, cells = SwapCells(win)
+      assertEquals(0, Count(cells))
+      local cell = Plus(win, (Group(win, 1)))
+      Key(true)
+      assertTrue(IsSwap(cell))
+      Key(false)
+    end
+  end)
+  ns.SetOpt("swapCell", true)
+end)
+
+test("the swap cell says what a click does with no key: to the bank in the bag, to the bags in the bank", function()
+  local bag, bank = Open("shelves", nil, true)
+  Check(function()
+    for win, text in pairs({ [bag] = T.CLICK_TO_BANK, [bank] = T.CLICK_TO_BAGS }) do
+      local cell = Swap(win, (Group(win, 1)))
+      A_Admin.SetMouseOverFrame(cell)
+      local lines = K.TooltipLines(function() cell:GetScript("OnEnter")(cell) end)
+      assertEquals(text, lines[#lines])
+      cell:GetScript("OnLeave")(cell)
+      A_Admin.SetMouseOverFrame(nil)
+    end
+  end)
+end)
+
+-- The stand has no shown empty group whose item the other window holds: the frozen layout is made to lack
+-- one swap cell, as it does when a group gets its first item into its «+».
+test("a group that holds something and has no swap cell while the bank is open is laid out anew and gets it", function()
+  local bag = Open("shelves", nil, true)
+  Check(function()
+    local group = Group(bag, 1)
+    for i, cell in ipairs(bag.lay.cells) do
+      if cell.kind == "swap" and cell.group == group then table.remove(bag.lay.cells, i); break end
+    end
+    assertTrue(bag:SwapMissing())
+    bag:Update()
+    assertFalse(bag:SwapMissing())
+    assertNotNil(Swap(bag, group))
   end)
 end)

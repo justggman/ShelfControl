@@ -322,10 +322,10 @@ function W:Draw()
 
   -- group labels, name rows and tags
   local tags = {}
-  -- the bank is open with the reserve cells off: the tag of a group that holds something carries the
-  -- exchange badge at its end (W:PaintSpare), so it needs room for it too
+  -- the bank is open with the reserve and swap cells off: the tag of a group that holds something carries
+  -- the exchange badge at its end (W:PaintSpare), so it needs room for it too
   local badged = {}
-  if self:MoveHint() and not ns.Opt("reserve") then
+  if self:MoveHint() and not ns.Opt("reserve") and not lay.swap then
     for _, cell in ipairs(lay.cells) do
       if cell.state == "item" and not cell.pinned then badged[cell.group] = true end
     end
@@ -663,17 +663,17 @@ end
 -- Where a dropped item moves to a group, shown while the player's key is held: the name on every group label
 -- (and on the header of a section of one group) turns gold, and the «+» stands after a group that has no
 -- reserve cell; in «Shelves» the name of every group shows as a tag. While the bank is open (W:MoveHint)
--- the key turns the «+» of a group that holds something into the exchange button: a click on it moves the
--- group to the other window. Only
--- plain frames are shown and hidden, so this runs in combat too.
+-- every group that holds something has its swap cell, with no key (lay.swap); with those cells off, the key
+-- turns the «+» of such a group into the exchange button: a click on it moves the group to the other
+-- window. Only plain frames are shown and hidden, so this runs in combat too.
 function W:PaintSpare()
   local on = ns.ModDown()
   local hint = self:MoveHint() ~= nil
   -- The bank is open and the reserve cells are off: a «+» stands only where a group's row has room for it,
   -- so it would seem that the others cannot move. Then no «+» at all, and under the key every group that holds
-  -- something shows the exchange badge on its name (a click on the name moves it).
+  -- something shows the exchange badge on its name (a click on the name moves it) - unless it has its swap cell.
   local spares = (hint and not self.spareKey) or (on and self.spareKey and not hint)
-  local badge = on and hint and self.spareKey
+  local badge = on and hint and self.spareKey and not self.lay.swap
   local full = {}
   if badge then
     for _, cell in ipairs(self.lay.cells) do
@@ -710,7 +710,7 @@ end
 function W:PaintCell(c, d)
   local o = c.overlay
   c.bg:SetVertexColor(1, 1, 1)
-  c.text:Hide(); c.plus:Hide(); c.swap:Hide()
+  c.text:Hide(); c.plus:Hide(); c.swap:Hide(); c.swap:SetAlpha(1)
   c.shade:Hide()
   c:SetAlpha(1)
   o.ghost:Hide(); o.ghostText:Hide(); o.dim:Hide()
@@ -733,6 +733,11 @@ function W:PaintCell(c, d)
     else
       c.plus:Show(); c.plus:SetAlpha(0.2)
     end
+    c.shade:Show()
+    if self.query ~= "" then c:SetAlpha(0.45) end
+  elseif d.kind == "swap" then   -- faint once the group has nothing left to move
+    c.swap:Show()
+    c.swap:SetAlpha(self:GroupHasItems(d.group) and 1 or 0.35)
     c.shade:Show()
     if self.query ~= "" then c:SetAlpha(0.45) end
   else -- gap: the item left, the place waits for the next layout

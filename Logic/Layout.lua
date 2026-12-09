@@ -124,6 +124,9 @@ local function Count(u) return u.total or u.count or 0 end
 --                 number of it. shelfDensity: the same for «Shelves», with shelfRowGap, shelfGap, nameH, tagH
 --   sectionRows   { [section] = true } sections where every small group starts a new row
 --   reserve       false: no reserve cells
+--   swap          true: every group that holds an item gets a swap cell after its reserve: a click on it moves the
+--                 group to the other window (the bank is open). A group whose items fill their rows gets a row
+--                 for it, so every group can be moved.
 --   hideVendor    true: «For the vendor» is drawn only with items in it
 --   view          "shelves": no header rows. A section is a shelf: rows of cells with its icon in the rail at
 --                 their left; its groups stand in those rows one after another, a gap between two of them.
@@ -145,9 +148,10 @@ function L.Build(units, ctx)
   local width = g.width
   local pinIndex = Index(ctx.pins or {})
   local reserve = ctx.reserve ~= false
+  local swap = ctx.swap == true
   local gap, rowGap = q.gap, q.rowGap
   local lay = { g = g, q = q, pins = {}, sections = {}, blocks = {}, cells = {}, seps = {}, empties = {}, unplaced = {},
-                shelves = shelves, stays = shelves and q.collapse ~= "bottom", slim = shelves and q.collapse == "slim",
+                shelves = shelves, stays = shelves and q.collapse ~= "bottom", slim = shelves and q.collapse == "slim", swap = swap,
                 roomable = shelves and q.altTags == "room" and q.names ~= "always", room = false,
                 pinsOn = ctx.pinsOn ~= false and ctx.pins ~= nil }
 
@@ -225,7 +229,10 @@ function L.Build(units, ctx)
         -- + the reserve; an empty group keeps one, and a group whose items fill their rows has none: a
         -- reserve would take a row of the window for itself
         local full = #entries > 0 and #entries % g.cols == 0
-        local n = #entries + (((reserve and not full) or #entries == 0) and 1 or 0)
+        local nRes = ((reserve and not full) or #entries == 0) and 1 or 0
+        -- + the swap cell, after the reserve; it may open a row of its own
+        local nSwap = (swap and #entries > 0) and 1 or 0
+        local n = #entries + nRes + nSwap
         local k, bw = L.BlockSize(n, label, ctx.measure, g)
         if label then bw = Snap(bw) end
         if folded then bw = Snap(L.FoldedWidth(label, #entries, ctx.measure, g)) end
@@ -264,9 +271,13 @@ function L.Build(units, ctx)
           cell.kind, cell.key, cell.itemID, cell.stack, cell.state = "slot", e.stack.key, e.stack.itemID, e.stack, "item"
           table.insert(lay.cells, cell)
         end
-        if n > #entries then
+        if nRes > 0 then
           local cx, cy, cr = Pos(#entries + 1)
           table.insert(lay.cells, { kind = "reserve", group = gid, block = blk, state = "reserve", x = cx, ry = cy, row = cr })
+        end
+        if nSwap > 0 then
+          local cx, cy, cr = Pos(#entries + nRes + 1)
+          table.insert(lay.cells, { kind = "swap", group = gid, block = blk, state = "swap", x = cx, ry = cy, row = cr })
         end
         if shelves and not labelled then
           -- the next group goes on in the last row of this one, right after its last cell
@@ -498,7 +509,7 @@ function L.IsDrawn(cell)
   return not (blk and (blk.folded or blk.section.collapsed))
 end
 
--- The «spares»: the place right after the last cell of every drawn group that has no reserve cell, where
+-- The «spares»: the place right after the last cell of every drawn group that has no reserve or swap cell, where
 -- a whole cell fits and nothing moves for it - inside the width, and with nothing else of its row over
 -- those columns (another group, «Empty»). The window shows a «+» there while the player's key is held
 -- (W:PaintSpare). Reads the finished layout only; changes nothing in it.
@@ -507,7 +518,7 @@ function L.Spares(lay)
   local last, reserved = {}, {}
   for _, c in ipairs(lay.cells) do
     last[c.block] = c
-    if c.kind == "reserve" then reserved[c.block] = true end
+    if c.kind == "reserve" or c.kind == "swap" then reserved[c.block] = true end
   end
   local taken = {}
   if lay.shelves then

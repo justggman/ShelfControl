@@ -548,6 +548,52 @@ Lay.Reflow(shr, ltable(lua, {llist(shr.sections)[0].id: True}))
 ok2, why2 = spares_ok(shr)
 check("spares: the same in «Shelves», also with a collapsed section", ok and ok2, why if not ok else why2)
 
+check("swap: by default (the bank closed) no swap cell", not any(c.kind == "swap" for c in llist(build().cells)))
+
+
+def swap_ok(layout):
+    """ctx.swap: every group that holds an item has one swap cell, the last of the group, right after its
+    reserve (if it has one); an empty group has none; nothing overlaps or leaves the width."""
+    cs = llist(layout.cells)
+    bad = []
+    for b in llist(layout.blocks):
+        own = [c for c in cs if same(c.block, b)]
+        held = any(c.kind == "slot" for c in own)
+        sw = [c for c in own if c.kind == "swap"]
+        if len(sw) != (1 if held else 0):
+            bad.append((b.group, f"{len(sw)} swap cells"))
+        elif held and own[-1].kind != "swap":
+            bad.append((b.group, "the swap cell is not the last"))
+        elif held and any(c.kind == "reserve" for c in own) and own[-2].kind != "reserve":
+            bad.append((b.group, "the reserve is not right before the swap cell"))
+    if any(c.x + layout.g.cell > layout.g.width for c in cs):
+        bad.append("outside the width")
+    if any(Lay.Overlaps(layout, a, c) for i, a in enumerate(cs) for c in cs[i + 1:]):
+        bad.append("cells overlap")
+    return not bad and layout.swap, str(bad[:3])
+
+
+ok, why = swap_ok(build(dict(swap=True)))
+check("swap: the bank open - one swap cell after the reserve of each group that holds something, none in an empty one", ok, why)
+ok, why = swap_ok(build(dict(swap=True, view="shelves")))
+ok2, why2 = swap_ok(build(dict(swap=True, reserve=False)))
+check("swap: the same in «Shelves» and with the reserve cells off", ok and ok2, why if not ok else why2)
+layfs = build(dict(cols=big_n, swap=True))
+bigc = [c for c in llist(layfs.cells) if c.group == big]
+bigb = next(b for b in llist(layfs.blocks) if b.group == big)
+bigb0 = next(b for b in llist(layf.blocks) if b.group == big)
+check("swap: a group that fills its rows gets the swap cell at the start of a row of its own; still no reserve",
+      bigc[-1].kind == "swap" and bigc[-1].x == bigb.x and bigc[-1].y > max(c.y for c in bigc[:-1])
+      and not any(c.kind == "reserve" for c in bigc) and bigb.h == bigb0.h + layfs.g.step, f"{bigb.h} {bigb0.h}")
+before = positions(layfs)
+extra = [dict(key=f"9:{i}", bag=9, slot=i, itemID=118, count=1, name="Minor Healing Potion", ilvl=5, group=big, order=2000 + i)
+         for i in (1, 2)]
+unpl = Lay.Reconcile(layfs, ltable(lua, stacks + extra), rctx())[0]
+check("swap: a new item never takes the swap cell: with no reserve and no gap it waits in «New»",
+      sorted(u.key for u in llist(unpl)) == ["9:1", "9:2"]
+      and [c for c in llist(layfs.cells) if c.group == big][-1].kind == "swap" and positions(layfs) == before)
+check("swap: no «+» spare beside a swap cell (the reserve cells off)", len(llist(Lay.Spares(build(dict(swap=True, reserve=False))))) == 0)
+
 # ------------------------------------------------------------------ 3. store (pure)
 cdb = ltable(lua, dict(pins={}))
 check("pins: by default only the hearthstone is pinned", llist(S.Pins(cdb, "bag")) == [6948])
