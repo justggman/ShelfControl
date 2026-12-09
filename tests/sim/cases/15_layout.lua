@@ -57,3 +57,16 @@ for _, page in ipairs({ "look", "bag", "bank", "groups", "profiles" }) do
     Findings()
   end)
 end
+
+-- The settings on the bag itself: the panel is 336 wide inside. The other language (a window takes its texts
+-- when it is built) is linted over the scenes live-*-en.
+for _, part in ipairs({ "", "window", "special", "layout" }) do
+  test("the bag's own settings, " .. (part == "" and "the list of parts" or "the part «" .. part .. "»"), function()
+    K.Reset()
+    ns.Live.Enter()
+    if part ~= "" then ns.Live.Pick(part) end
+    local ok, err = pcall(Findings)
+    ns.Live.Leave()
+    if not ok then error(err, 0) end
+  end)
+end

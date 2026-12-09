@@ -28,6 +28,12 @@ a setting, re-read rule 6.
 in `Settings\Widgets.lua` and bind it in `Settings\Window.lua` (`MAKE.<kind>`). The pages never touch a
 frame.
 
+**The settings on the bag itself** (the gear; being moved there page by page). What a part of the bag
+holds, row by row, is in `Settings\LiveParts.lua`: a part there with `old = "<page>"` is not moved yet
+and leads to the old window. `Settings\LivePanel.lua` draws the rows (sizes in `Live.LOOK`),
+`Settings\Live.lua` is the mode: the marks on the bag, which part lies under the pointer, where the panel
+stands. Texts are `LIVE_...`.
+
 **A tooltip or an extra action in a window.** `UI\WindowInput.lua`, behind `ns.ModDown()` (rule 9).
 The game rebuilds an item's tooltip several times a second (`UpdateTooltip`): a line added only when the
 pointer comes vanishes, so the window adds its lines after every rebuild (`W:NewHolder` in `UI\Window.lua`).

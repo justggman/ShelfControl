@@ -1,0 +1,161 @@
+-- LiveParts: what the panel of the settings mode shows, as data. A part is a list of rows; the panel
+-- (Settings\LivePanel.lua) draws a row by its kind and knows nothing about a setting. To change a text,
+-- the order or the look of a part, change it here (the texts themselves are in Locales\).
+--
+-- A part:  id, name (key of its text), list ("bag" or "other": which heading of the list it stands under),
+--          rows, badge() -> text beside its name in the list, reset { label, state(), restore(state),
+--          defaults() } for its «Сбросить ...» button, old (not moved yet: the page of the old window that
+--          has its settings).
+-- A row:   kind "switch" | "slider" | "drop" | "color" | "button" | "heading" | "note" | "reset",
+--          label (key), tip (key: the body of its tooltip), indent (stands under the row above it),
+--          shown() -> false hides it, off() -> why it cannot be used now (text of its tooltip) or nil,
+--          get(), set(value), default (the value «по умолчанию»), text(value) -> how a value is written,
+--          slider: min, max, step;  drop: choices() -> { { key, text } };  color: get() -> r, g, b,
+--          set(r, g, b), default { r, g, b }, show (what its hover outlines on the bag);
+--          button: click().
+local _, ns = ...
+local St, T = ns.Style, ns.L
+local Live = ns.Live
+
+local function OnOff(v) return v and T.LIVE_ON or T.LIVE_OFF end
+
+-- A row bound to one setting of the bag (ns.Opt).
+local function Opt(kind, key, row)
+  row = row or {}
+  row.kind = kind
+  row.get = function() return ns.Opt(key) end
+  row.set = function(v) ns.SetOpt(key, v) end
+  row.default = ns.DEFAULTS[key]
+  if kind == "switch" then row.text = OnOff end
+  if kind == "slider" then
+    local lim = ns.LIMITS[key]
+    row.min, row.max, row.step = lim[1], lim[2], lim[3]
+    row.text = function(v) return lim[3] < 1 and string.format("%.2f", v) or tostring(v) end
+  end
+  return row
+end
+
+-- The state of some settings, to undo a part's reset.
+local function OptState(keys)
+  return {
+    state = function()
+      local s = {}
+      for _, k in ipairs(keys) do s[k] = ns.Opt(k) end
+      return s
+    end,
+    restore = function(s) for _, k in ipairs(keys) do if ns.Opt(k) ~= s[k] then ns.SetOpt(k, s[k]) end end end,
+    defaults = function() for _, k in ipairs(keys) do if ns.Opt(k) ~= ns.DEFAULTS[k] then ns.SetOpt(k, ns.DEFAULTS[k]) end end end,
+  }
+end
+
+---------------------------------------------------------------- «Окно»
+local function Corners()
+  local list = { { key = "auto", text = T.OPT_ANCHOR_AUTO } }
+  for _, c in ipairs(ns.CORNERS) do list[#list + 1] = { key = c, text = T["OPT_ANCHOR_" .. c] } end
+  return list
+end
+local function CornerName(v)
+  for _, c in ipairs(Corners()) do if c.key == v then return c.text end end
+  return tostring(v)
+end
+
+local windowReset = OptState({ "scale", "bgOpacity", "anchor" })
+do
+  -- the lock is the window's too; where the window stands is not a setting and is never reset
+  local state, restore, defaults = windowReset.state, windowReset.restore, windowReset.defaults
+  windowReset.state = function() local s = state(); s.locked = ns.IsLocked("bag"); return s end
+  windowReset.restore = function(s) restore(s); ns.bag:SetLocked(s.locked) end
+  windowReset.defaults = function() defaults(); ns.bag:SetLocked(false) end
+  windowReset.label = "LIVE_RESET_WINDOW"
+end
+
+local window = {
+  id = "window", name = "LIVE_PART_WINDOW", list = "bag", reset = windowReset,
+  rows = {
+    Opt("slider", "scale", { label = "OPT_SCALE" }),
+    Opt("slider", "bgOpacity", { label = "OPT_BG_OPACITY" }),
+    { kind = "heading", label = "OPT_POSITION" },
+    { kind = "switch", label = "OPT_LOCK", default = false, text = OnOff,
+      get = function() return ns.IsLocked("bag") end, set = function(v) ns.bag:SetLocked(v) end },
+    Opt("drop", "anchor", { label = "LIVE_ANCHOR", tip = "OPT_ANCHOR_TIP", choices = Corners, text = CornerName }),
+    { kind = "button", label = "OPT_POS_RESET", click = function() ns.ResetPosition("bag"); Live.Dock() end },
+    { kind = "reset" },
+  },
+}
+
+---------------------------------------------------------------- «Цвета специальных сумок»
+local function HasSpecialBag()
+  local Scan = ns.Scan
+  local reagent = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+  for _, bag in ipairs(ns.bag.opts.bags()) do
+    if (C_Container.GetContainerNumSlots(bag) or 0) > 0 then
+      local _, family = C_Container.GetContainerNumFreeSlots(bag)
+      if Scan.BagType(family, reagent ~= nil and bag == reagent) then return true end
+    end
+  end
+  return false
+end
+
+local function Hex(c) return string.format("#%02x%02x%02x", c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5) end
+local function TintOff() return not ns.Opt("bagTint") and T.LIVE_TINT_OFF or nil end
+
+local special = {
+  id = "special", name = "LIVE_PART_SPECIAL", list = "bag",
+  badge = function()
+    if not ns.Opt("bagTint") then return T.LIVE_BADGE_OFF end
+    if not HasSpecialBag() then return T.LIVE_BADGE_NONE end
+  end,
+  reset = {
+    label = "LIVE_RESET_SPECIAL",
+    state = function()
+      local s = { tint = ns.Opt("bagTint"), colors = {} }
+      for _, b in ipairs(St.BAG_TYPES) do s.colors[b] = { St.BagColor(b) } end
+      return s
+    end,
+    restore = function(s)
+      if ns.Opt("bagTint") ~= s.tint then ns.SetOpt("bagTint", s.tint) end
+      for _, b in ipairs(St.BAG_TYPES) do ns.SetBagColor(b, s.colors[b][1], s.colors[b][2], s.colors[b][3]) end
+    end,
+    defaults = function()
+      if ns.Opt("bagTint") ~= ns.DEFAULTS.bagTint then ns.SetOpt("bagTint", ns.DEFAULTS.bagTint) end
+      for _, b in ipairs(St.BAG_TYPES) do local c = St.BAG_COLORS[b]; ns.SetBagColor(b, c[1], c[2], c[3]) end
+    end,
+  },
+  rows = {
+    { kind = "note", label = "LIVE_SPECIAL_NONE", shown = function() return not HasSpecialBag() end },
+    Opt("switch", "bagTint", { label = "LIVE_TINT" }),
+  },
+}
+for _, btype in ipairs(St.BAG_TYPES) do
+  special.rows[#special.rows + 1] = {
+    kind = "color", label = "BAGTYPE_" .. btype:upper(), indent = true, off = TintOff, show = btype,
+    get = function() return St.BagColor(btype) end,
+    set = function(r, g, b) ns.SetBagColor(btype, r, g, b) end,
+    default = St.BAG_COLORS[btype], text = Hex,
+  }
+end
+special.rows[#special.rows + 1] = { kind = "reset" }
+
+---------------------------------------------------------------- the parts
+-- Not moved to the panel yet: their settings are in the old window, on the page named here.
+local function Old(id, name, list, page) return { id = id, name = name, list = list, old = page } end
+
+Live.PARTS = {
+  window,
+  Old("layout", "LIVE_PART_LAYOUT", "bag", "look"),
+  Old("pins", "PINNED", "bag", "bag"),
+  Old("groups", "PAGE_GROUPS", "bag", "groups"),
+  Old("cells", "LIVE_PART_CELLS", "bag", "look"),
+  Old("free", "LIVE_PART_FREE", "bag", "bag"),
+  special,
+  Old("money", "LIVE_PART_MONEY", "bag", "bag"),
+  Old("profiles", "PAGE_PROFILES", "other", "profiles"),
+  Old("general", "LIVE_PART_GENERAL", "other", "look"),
+}
+-- The headings of the list, in order.
+Live.LISTS = { { id = "bag", label = "LIVE_HEAD_PARTS" }, { id = "other", label = "LIVE_HEAD_OTHER" } }
+
+local byId = {}
+for _, p in ipairs(Live.PARTS) do byId[p.id] = p end
+function Live.Part(id) return byId[id] end
+function Live.PartName(id) return byId[id] and T[byId[id].name] or id end

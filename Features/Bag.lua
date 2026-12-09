@@ -112,7 +112,8 @@ local function MakeBag()
       end
       win.mergeButton = ns.MergeButton(add, f)
       local o = add(St.RoundButton(f, "Interface\\Icons\\Trade_Engineering", T.BTN_SETTINGS))
-      o:SetScript("OnClick", function() if ns.OpenSettings then ns.OpenSettings() end end)
+      win.settingsButton = o
+      o:SetScript("OnClick", function() ns.Live.Toggle() end)
     end,
     onLabelClick = function(win, group) ns.MoveGroup(win, group) end,
     labelHint = function() return ns.bankOpen and T.CLICK_TO_BANK or nil end,

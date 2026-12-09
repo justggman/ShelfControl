@@ -37,4 +37,7 @@ Features\Bank.lua
 Settings\Actions.lua
 Settings\Pages.lua
 Settings\Widgets.lua
+Settings\Live.lua
+Settings\LiveParts.lua
+Settings\LivePanel.lua
 Settings\Window.lua

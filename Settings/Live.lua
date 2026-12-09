@@ -1,0 +1,460 @@
+-- Live: the settings mode on the bag itself. While it is on, a plain frame over the bag takes every hover
+-- and click and only picks a part of the bag; the panel beside the bag (Settings\LivePanel.lua) shows that
+-- part's settings (Settings\LiveParts.lua). Items do nothing in the mode.
+-- The mode is not entered in a fight and ends when one starts: the frame over the bag lies over the
+-- game's protected item buttons.
+local _, ns = ...
+local St, T, Kit = ns.Style, ns.L, ns.SettingsKit
+local G, Scan = ns.Groups, ns.Scan
+
+local Live = { PANEL_W = 360, GAP = 16 }
+ns.Live = Live
+
+local GOLD = St.UI.accent
+
+---------------------------------------------------------------- small tools
+local function Copy(v)
+  if type(v) ~= "table" then return v end
+  local t = {}
+  for k, x in pairs(v) do t[k] = Copy(x) end
+  return t
+end
+local function Same(a, b)
+  if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+  for k, v in pairs(a) do if not Same(v, b[k]) then return false end end
+  for k in pairs(b) do if a[k] == nil then return false end end
+  return true
+end
+local function Refill(t, from)
+  for k in pairs(t) do t[k] = nil end
+  for k, v in pairs(from) do t[k] = Copy(v) end
+end
+Live.Copy, Live.Same = Copy, Same
+
+-- A frame's rectangle in screen pixels (the units of GetCursorPosition): left, bottom, right, top.
+local function Box(f)
+  local l, b = f:GetLeft(), f:GetBottom()
+  if not (l and b) then return end
+  local s = f:GetEffectiveScale()
+  return l * s, b * s, (l + f:GetWidth()) * s, (b + f:GetHeight()) * s
+end
+local function In(f, x, y)
+  local l, b, r, t = Box(f)
+  return l ~= nil and x >= l and x <= r and y >= b and y <= t
+end
+Live.Box = Box
+
+---------------------------------------------------------------- the parts on the bag
+-- A zone: what lies under a point of the bag. { part (the page it opens), name (its tag), frames (what
+-- the outline goes round), strong (the one frame drawn brighter than the rest) }.
+local function SpecialCell(c) return c.data and c.data.btype ~= nil and ns.Opt("bagTint") end
+
+-- The frames a part covers on the bag now. sub: one bag type («special»), one group or section («groups»).
+function Live.PartFrames(part, sub)
+  local win, list = ns.bag, {}
+  local function Add(f) if f and f:IsShown() then list[#list + 1] = f end end
+  if part == "window" then
+    Add(win.frame)
+  elseif part == "layout" then
+    Add(win.scroll)
+  elseif part == "pins" then
+    Add(win.pinsFrame)
+  elseif part == "money" then
+    Add(win.footer)
+  elseif part == "cells" then
+    for _, h in ipairs(win.pool) do if h.cell then Add(h) end end
+  elseif part == "free" then
+    for _, c in ipairs(win.cells) do
+      if c.data and c:GetParent() ~= win.pinsFrame and not SpecialCell(c) then Add(c) end
+    end
+    for _, l in ipairs(win.labels) do if not l.group and not l.tag then Add(l) end end
+  elseif part == "special" then
+    for _, c in ipairs(win.cells) do
+      if SpecialCell(c) and (sub == nil or c.data.btype == sub) then Add(c) end
+    end
+  elseif part == "groups" then
+    -- a group: its label and its items; a section: its header and its groups; neither: every group
+    local inSection = {}
+    for _, blk in ipairs(win.lay and win.lay.blocks or {}) do inSection[blk.group] = blk.section and blk.section.id end
+    local function Mine(group)
+      if not group then return false end
+      if not sub then return true end
+      if sub.group then return group == sub.group end
+      return inSection[group] == sub.section
+    end
+    for _, h in ipairs(win.headers) do if sub and sub.section and h.sec and h.sec.id == sub.section then Add(h) end end
+    for _, l in ipairs(win.labels) do if Mine(l.group) then Add(l) end end
+    for _, h in ipairs(win.pool) do
+      if h.cell and not h.cell.pinned and h:GetParent() ~= win.pinsFrame and Mine(h.cell.group) then Add(h) end
+    end
+  end
+  return list
+end
+
+-- What is under the point (screen pixels); nil outside the bag. The deepest part wins.
+function Live.ZoneAt(x, y)
+  local win = ns.bag
+  if not (win and win:IsShown() and In(win.frame, x, y)) then return nil end
+  local inScroll = In(win.scroll, x, y)
+  local function Zone(part, name, sub, strong)
+    return { part = part, name = name or Live.PartName(part), sub = sub, strong = strong, frames = Live.PartFrames(part, sub) }
+  end
+  if inScroll then
+    for _, l in ipairs(win.labels) do
+      if l:IsShown() and In(l, x, y) then
+        if l.group then return Zone("groups", T.F("LIVE_TAG_GROUP", G.GroupName(l.group)), { group = l.group }) end
+        return Zone("free")
+      end
+    end
+    for _, h in ipairs(win.headers) do
+      if h:IsShown() and h.sec and In(h, x, y) then
+        return Zone("groups", T.F("LIVE_TAG_SECTION", G.SectionName(h.sec.id)), { section = h.sec.id })
+      end
+    end
+  end
+  for _, c in ipairs(win.cells) do
+    if c:IsShown() and c.data and In(c, x, y) then
+      if c:GetParent() == win.pinsFrame then return Zone("pins") end
+      if inScroll then return Zone(SpecialCell(c) and "special" or "free") end
+    end
+  end
+  for _, h in ipairs(win.pool) do
+    if h:IsShown() and h.cell and In(h, x, y) and (inScroll or h:GetParent() == win.pinsFrame) then
+      return Zone("cells", nil, nil, h)
+    end
+  end
+  if win.pinsFrame:IsShown() and In(win.pinsFrame, x, y) then return Zone("pins") end
+  if In(win.footer, x, y) then return Zone("money") end
+  if inScroll then return Zone("layout") end
+  return Zone("window")
+end
+
+---------------------------------------------------------------- what the mode draws on the bag
+local function Line(parent, layer)
+  local t = parent:CreateTexture(nil, layer or "OVERLAY")
+  t:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+  return t
+end
+
+-- A gold line of the given thickness along the inside of a frame's edges.
+local function Ring(f, thick)
+  local top, bottom, left, right = Line(f), Line(f), Line(f), Line(f)
+  top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(thick)
+  bottom:SetPoint("BOTTOMLEFT"); bottom:SetPoint("BOTTOMRIGHT"); bottom:SetHeight(thick)
+  left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT"); left:SetWidth(thick)
+  right:SetPoint("TOPRIGHT"); right:SetPoint("BOTTOMRIGHT"); right:SetWidth(thick)
+end
+
+local function Build(win)
+  local f = win.frame
+  local o = CreateFrame("Button", nil, f)
+  f.liveOverlay = o
+  o:SetAllPoints(f)
+  o:SetFrameLevel(f:GetFrameLevel() + 60)
+  o:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  o:RegisterForDrag("LeftButton")
+  Ring(o, 1)
+
+  -- «Настройка» beside the window's title
+  local badge = CreateFrame("Frame", nil, o)
+  o.badge = badge
+  badge:SetFrameLevel(o:GetFrameLevel() + 3)
+  badge:EnableMouse(true)
+  Kit.Fill(badge, St.UI.on)
+  Kit.Edge(badge, GOLD)
+  badge.text = St.Text(badge, St.FONT_SMALL, GOLD)
+  badge.text:SetPoint("CENTER")
+  badge.text:SetText(T.LIVE_BADGE)
+  badge:SetSize(badge.text:GetStringWidth() + 12, 16)
+  badge:SetPoint("LEFT", f.title, "RIGHT", 8, 0)
+  St.Tooltip(badge, T.LIVE_BADGE, { T.LIVE_BADGE_TIP })
+
+  -- the gear is drawn pressed
+  local gear = CreateFrame("Frame", nil, o)
+  o.gear = gear
+  gear:SetPoint("TOPLEFT", win.settingsButton, "TOPLEFT", -2, 2)
+  gear:SetPoint("BOTTOMRIGHT", win.settingsButton, "BOTTOMRIGHT", 2, -2)
+  Ring(gear, 1)
+
+  -- the corner of the window that stays put (shown with the part «Окно»)
+  o.corner = { Line(o), Line(o) }
+
+  -- the outlines of the part under the pointer
+  o.rings = {}
+  function o:RingAt(i)
+    local r = self.rings[i]
+    if not r then
+      r = CreateFrame("Frame", nil, self)
+      r:SetFrameLevel(self:GetFrameLevel() + 1)
+      Ring(r, 2)
+      self.rings[i] = r
+    end
+    return r
+  end
+
+  -- the name of that part, at the pointer
+  local tag = CreateFrame("Frame", nil, o)
+  o.tag = tag
+  tag:SetFrameLevel(o:GetFrameLevel() + 5)
+  Kit.Fill(tag, St.UI.menu)
+  Kit.Edge(tag, GOLD)
+  tag.text = St.Text(tag, St.FONT_SMALL, GOLD)
+  tag.text:SetPoint("CENTER")
+  tag:Hide()
+
+  o:SetScript("OnClick", function(_, mouse)
+    local zone = Live.hover
+    if not zone then return end
+    if mouse == "RightButton" then
+      if zone.part == "cells" then ns.Fail(T.LIVE_BADGE_TIP) end
+      return
+    end
+    Live.Pick(zone.part, zone.sub)
+  end)
+  o:SetScript("OnDragStart", function()
+    local zone = Live.hover
+    if not (zone and zone.part == "window") then return end
+    if ns.IsLocked(win.key) then Live.Say(T.LIVE_LOCKED); return end
+    win:StartMove()
+  end)
+  o:SetScript("OnDragStop", function()
+    if not win.moving then return end
+    win:StopMove()
+    Live.Dock()
+    Live.Refresh()
+  end)
+  o:SetScript("OnLeave", function() Live.HoverAt(nil) end)
+  -- the pointer is followed only while it moves, so a part shown by the list stays shown
+  o:SetScript("OnUpdate", function(self)
+    for _, l in ipairs(win.labels) do
+      if l.tag and not l:IsShown() and l.block then l:Show() end   -- «Shelves»: the groups' name tags are the groups
+    end
+    local x, y = GetCursorPosition()
+    if x == self.lastX and y == self.lastY then return end
+    self.lastX, self.lastY = x, y
+    if self:IsMouseOver() and not win.moving then Live.HoverAt(x, y) elseif Live.hover then Live.HoverAt(nil) end
+  end)
+  o:Hide()
+  return o
+end
+
+local CORNER_AT = { TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { -1, -1 }, BOTTOMRIGHT = { 1, -1 } }
+function Live.FixedCorner()
+  local win = ns.bag
+  local p = ns.db.pos[win.key]
+  local corner = type(p) == "table" and p.point or nil
+  if not CORNER_AT[corner] then corner = win.opts.defaultPosition.point end
+  return corner
+end
+
+-- The outlines, the name tag and the corner mark as they are now.
+local function Paint()
+  local o = Live.overlay
+  if not o then return end
+  local zone = Live.hover or Live.shown
+  local frames = zone and zone.frames or {}
+  for i, f in ipairs(frames) do
+    local r = o:RingAt(i)
+    r:ClearAllPoints()
+    r:SetAllPoints(f)
+    r:SetAlpha((zone.strong and f ~= zone.strong) and 0.35 or 1)
+    r:Show()
+  end
+  for i = #frames + 1, #o.rings do o.rings[i]:Hide() end
+
+  local hover = Live.hover
+  if hover and hover.x then
+    o.tag.text:SetText(hover.name)
+    o.tag:SetSize(o.tag.text:GetStringWidth() + 14, 20)
+    local s = o:GetEffectiveScale()
+    local l, b, r = Box(o)
+    -- right of the pointer; left of it where it would leave the window
+    local x = hover.x + 16 * s
+    if x + o.tag:GetWidth() * s > r then x = math.max(l, hover.x - 8 * s - o.tag:GetWidth() * s) end
+    o.tag:ClearAllPoints()
+    o.tag:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", (x - l) / s, (hover.y - b) / s + 6)
+    o.tag:Show()
+  else
+    o.tag:Hide()
+  end
+
+  local corner = Live.part == "window" and Live.FixedCorner() or nil
+  local at = corner and CORNER_AT[corner]
+  for _, t in ipairs(o.corner) do t:SetShown(at ~= nil) end
+  if at then
+    local a, b = o.corner[1], o.corner[2]
+    a:ClearAllPoints(); b:ClearAllPoints()
+    a:SetSize(18, 3); b:SetSize(3, 18)
+    a:SetPoint(corner, o, corner, at[1] * 5, at[2] * 5)
+    b:SetPoint(corner, o, corner, at[1] * 5, at[2] * 5)
+  end
+end
+
+-- The pointer is over this point of the bag (screen pixels); nil: over none.
+function Live.HoverAt(x, y)
+  if not Live.on then return end
+  local zone = x and Live.ZoneAt(x, y) or nil
+  if zone then zone.x, zone.y = x, y end
+  Live.hover = zone
+  Paint()
+  return zone
+end
+
+-- The panel points at a part (a row of its list is under the pointer); nil: at none.
+function Live.Show(part, sub)
+  if not Live.on then return end
+  Live.shown = part and { part = part, sub = sub, frames = Live.PartFrames(part, sub) } or nil
+  Paint()
+end
+
+---------------------------------------------------------------- the mode
+-- Everything «Отменить изменения» puts back: the settings, the lock, the windows' places.
+local function Snapshot()
+  local account = ShelfControlDB.settings
+  return {
+    settings = Copy(ns.db.settings), account = account ~= ns.db.settings and Copy(account) or nil,
+    locked = Copy(ns.db.locked), pos = Copy(ns.db.pos),
+  }
+end
+
+function Live.Changed()
+  return Live.on and not Same(Live.snapshot, Snapshot())
+end
+
+function Live.Revert()
+  local s = Live.snapshot
+  if not s then return end
+  Refill(ns.db.settings, s.settings)
+  if s.account then Refill(ShelfControlDB.settings, s.account) end
+  Refill(ns.db.locked, s.locked)
+  Refill(ns.db.pos, s.pos)
+  for _, w in ipairs(ns.windows or {}) do St.SetLock(w.footer.lock, ns.IsLocked(w.key)) end
+  ns.OnSettingChanged()
+  Live.Dock()
+  Live.Refresh()
+end
+
+function Live.Say(text)
+  Live.status = text
+  if Live.panel then Live.panel:Refresh() end
+end
+
+-- A setting was changed from the panel, or the bag was drawn anew: the panel and the marks follow.
+function Live.Refresh()
+  if not Live.on then return end
+  if Live.shown then Live.shown.frames = Live.PartFrames(Live.shown.part, Live.shown.sub) end
+  Live.hover = nil
+  Paint()
+  Live.panel:Refresh()
+end
+
+-- Open a part's page; nil: the list of the parts. sub: the group or section that was clicked (its page
+-- comes with «Группы»).
+function Live.Pick(part, sub)
+  if not Live.on then return end
+  Kit.CloseMenu()
+  Live.part, Live.sub, Live.status = part, sub, nil
+  Live.shown = nil
+  Live.panel:Open(part)
+  Paint()
+end
+
+function Live.Enter()
+  local win = ns.bag
+  if Live.on or not win then return end
+  if InCombatLockdown() then ns.Fail(T.LIVE_COMBAT); return end
+  if not win:IsShown() then win:Open() end
+  if ShelfControlSettings and ShelfControlSettings:IsShown() then ShelfControlSettings:Hide() end
+  Live.overlay = Live.overlay or Build(win)
+  Live.panel = Live.panel or Live.BuildPanel()
+  Live.on, Live.part, Live.sub, Live.hover, Live.shown, Live.status = true, nil, nil, nil, nil, nil
+  Live.snapshot = Snapshot()
+  -- the close button and the gear stay in reach, over the frame that takes the rest
+  local o = Live.overlay
+  o.levels = { [win.frame.closeButton] = win.frame.closeButton:GetFrameLevel(), [win.settingsButton] = win.settingsButton:GetFrameLevel() }
+  for b in pairs(o.levels) do b:SetFrameLevel(o:GetFrameLevel() + 2) end
+  o.lastX, o.lastY = GetCursorPosition()
+  o:Show()
+  Live.panel:Show()
+  Live.panel:Open(nil)
+  Live.Dock()
+  Paint()
+end
+
+function Live.Leave()
+  if not Live.on then return end
+  Live.on = false
+  Kit.CloseMenu()
+  local o, win = Live.overlay, ns.bag
+  if win.moving then win:StopMove() end
+  for b, level in pairs(o.levels or {}) do b:SetFrameLevel(level) end
+  o:Hide()
+  Live.panel:Hide()
+  Live.hover, Live.shown, Live.snapshot = nil, nil, nil
+  if win:IsShown() then win:PaintSpare() end
+end
+
+function Live.Toggle()
+  if Live.on then Live.Leave() else Live.Enter() end
+end
+
+---------------------------------------------------------------- where the panel stands
+-- Beside the bag: on the side of the bag's fixed corner when 376 px of the screen are free there (the bag
+-- grows away from it), else on the other side, else over the bag at the screen's edge on the growing
+-- side. In height it is level with the bag's fixed edge. Pure: rectangles in UIParent units.
+function Live.DockPlace(bagL, bagB, bagR, bagT, corner, screenW, screenH, panelW, panelH)
+  local need = panelW + Live.GAP
+  local right = corner:find("RIGHT") ~= nil
+  local roomRight, roomLeft = screenW - bagR >= need, bagL >= need
+  local x, how
+  if right and roomRight or (not right and not roomLeft and roomRight) then
+    x, how = bagR + Live.GAP, "side"
+  elseif roomLeft then
+    x, how = bagL - need, "side"
+  else
+    x, how = right and 0 or screenW - panelW, "over"
+  end
+  local y = corner:find("TOP") and bagT - panelH or bagB
+  y = math.max(0, math.min(screenH - panelH, y))
+  return x, y, how
+end
+
+function Live.Dock()
+  local p, win = Live.panel, ns.bag
+  if not (Live.on and p) then return end
+  local us = UIParent:GetEffectiveScale()
+  local l, b, r, t = Box(win.frame)
+  if not l then return end
+  if win.bagSlots and win.bagSlots:IsShown() then
+    local _, _, _, top = Box(win.bagSlots)
+    t = math.max(t, top or t)
+  end
+  local screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight()
+  p:SetHeight(math.min(600, screenH - 80))
+  local x, y, how = Live.DockPlace(l / us, b / us, r / us, t / us, Live.FixedCorner(), screenW, screenH, p:GetWidth(), p:GetHeight())
+  p:ClearAllPoints()
+  p:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+  Live.docked = how
+end
+
+-- The bag grew under the panel: once no mouse button is held, the panel steps aside.
+function Live.StepAside()
+  if Live.docked ~= "side" or (IsMouseButtonDown and IsMouseButtonDown()) then return end
+  local l, b, r, t = Box(ns.bag.frame)
+  local pl, pb, pr, pt = Box(Live.panel)
+  if l and pl and l < pr and pl < r and b < pt and pb < t then Live.Dock() end
+end
+
+---------------------------------------------------------------- start
+ns.OnStart(function()
+  local win = ns.bag
+  if not win then return end
+  win.frame:HookScript("OnHide", function() Live.Leave() end)
+  local draw = win.Draw
+  -- the bag was laid out anew (a setting, a new item): the marks go round what is there now
+  win.Draw = function(self, ...)
+    draw(self, ...)
+    if Live.on then Live.hover = nil; if Live.shown then Live.shown.frames = Live.PartFrames(Live.shown.part, Live.shown.sub) end; Paint() end
+  end
+end)
+ns.On("PLAYER_REGEN_DISABLED", function() Live.Leave() end)

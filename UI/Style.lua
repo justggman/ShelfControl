@@ -187,9 +187,16 @@ function St.Window(f, title, portrait)
   count:SetPoint("RIGHT", f, "TOPRIGHT", -34, BAND_Y)
   f.slotCount = count
 
-  local close = CreateFrame("Button", nil, top)
-  close:SetSize(24, 24)
+  local close = St.CloseButton(top)
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -3)
+  f.closeButton = close
+  return f
+end
+
+-- The game's red close button.
+function St.CloseButton(parent)
+  local close = CreateFrame("Button", nil, parent)
+  close:SetSize(24, 24)
   if HasAtlas("RedButton-Exit") then
     close:SetNormalAtlas("RedButton-Exit")
     if HasAtlas("RedButton-exit-pressed") then close:SetPushedAtlas("RedButton-exit-pressed") end
@@ -199,8 +206,7 @@ function St.Window(f, title, portrait)
     close:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
     close:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
   end
-  f.closeButton = close
-  return f
+  return close
 end
 
 -- A small panel that belongs to a window (the keyring above the bag): the same rock, darker, in a thin

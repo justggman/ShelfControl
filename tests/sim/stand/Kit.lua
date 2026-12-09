@@ -166,6 +166,7 @@ function K.Reset()
   ns.UseTheme(ns.DEFAULTS.theme)
   A_Admin.SetMouseOverFrame(nil)
   GameTooltip:Hide()
+  if ns.Live and ns.Live.on then ns.Live.Leave() end
   if ShelfControlSettings and ShelfControlSettings:IsShown() then ShelfControlSettings:Hide() end
   if ns.bankOpen then A_Admin.FireEvent("BANKFRAME_CLOSED") end
   A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Merchant)
@@ -577,6 +578,11 @@ K.LINT_ALLOW = {
   -- the window's border (NineSlice HeldBagLayout, UI/Style.lua) draws big edge textures that are clear
   -- but for the rim: the lint sees their boxes, not their pixels
   "^textunder .* under %a+%.border$",
+  -- the same for the rim of a panel (UI/Style.lua St.Panel: a backdrop with an edge and no middle)
+  "^textunder Live%.crumb: .* under Live%.edge$",
+  -- the question «Отменить изменения» stands over the dimmed rows of the panel, its veil takes their clicks
+  -- (Settings/LivePanel.lua: ask)
+  "^overlap Live%.scroll%..* covers Live%.ask%.box",
   -- hovering a bag kind dims the other items with a see-through veil (UI/Window.lua overlay.dim,
   -- black at 0.72), their counts stay readable
   "^textunder .* under %a+%.pool%[%d+%]%.overlay$",
