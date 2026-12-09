@@ -566,46 +566,17 @@ function Live.BuildPanel()
   p.revert:SetPoint("BOTTOMLEFT", pad, pad)
   p.revert:SetWidth((W - 8) / 2)
   p.revert:SetLabel(T.LIVE_REVERT)
-  p.revert:SetScript("OnClick", function() p.ask:Show() end)
+  -- asked as the other questions of the mode (Settings\LiveOther.lua): over the screen, not inside the panel
+  p.revert:SetScript("OnClick", function()
+    Live.Ask({ title = T.LIVE_REVERT_TITLE, text = T.LIVE_REVERT_ASK, yes = T.LIVE_REVERT, no = T.LIVE_KEEP,
+               onYes = function() Live.Revert() end })
+  end)
   p.done = WideButton(p)
   p.done:SetPoint("BOTTOMRIGHT", -pad, pad)
   p.done:SetWidth((W - 8) / 2)
   p.done:SetLabel(T.LIVE_DONE)
   Kit.Edge(p.done, St.UI.accent)
   p.done:SetScript("OnClick", function() Live.Leave() end)
-
-  -- the one question of the panel: «Отменить изменения»
-  local ask = CreateFrame("Button", nil, p)
-  p.ask = ask
-  ask:SetAllPoints(p)
-  ask:SetFrameLevel(p:GetFrameLevel() + 30)
-  Kit.Fill(ask, { 0, 0, 0, 0.7 })
-  local box = CreateFrame("Frame", nil, ask)
-  ask.box = box
-  box:SetPoint("CENTER")
-  box:SetWidth(W - 12)
-  Kit.Fill(box, St.UI.menu)
-  Kit.Edge(box, St.UI.accent)
-  box.title = St.Text(box, St.FONT, St.GOLD)
-  box.title:SetPoint("TOP", 0, -12)
-  box.title:SetText(T.LIVE_REVERT_TITLE)
-  box.text = St.Text(box, St.FONT_SMALL, St.UI.text)
-  box.text:SetPoint("TOP", 0, -36)
-  box.text:SetWidth(W - 36)
-  box.text:SetText(T.LIVE_REVERT_ASK)
-  local bw = (W - 12 - 24 - 8) / 2
-  ask.yes = WideButton(box)
-  ask.yes:SetPoint("BOTTOMLEFT", 12, 12)
-  ask.yes:SetWidth(bw)
-  ask.yes:SetLabel(T.LIVE_REVERT)
-  ask.yes:SetScript("OnClick", function() ask:Hide(); Live.Revert() end)
-  ask.no = WideButton(box)
-  ask.no:SetPoint("BOTTOMRIGHT", -12, 12)
-  ask.no:SetWidth(bw)
-  ask.no:SetLabel(T.LIVE_KEEP)
-  ask.no:SetScript("OnClick", function() ask:Hide() end)
-  box:SetHeight(36 + math.ceil(box.text:GetStringHeight()) + 14 + LOOK.buttonH + 12)
-  ask:Hide()
 
   -- Escape: the list, the question, then the mode; the bag stays open
   if p.SetPropagateKeyboardInput then
@@ -618,7 +589,6 @@ function Live.BuildPanel()
   end
   p:SetScript("OnUpdate", function() Live.StepAside() end)
   p:SetScript("OnHide", function(self)
-    self.ask:Hide()
     if Live.dialog then Live.dialog.veil:Hide() end
   end)
 
@@ -643,7 +613,6 @@ function Live.BuildPanel()
     end
     self.page = self:Page(id)
     self.page:Show()
-    self.ask:Hide()
     scroll:SetVerticalScroll(0)
     self:Refresh()
   end
@@ -677,10 +646,8 @@ function Live.BuildPanel()
 end
 
 function Live.Escape()
-  local p = Live.panel
   if Kit.MenuOwner() then Kit.CloseMenu()
   elseif Live.dialog and Live.dialog.veil:IsShown() then Live.dialog.veil:Hide()
-  elseif p.ask:IsShown() then p.ask:Hide()
   else Live.Leave() end
 end
 

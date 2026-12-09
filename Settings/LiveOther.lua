@@ -13,7 +13,7 @@ local RED = { 0.95, 0.35, 0.3 }
 -- q.input is given, the action and the way out.
 --   q = { title, text, yes, no, onYes(name), input = { hint, max, check(text) -> name | nil, why } }
 -- A question with a name to type has no text: its title says what the name is of.
-local ASK_W = 380
+local ASK_W = Kit.ASK_W
 
 local function BuildAsk()
   local a = CreateFrame("Frame", ns.PREFIX .. "LiveAsk", UIParent)
@@ -24,9 +24,9 @@ local function BuildAsk()
   a:EnableMouse(true)
   Kit.Fill(a, St.UI.menu)
   Kit.Edge(a, St.UI.accent)
-  a.title = St.Text(a, St.FONT, St.GOLD)
+  a.title = St.Text(a, Kit.ASK_TITLE, St.GOLD)
   a.title:SetPoint("TOP", 0, -14)
-  a.text = St.Text(a, St.FONT_SMALL, St.UI.text)
+  a.text = St.Text(a, St.FONT, St.UI.text)
   a.text:SetJustifyH("LEFT")
   a.text:SetWidth(ASK_W - 36)
   a.text:SetPoint("TOPLEFT", 18, -40)
@@ -36,9 +36,9 @@ local function BuildAsk()
   a.why = St.Text(a, St.FONT_SMALL, RED)
   a.why:SetJustifyH("LEFT")
   a.why:SetPoint("TOPLEFT", a.input, "BOTTOMLEFT", 0, -4)
-  a.no = Kit.Button(a)
+  a.no = Kit.AskButton(a)
   a.no:SetPoint("BOTTOMRIGHT", -18, 14)
-  a.yes = Kit.Button(a)
+  a.yes = Kit.AskButton(a)
   a.yes:SetPoint("RIGHT", a.no, "LEFT", -8, 0)
   Kit.Edge(a.yes, St.UI.accent)
 

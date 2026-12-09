@@ -448,9 +448,19 @@ end
 
 ---------------------------------------------------------------- dialog
 -- A question over a frame, which waits behind a veil: Confirm (two buttons) and Ask (a text
--- box too). The button that does the thing is named by what it does.
+-- box too). The button that does the thing is named by what it does. The type of a question (Kit.ASK_*):
+-- a gold title in the middle, the question in the panel's font, the answers at the right.
 -- bare (the settings mode, owner the whole screen): nothing is dimmed and the box stands in the upper
 -- third; clicks elsewhere still do nothing until the question is answered.
+Kit.ASK_W, Kit.ASK_TITLE, Kit.ASK_BUTTON = 400, "GameFontNormalLarge", "GameFontHighlight"
+
+-- A button of a question: the type a little larger than the panel's buttons.
+function Kit.AskButton(parent)
+  local b = Kit.Button(parent)
+  b.text:SetFontObject(Kit.ASK_BUTTON)
+  return b
+end
+
 function Kit.Dialog(owner, bare)
   local veil = CreateFrame("Button", nil, owner)
   veil:SetAllPoints(owner)
@@ -458,27 +468,27 @@ function Kit.Dialog(owner, bare)
   if bare then veil:SetFrameStrata("DIALOG") else Kit.Fill(veil, { 0, 0, 0, 0.6 }) end
   veil:Hide()
   local d = CreateFrame("Frame", nil, veil)
-  d:SetWidth(400)
+  d:SetWidth(Kit.ASK_W)
   if bare then d:SetPoint("TOP", 0, -math.floor(owner:GetHeight() / 6)) else d:SetPoint("CENTER") end
   d:EnableMouse(true)
   Kit.Fill(d, St.UI.menu)
   Kit.Edge(d)
-  d.title = St.Text(d, St.FONT, St.GOLD)
-  d.title:SetPoint("TOPLEFT", 16, -14)
-  d.text = St.Text(d, "GameFontHighlight", St.UI.text)
-  d.text:SetPoint("TOPLEFT", 16, -38)
-  d.text:SetWidth(368)
+  d.title = St.Text(d, Kit.ASK_TITLE, St.GOLD)
+  d.title:SetPoint("TOP", 0, -14)
+  d.text = St.Text(d, St.FONT, St.UI.text)
+  d.text:SetPoint("TOPLEFT", 16, -40)
+  d.text:SetWidth(Kit.ASK_W - 32)
   d.text:SetJustifyH("LEFT")
   d.box = Kit.Input(d)
   d.box:SetWidth(368)
   d.err = St.Text(d, "GameFontHighlightSmall", { 1, 0.3, 0.2 })
-  d.no = Kit.Button(d)
+  d.no = Kit.AskButton(d)
   d.no:SetPoint("BOTTOMRIGHT", -16, 14)
   d.no:SetLabel(T.CANCEL)
-  d.yes = Kit.Button(d)
+  d.yes = Kit.AskButton(d)
   d.yes:SetPoint("RIGHT", d.no, "LEFT", -8, 0)
   -- a second way to do it (q.alt, q.onAlt), between the two
-  d.alt = Kit.Button(d)
+  d.alt = Kit.AskButton(d)
   d.alt:SetPoint("RIGHT", d.no, "LEFT", -8, 0)
   d.alt:Hide()
 
@@ -529,7 +539,10 @@ function Kit.Dialog(owner, bare)
     else
       self.yes:SetPoint("RIGHT", self.no, "LEFT", -8, 0)
     end
-    local y = 38 + math.max(14, self.text:GetStringHeight() or 14) + 12
+    -- the answers stand in one row at the right; the box grows when they do not fit its width
+    local row = self.yes:GetWidth() + self.no:GetWidth() + 8 + (q.alt and self.alt:GetWidth() + 8 or 0)
+    self:SetWidth(math.max(Kit.ASK_W, math.ceil(row) + 32))
+    local y = 40 + math.max(14, self.text:GetStringHeight() or 14) + 12
     self.box:SetShown(q.input and true or false)
     self.err:SetText("")
     if q.input then

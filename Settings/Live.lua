@@ -97,8 +97,8 @@ function Live.PartFrames(part, sub, win)
 end
 
 -- A group is outlined as a whole, not cell by cell: one box (screen pixels) round its label and its items.
--- In «Shelves» a group runs on from row to row, so there it is one box per row. A section: its header and
--- the boxes of its groups.
+-- In «Shelves» a group runs on from row to row, so there it is one box per row. A section: one box round its
+-- header and its groups; in «Shelves», where the section is its icon, the icon alone.
 function Live.GroupBoxes(sub, win)
   local shelves = ns.Opt("view") == "shelves"
   local boxes, at = {}, {}
@@ -137,6 +137,17 @@ function Live.GroupBoxes(sub, win)
       local fs = f.tag and f.tagText or f.text
       Grow(key, f, fs and (fs:GetStringWidth() + 4) * f:GetEffectiveScale() or nil)
     end
+  end
+  if sub and sub.section and #boxes > 1 then
+    local one
+    for _, f in ipairs(frames) do if f.sec then one = at[f] end end
+    if not shelves then
+      one = { boxes[1][1], boxes[1][2], boxes[1][3], boxes[1][4] }
+      for _, box in ipairs(boxes) do
+        one[1], one[2], one[3], one[4] = math.min(one[1], box[1]), math.min(one[2], box[2]), math.max(one[3], box[3]), math.max(one[4], box[4])
+      end
+    end
+    boxes = { one }
   end
   return boxes
 end
@@ -348,6 +359,7 @@ local function DragTarget(hover, win)
   return { part = "drag", frames = { line } }, true
 end
 
+local BOX_PAD = 3
 local function PaintOn(o)
   local mine = o.win == Live.Win()
   local target, dragging = nil, false
@@ -367,8 +379,9 @@ local function PaintOn(o)
     for i, box in ipairs(boxes) do
       local r = o:RingAt(i)
       r:ClearAllPoints()
-      r:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", (box[1] - l) / s - 1, (box[2] - b) / s - 1)
-      r:SetSize((box[3] - box[1]) / s + 2, (box[4] - box[2]) / s + 2)
+      -- a little air between the line and what it holds, as the mock-up's outline-offset
+      r:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", (box[1] - l) / s - BOX_PAD, (box[2] - b) / s - BOX_PAD)
+      r:SetSize((box[3] - box[1]) / s + 2 * BOX_PAD, (box[4] - box[2]) / s + 2 * BOX_PAD)
       r:SetAlpha(1)
       r:Show()
     end

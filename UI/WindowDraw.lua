@@ -265,8 +265,11 @@ local function PaintOverlay(self, o, cell, st)
   local group = cell and cell.group or (st and st.group)
   local dim = self.query ~= "" and not self:Matches(st, group)
   if self.hoverKind and not (st and InBagKind(st, self.hoverKind)) then dim = true end
-  if self.flashGroup and group ~= self.flashGroup then dim = true end   -- the settings mode: a rule just changed
-  o.dim:SetShown(dim and true or false)
+  -- the settings mode, a rule just changed: the other items fade almost to the background (the mock-up's
+  -- opacity 0.22), so the group stands out
+  local flash = self.flashGroup and group ~= self.flashGroup
+  o.dim:SetColorTexture(0, 0, 0, flash and 0.8 or 0.72)
+  o.dim:SetShown((dim or flash) and true or false)
 end
 
 -- The pointer over a free cell of «Empty» while the player's key is held: everything that does not lie in
