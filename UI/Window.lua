@@ -33,6 +33,7 @@ function W.New(opts)
                               stacks = {}, units = {}, byKey = {}, totals = {}, rep = {}, query = "" }, W)
   local f = CreateFrame("Frame", opts.name, UIParent)
   self.frame = f
+  f.window = self   -- for tools outside the add-on: the window of this frame (its perf)
   f:SetSize(L.Geometry().width + 2 * PAD, 400)
   f:SetFrameStrata("HIGH")
   f:SetToplevel(true)

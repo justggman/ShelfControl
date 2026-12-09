@@ -91,13 +91,19 @@ function K.Rect(f)
 end
 
 -- The add-on's own table: the simulator lets a test read the upvalues of a function, and the slash
--- command of the add-on holds it.
-function K.NS()
-  for i = 1, 30 do
-    local name, value = debug.getupvalue(SlashCmdList.SHELFCONTROL, i)
+-- command of the add-on holds it. Another add-on may have hooked that command (the probe does): then
+-- a method of the bag's window holds it.
+local function NsOf(fn)
+  for i = 1, 60 do
+    local name, value = debug.getupvalue(fn, i)
     if not name then return nil end
     if name == "ns" then return value end
   end
+end
+function K.NS()
+  local ns = NsOf(SlashCmdList.SHELFCONTROL)
+  local win = not ns and ShelfControlBag and ShelfControlBag.window
+  return ns or (win and (NsOf(win.Open) or NsOf(win.Paint))) or nil
 end
 
 -- Time in the cases. The test runner's own frames come as fast as the machine makes them (five hundred
