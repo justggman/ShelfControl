@@ -283,6 +283,7 @@ ns.LOCALES.enUS = {
   LIVE_COMBAT = "Settings do not open in combat.",
   LIVE_ANCHOR = "Corner the window grows from",
   LIVE_RESET_WINDOW = "Reset window settings",
+  LIVE_RESET_LAYOUT = "Reset layout settings",
   LIVE_RESET_SPECIAL = "Reset special bag colors",
   LIVE_UNDO_RESET = "Undo reset",
   LIVE_TINT = "Tint special bag slots",

@@ -278,6 +278,7 @@ ns.LOCALES.ruRU = {
   LIVE_COMBAT = "В бою настройка не открывается.",
   LIVE_ANCHOR = "Угол, от которого растёт окно",
   LIVE_RESET_WINDOW = "Сбросить настройки окна",
+  LIVE_RESET_LAYOUT = "Сбросить настройки раскладки",
   LIVE_RESET_SPECIAL = "Сбросить цвета специальных сумок",
   LIVE_UNDO_RESET = "Отменить сброс",
   LIVE_TINT = "Красить ячейки специальных сумок",

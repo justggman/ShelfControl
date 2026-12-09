@@ -136,13 +136,39 @@ for _, btype in ipairs(St.BAG_TYPES) do
 end
 special.rows[#special.rows + 1] = { kind = "reset" }
 
+---------------------------------------------------------------- «Раскладка»
+-- The reset of a part that is only settings: its keys and the text of its button.
+local function Reset(label, keys)
+  local r = OptState(keys)
+  r.label = label
+  return r
+end
+
+local function Views()
+  return { { key = "headers", text = T.OPT_VIEW_HEADERS }, { key = "shelves", text = T.OPT_VIEW_SHELVES } }
+end
+local function ViewName(v) return v == "shelves" and T.OPT_VIEW_SHELVES or T.OPT_VIEW_HEADERS end
+
+local layout = {
+  id = "layout", name = "LIVE_PART_LAYOUT", list = "bag",
+  reset = Reset("LIVE_RESET_LAYOUT", { "view", "shelfStays", "cols", "groupGap" }),
+  rows = {
+    Opt("drop", "view", { label = "OPT_VIEW", tip = "OPT_VIEW_TIP", choices = Views, text = ViewName }),
+    Opt("switch", "shelfStays", { label = "OPT_SHELF_STAYS", tip = "OPT_SHELF_STAYS_TIP", indent = true,
+      off = function() return ns.Opt("view") ~= "shelves" and T.OPT_SHELF_STAYS_OFF or nil end }),
+    Opt("slider", "cols", { label = "OPT_COLS" }),
+    Opt("slider", "groupGap", { label = "OPT_GROUP_GAP" }),
+    { kind = "reset" },
+  },
+}
+
 ---------------------------------------------------------------- the parts
 -- Not moved to the panel yet: their settings are in the old window, on the page named here.
 local function Old(id, name, list, page) return { id = id, name = name, list = list, old = page } end
 
 Live.PARTS = {
   window,
-  Old("layout", "LIVE_PART_LAYOUT", "bag", "look"),
+  layout,
   Old("pins", "PINNED", "bag", "bag"),
   Old("groups", "PAGE_GROUPS", "bag", "groups"),
   Old("cells", "LIVE_PART_CELLS", "bag", "look"),
