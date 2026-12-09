@@ -11,8 +11,12 @@ local RED = { 0.95, 0.35, 0.3 }
 ---------------------------------------------------------------- the question
 -- One question at a time, above the panel and the bag: a title, a line of text, a name to type when
 -- q.input is given, the action and the way out.
---   q = { title, text, yes, no, onYes(name), input = { hint, max, check(text) -> name | nil, why } }
+--   q = { title, text, yes, no, onYes(name), input = { hint, max, check(text) -> name | nil, why }, reload }
 -- A question with a name to type has no text: its title says what the name is of.
+-- q.reload: the action reloads the interface. WoW Forever lets an add-on reload only when it asks first
+-- thing in the click: asked after the question had closed, the reload was refused ("Interface action
+-- failed because of an AddOn", 2026-12-09, 0.13.0). The client reloads once the click's code has
+-- finished, so onYes still runs and what it saves is kept.
 local ASK_W = Kit.ASK_W
 
 local function BuildAsk()
@@ -44,6 +48,7 @@ local function BuildAsk()
 
   function a:Answer()
     local q, name = self.q, nil
+    if q.reload then ReloadUI() end
     if q.input then
       local why
       name, why = q.input.check(self.input:GetText() or "")
@@ -250,11 +255,8 @@ end
 local function ThenReload(key)
   return function(v)
     Live.Ask({
-      title = T.LIVE_RELOAD_TITLE, text = T.LIVE_RELOAD_TEXT, yes = T.OPT_RELOAD,
-      onYes = function()
-        ns.SetOpt(key, v)
-        ;(C_UI and C_UI.Reload or ReloadUI)()
-      end,
+      title = T.LIVE_RELOAD_TITLE, text = T.LIVE_RELOAD_TEXT, yes = T.OPT_RELOAD, reload = true,
+      onYes = function() ns.SetOpt(key, v) end,
     })
   end
 end

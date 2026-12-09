@@ -173,8 +173,13 @@ end)
 
 test("«Общее»: a new language or theme is saved only with the reload", function()
   Enter("general")
-  local reload, reloads = C_UI.Reload, 0
-  C_UI.Reload = function() reloads = reloads + 1 end
+  -- the reload is asked for first thing in the click, while the question is still open and nothing is
+  -- saved yet: WoW Forever refused it asked later (Settings\LiveOther.lua, q.reload)
+  local reload, reloads, askOpen, langThen = ReloadUI, 0, nil, nil
+  ReloadUI = function()
+    reloads = reloads + 1
+    askOpen, langThen = Live.ask:IsShown(), ns.Opt("language")
+  end
   local row = Row("OPT_LANGUAGE")
   Click(row.drop)
   assertEquals(1 + #ns.LANGUAGES, #K.MenuRows())
@@ -192,13 +197,15 @@ test("«Общее»: a new language or theme is saved only with the reload", fu
   Click(a.yes)
   assertEquals("enUS", ns.Opt("language"))
   assertEquals(1, reloads)
+  assertTrue(askOpen)
+  assertEquals("auto", langThen)
   ns.SetOpt("language", nil)
   local other = K.OtherTheme()
   Row("OPT_THEME"):Set(other)
   assertTrue(a:IsShown())
   assertTrue(ns.Opt("theme") ~= other)
   Click(a.no)
-  C_UI.Reload = reload
+  ReloadUI = reload
   -- neither has a standard value to go back to by the right click
   Click(row, "RightButton")
   assertNil(ns.SettingsKit.MenuOwner())

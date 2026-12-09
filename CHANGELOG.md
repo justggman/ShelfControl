@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+
+- Fix: «Reload» after a new language or theme in the settings now reloads the interface. Before, WoW Forever refused it with «Interface action failed because of an AddOn», and the new choice waited for the next /reload.
+
 ## 0.13.0
 
 - The bag view «Standard» is now called «Sections». Saved settings keep working.
