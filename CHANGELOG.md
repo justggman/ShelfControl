@@ -4,6 +4,7 @@
 
 - «Open with» (settings, «Window»): the bag opens with the bank, a vendor, the mailbox, the auction house, a trade, the character's equipment tab and a profession window, and closes with it. Each is a switch; all are on except professions. A bag you opened yourself stays when the window closes.
 - Fix: closing the mailbox no longer closes a bag you opened before it.
+- While the bank is open, every group that holds something has a swap cell after its «+», in the bag and in the bank: a click on it moves the whole group to the other window, no key needed. A group that fills its rows gets it on a row of its own. «Free slots» → «Cell to move a group to the bank and back» turns it off (on at first); then Alt turns the «+» into the bank button, as before.
 
 ## 0.13.1
 

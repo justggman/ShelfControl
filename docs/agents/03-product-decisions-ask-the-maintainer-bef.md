@@ -85,3 +85,9 @@
   `/shelf`, the stand's globals `SC_`. The game keeps the saved variables in files named after the
   add-on's folder (`WTF\...\SavedVariables\<folder>.lua`): renaming the folder starts every player's
   settings anew (rule 5).
+- **The swap cell** (2026-12-10, a player did not find the move under the key): while the bank is open,
+  in both windows, every group that holds something movable (not pinned) has one more cell after its
+  «+» (after its last item with the «+» off); a click moves the whole group, no key. A group that fills
+  its rows gets it on a row of its own: the window may grow a row or two while the bank is open. An
+  empty group has none. The setting `swapCell` (next to the «+» cells, on by default) turns it off;
+  then the key turns the «+» into the button and badges the names, as before. The «+» does not change.

@@ -53,8 +53,9 @@ mode are a description too: `Settings\LiveParts.lua` lists rows and draws nothin
   of bag slots (the bank's too).
   `Bank.lua` — the bank window and its buttons. `Stacks.lua` — when stacks are one cell.
   `WholeCell.lua` — a right click on a cell of several stacks at a vendor sells them all.
-  `Keyring.lua` — the keys panel. `MoveGroup.lua` — the key + a click on a label,
-  or on the exchange button a group's «+» becomes under the key while the bank is open, moves a group between bags
+  `Keyring.lua` — the keys panel. `MoveGroup.lua` — a click on the swap cell after a group
+  (`Logic\Layout.lua`, `ctx.swap`; with it off, the key + a click on a label or on the exchange button a
+  group's «+» becomes under the key) while the bank is open moves a group between bags
   and bank (one stack per tick; what cannot go is skipped and told in one chat line).
 - `Settings\Actions.lua` — every function that changes a setting or a list of the player and tells the
   open windows. `Live*.lua` — the settings mode on the bag itself (the panel, its parts, the outlines over

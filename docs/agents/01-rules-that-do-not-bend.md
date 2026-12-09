@@ -39,3 +39,6 @@
    that tooltip, not to hide it). With it: the add-on's lines in tooltips, and the extra actions (right click opens
    the menu of an item: its group; a click on a group label moves the group). A new extra goes under the key, never on a bare
    click or a bare hover. Shift is not offered: the game's own Shift+click on an item would act too.
+   One exception, the maintainer's (2026-12-10, a player did not find the move under the key): the swap
+   cell after each group while the bank is open moves the group on a bare click and names its group
+   without the key - it is a button that is only an icon and stands only for that. It can be turned off.
