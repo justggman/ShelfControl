@@ -187,7 +187,8 @@ local BIND_ON_EQUIP, BIND_QUEST = 2, 4
 --                       type to «Miscellaneous»
 --   noprice             grey without a vendor price, not a weapon or armor: never junk
 --   junk                grey with a vendor price
---   boe                 a weapon or a piece of armor of green quality or better that binds when equipped
+--   boe                 a weapon or a piece of armor of green quality or better that binds when equipped and
+--                       is not bound yet (its bag slot says so): a piece once worn cannot go to the auction
 --   cooking, alchemy    a reagent of that profession's recipes whose type has no group of its own
 --                       (Data\ProfessionReagents.lua: raw fish, vials)
 G.CONDITIONS = { "sets", "camp", "tools", "quest", "open", "noprice", "junk", "boe", "cooking", "alchemy" }
@@ -221,8 +222,9 @@ function G.TypeGroup(key)
   return G.DefaultTypeGroup(key)
 end
 
--- it: { id, cls, sub, q, sell, bind, quest, needed, slotless, set } - class and subclass, quality, vendor price
--- in copper, bind type, whether the bag slot says it is a quest item, whether a quest in the log asks for
+-- it: { id, cls, sub, q, sell, bind, bound, quest, needed, slotless, set } - class and subclass, quality, vendor
+-- price in copper, bind type, whether the bag slot says this copy is already bound, whether the bag slot
+-- says it is a quest item, whether a quest in the log asks for
 -- it, whether a weapon or a piece of armor has no slot to wear it in, and whether the bag slot says it is
 -- saved in an equipment set.
 -- Returns the group the item's conditions and type give it, and what decided: "cond" and the
@@ -248,7 +250,7 @@ local function Base(it)
   if gear and default == "gear" then
     if it.slotless then
       default = G.MISC                               -- a token or a stone the game files under armor
-    elseif it.bind == BIND_ON_EQUIP and q >= 2 then
+    elseif it.bind == BIND_ON_EQUIP and not it.bound and q >= 2 then
       return cg.boe, "cond", "boe"
     end
   end
