@@ -151,7 +151,7 @@ ns.On("BANKFRAME_OPENED", function()
   ns.NextFrame("bank", function()
     if not ns.bankOpen then return end
     ns.bank:Open("bank")
-    if not ns.bag:IsShown() then ns.bag:Open("bank") end
+    if not ns.bag:IsShown() and ns.OpensWith("bank") then ns.bag:Open("bank") end
   end)
 end)
 

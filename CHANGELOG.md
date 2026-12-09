@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0
+
+- «Open with» (settings, «Window»): the bag opens with the bank, a vendor, the mailbox, the auction house, a trade, the character's equipment tab and a profession window, and closes with it. Each is a switch; all are on except professions. A bag you opened yourself stays when the window closes.
+- Fix: closing the mailbox no longer closes a bag you opened before it.
+
 ## 0.13.1
 
 - Fix: «Reload» after a new language or theme in the settings now reloads the interface. Before, WoW Forever refused it with «Interface action failed because of an AddOn», and the new choice waited for the next /reload.

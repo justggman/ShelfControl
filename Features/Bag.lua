@@ -153,6 +153,7 @@ end
 -- «open all bags» opens the backpack by toggling it. A hook runs when its function returns, so the hook
 -- of the function that was called from outside runs last: of the requests of one frame the last one is
 -- acted on, on the next frame. who: the window that asked (a frame), nothing when no window did.
+-- Which windows open the bag is the player's choice (ns.OpensWith, Features\OpenWith.lua).
 local req
 local function Resolve()
   local r = req
@@ -162,7 +163,14 @@ local function Resolve()
   if r.kind == "toggle" then
     bag:Toggle("player")
   elseif r.kind == "open" then
-    if not bag:IsShown() then bag:Open(r.who or "player") end
+    local was = bag.opener
+    if not bag:IsShown() then
+      if ns.OpensWith(r.who) then bag:Open(r.who or "player") end
+    elseif r.who and type(was) == "table" and was ~= r.who and not was:IsVisible() then
+      -- the window that opened the bag was closed for this one (the game makes room for a window so):
+      -- the bag is this one's now, or closes as the other one's
+      if ns.OpensWith(r.who) then bag.opener = r.who else bag:Close() end
+    end
   elseif bag:IsShown() and (r.who == nil or bag.opener == r.who) then
     bag:Close()        -- a window closes the bag it opened; a bag the player opened stays
   end
@@ -171,6 +179,7 @@ local function Request(kind, who)
   if not req then ns.NextFrame("bag open", Resolve) end
   req = { kind = kind, who = who }
 end
+ns.RequestBag = Request
 
 local function Hook(name, fn)
   if type(_G[name]) == "function" then hooksecurefunc(name, function(...) ns.Safe(name, fn, ...) end) end
@@ -185,7 +194,8 @@ local function TakeOver()
   end)
   Hook("OpenAllBags", function(frame) Request("open", frame) end)
   Hook("OpenBackpack", function() Request("open") end)
-  Hook("CloseAllBags", function(frame) Request("close", frame) end)
+  -- (the mailbox closes every bag, of no window: ns.ClosingWindow says it is the mailbox's)
+  Hook("CloseAllBags", function(frame) Request("close", frame or ns.ClosingWindow()) end)
   Hook("CloseBackpack", function() Request("close") end)
 end
 

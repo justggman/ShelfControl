@@ -60,7 +60,7 @@ local function CornerName(v)
   return tostring(v)
 end
 
-local windowReset = OptState({ "scale", "bgOpacity", "anchor" })
+local windowReset = OptState({ "scale", "bgOpacity", "anchor", unpack(ns.OPEN_WITH) })
 do
   -- the lock is the window's too; where the window stands is not a setting and is never reset
   local state, restore, defaults = windowReset.state, windowReset.restore, windowReset.defaults
@@ -80,6 +80,14 @@ local window = {
       get = function() return ns.IsLocked("bag") end, set = function(v) ns.bag:SetLocked(v) end },
     Opt("drop", "anchor", { label = "LIVE_ANCHOR", tip = "OPT_ANCHOR_TIP", choices = Corners, text = CornerName }),
     { kind = "button", label = "OPT_POS_RESET", click = function() ns.ResetPosition("bag"); Live.Dock() end },
+    { kind = "heading", label = "OPT_OPEN_WITH" },
+    Opt("switch", "openBank", { label = "OPT_OPEN_BANK" }),
+    Opt("switch", "openVendor", { label = "OPT_OPEN_VENDOR" }),
+    Opt("switch", "openMail", { label = "OPT_OPEN_MAIL" }),
+    Opt("switch", "openAuction", { label = "OPT_OPEN_AUCTION" }),
+    Opt("switch", "openTrade", { label = "OPT_OPEN_TRADE" }),
+    Opt("switch", "openCharacter", { label = "OPT_OPEN_CHARACTER" }),
+    Opt("switch", "openProfessions", { label = "OPT_OPEN_PROFESSIONS" }),
     { kind = "reset" },
   },
 }

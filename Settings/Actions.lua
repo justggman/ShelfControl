@@ -27,6 +27,7 @@ end
 function ns.OnSettingChanged(key)
   -- the texts and the look change when the interface is loaded again
   if key == "language" or key == "theme" then return end
+  if ns.OPEN_WITH[key] then return end   -- read when a window opens (Features\OpenWith.lua)
   if key == "bagColors" or key == "bgOpacity" then   -- changes many times while it is being picked: no new layout
     for _, w in ipairs(ns.windows or {}) do
       if w:IsShown() then
