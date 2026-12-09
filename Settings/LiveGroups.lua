@@ -25,8 +25,8 @@ local function NewGroup(section)
     ok = T.OPT_GROUP_ADD_OK, input = true, hint = T.OPT_GROUP_ADD_HINT, max = ns.NAME_MAX,
     check = function(text) local _, err = ns.CheckGroupName(text); return err end,
     onDone = function(text)
-      local id = ns.AddGroup(text, section)
-      if id then Live.Pick("groups", { group = id }) end
+      local c = ns.AddGroup(text, section)
+      if c then Live.Pick("groups", { group = c.id }) end
     end })
 end
 
@@ -35,8 +35,8 @@ local function NewSection()
     hint = T.OPT_SECTION_ADD_HINT, max = ns.NAME_MAX,
     check = function(text) local _, err = ns.CheckSectionName(text); return err end,
     onDone = function(text)
-      local id = ns.AddSection(text)
-      if id then Live.Pick("groups", { section = id }) end
+      local c = ns.AddSection(text)
+      if c then Live.Pick("groups", { section = c.id }) end
     end })
 end
 

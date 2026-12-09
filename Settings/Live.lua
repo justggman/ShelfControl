@@ -38,6 +38,8 @@ local function Box(f)
   local s = f:GetEffectiveScale()
   return l * s, b * s, (l + f:GetWidth()) * s, (b + f:GetHeight()) * s
 end
+local Paint       -- the outline of the part under the pointer; defined below the overlay that calls it
+
 local function In(f, x, y)
   local l, b, r, t = Box(f)
   return l ~= nil and x >= l and x <= r and y >= b and y <= t
@@ -336,7 +338,7 @@ local function DragTarget(hover)
   return { part = "drag", frames = { line } }, true
 end
 
-local function Paint()
+function Paint()
   local o = Live.overlay
   if not o then return end
   local target, dragging = DragTarget(Live.hover)
