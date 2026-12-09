@@ -732,7 +732,7 @@ function ns.OpenSettings(id)
   if id then SetPage(id) else BuildPage() end
 end
 
--- The game's Options (Esc - Options - AddOns) get a page that only leads to the window.
+-- The game's Options (Esc - Options - AddOns) get a page that only leads to the settings on the bag.
 local function RegisterGamePage()
   if not (type(Settings) == "table" and type(Settings.RegisterCanvasLayoutCategory) == "function"
           and type(Settings.RegisterAddOnCategory) == "function") then return end
@@ -743,11 +743,15 @@ local function RegisterGamePage()
   title:SetText(T.NAME)
   local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   open:SetSize(220, 26)
-  open:SetPoint("TOPLEFT", 16, -50)
-  open:SetText(T.OPEN_SETTINGS)
+  open:SetPoint("TOPLEFT", 16, -72)
+  open:SetText(T.LIVE_OPTIONS_OPEN)
+  local note = St.Text(panel, "GameFontDisable")
+  note:SetPoint("TOPLEFT", 16, -48)
+  note:SetText(T.LIVE_OPTIONS_NOTE)
+  -- the settings are set on the bag itself; with the bag kept off by another add-on, in the window
   open:SetScript("OnClick", function()
     if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then pcall(HideUIPanel, SettingsPanel) end
-    ns.OpenSettings("bag")
+    if ns.bag and ns.Live then ns.Live.Enter() else ns.OpenSettings("bag") end
   end)
   local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, panel, panel.name)
   if ok and type(cat) == "table" then pcall(Settings.RegisterAddOnCategory, cat) end
