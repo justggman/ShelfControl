@@ -391,7 +391,7 @@ function Rows.part(page, d)
   row:SetScript("OnLeave", function() Live.Show(nil) end)
   row:SetScript("OnClick", function() Live.Pick(part.id) end)
   function row:Refresh()
-    self.badge:SetText(part.old and T.LIVE_BADGE_OLD or (part.badge and part.badge()) or "")
+    self.badge:SetText(part.badge and part.badge() or "")
   end
   return row
 end
@@ -440,18 +440,6 @@ local function RootRows()
     end
   end
   return rows
-end
-
--- A part that is not moved yet: where its settings are, and the way there.
-local function OldRows(part)
-  return {
-    { kind = "note", label = "LIVE_OLD_NOTE" },
-    { kind = "button", label = "LIVE_OLD_OPEN", click = function()
-      Live.Leave()
-      if ShelfControlSettings and ShelfControlSettings:IsShown() then ShelfControlSettings:Hide() end
-      ns.OpenSettings(part.old)
-    end },
-  }
 end
 
 ---------------------------------------------------------------- the panel
@@ -641,7 +629,7 @@ function Live.BuildPanel()
     local key, rows = id or "root", nil
     if part and part.pages then key, rows = part.pages() end
     if not pages[key] then
-      pages[key] = BuildPage(self, part, rows or (part and (part.old and OldRows(part) or part.rows)) or RootRows())
+      pages[key] = BuildPage(self, part, rows or (part and part.rows) or RootRows())
     end
     return pages[key]
   end

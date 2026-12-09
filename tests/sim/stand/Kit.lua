@@ -173,7 +173,6 @@ function K.Reset()
   A_Admin.SetMouseOverFrame(nil)
   GameTooltip:Hide()
   if ns.Live and ns.Live.on then ns.Live.Leave() end
-  if ShelfControlSettings and ShelfControlSettings:IsShown() then ShelfControlSettings:Hide() end
   if ns.bankOpen then A_Admin.FireEvent("BANKFRAME_CLOSED") end
   A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Merchant)
   for _, f in ipairs({ TradeFrame, MailFrame, AuctionHouseFrame }) do

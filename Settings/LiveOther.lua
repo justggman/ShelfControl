@@ -295,8 +295,4 @@ local GENERAL = {
   end },
 }
 
--- The two parts stop pointing at the old window.
-for id, rows in pairs({ profiles = PROFILES, general = GENERAL }) do
-  local part = Live.Part(id)
-  part.old, part.rows = nil, rows
-end
+Live.Part("profiles").rows, Live.Part("general").rows = PROFILES, GENERAL

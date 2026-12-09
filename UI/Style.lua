@@ -86,11 +86,11 @@ function St.SlotBackground(tex)
 end
 
 -- Window background: the game's rock texture darkened, with black at 25% on top. How solid it is is a
--- setting; solid: the settings window, which is never seen through.
-function St.ApplyBackground(f, solid)
-  local o = solid and 1 or ns.Opt("bgOpacity") / 100
+-- setting.
+function St.ApplyBackground(f)
+  local o = ns.Opt("bgOpacity") / 100
   f.bg:SetAlpha(o)
-  f.bgTint:SetColorTexture(0, 0, 0, solid and 0.5 or 0.25)
+  f.bgTint:SetColorTexture(0, 0, 0, 0.25)
   f.bgTint:SetAlpha(o)
 end
 

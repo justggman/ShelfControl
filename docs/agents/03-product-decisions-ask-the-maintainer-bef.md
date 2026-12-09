@@ -67,14 +67,14 @@
   cell shows, not a button of ours: no setting, nothing sold that the player did not click.
 - No stock levels. They were removed on 2026-12-08 with their bar on the icon, the grey "0" of a used-up
   item and the box in the item's menu: the maintainer cut them, not a switch. A used-up item leaves a gap.
-- The settings window is the add-on's own and must not look like the game's default options (a page of
-  default checkboxes was rejected in 0.1.0), nor copy another add-on's panel. Its logic stays: pages as
-  tabs, rows of two controls.
+- The settings are the add-on's own and must not look like the game's default options (a page of
+  default checkboxes was rejected in 0.1.0), nor copy another add-on's panel. Since the «Живая сумка»
+  they live on the bag itself (the gear, /shelf, one button in the game's Options); the old window is gone.
 
 ### An add-on of its own
 
-- The add-on needs no other add-on: no dependency in the `.toc`, a settings window of its own
-  (`Settings\Window.lua`, `Settings\Widgets.lua`). What a theme takes from an add-on it is made for is
+- The add-on needs no other add-on: no dependency in the `.toc`, settings of its own
+  (`Settings\Live*.lua`, `Settings\Widgets.lua`). What a theme takes from an add-on it is made for is
   read in that theme's file, and only while that theme is chosen and that add-on is installed.
 - Everything a window is drawn with (fonts, colours, art) comes from the theme in use: `UI\Style.lua`
   draws, and the theme's members are read as members of `ns.Style` (`St.FONT`, `St.UI`...). Like the

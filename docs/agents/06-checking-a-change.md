@@ -26,11 +26,11 @@ A temporary `.lua` written for `wow-sim` by hand must be UTF-8 without a BOM.
 `lua-errors` swallows `print`; to see text a script prints, run it through `run-tests`.
 
 A picture of a scene (`tests\sim\scenes\<scene>.lua`), to look at a change of the look; `-Wide` gives
-the whole screen, which the settings window (the `settings-*` scenes, in Russian) needs:
+the whole screen:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\sim.ps1 -Shot bag -Out C:\some\bag.png
-powershell -ExecutionPolicy Bypass -File tools\sim.ps1 -Shot settings-groups -Wide -Out C:\some\groups.png
+powershell -ExecutionPolicy Bypass -File tools\sim.ps1 -Shot live-groups -Out C:\some\groups.png
 ```
 
 The group rules over every item of the game, after any change of `G.ClassGroup` or the data files:

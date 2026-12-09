@@ -20,8 +20,8 @@ local.
 
 Why this split: the rules in `Logic\` run without the game, so they are checked in a second and over
 every item of the game (see "Checking a change"). A window (`UI\`) knows nothing of what it is used
-for; the bag and the bank are two descriptions given to the same `W.New`. The settings pages are a
-description too: `Settings\Pages.lua` draws nothing and does not know what draws it.
+for; the bag and the bank are two descriptions given to the same `W.New`. The parts of the settings
+mode are a description too: `Settings\LiveParts.lua` lists rows and draws nothing.
 
 ### Files
 
@@ -47,7 +47,7 @@ description too: `Settings\Pages.lua` draws nothing and does not know what draws
   the lock, the place on the screen. `WindowDraw.lua` — frames put where the layout says (`Draw`, out of
   combat) and what they show (`Paint`, any time). `WindowInput.lua` — tooltips (all of them behind the
   key, see rule 9), clicks, drops, order by dragging, the menu of an item.
-- `Themes\` — one theme per file: its name, fonts, colours (`UI`: the settings window's), art, and what
+- `Themes\` — one theme per file: its name, fonts, colours (`UI`: the settings panel's), art, and what
   it takes from an add-on it is made for. The header of the first one lists the members.
 - `Features\Bag.lua` — the bag window, taking over the game's bag opening, the game's events, the strip
   of bag slots (the bank's too).
@@ -57,11 +57,10 @@ description too: `Settings\Pages.lua` draws nothing and does not know what draws
   or on the exchange button a group's «+» becomes under the key while the bank is open, moves a group between bags
   and bank (one stack per tick; what cannot go is skipped and told in one chat line).
 - `Settings\Actions.lua` — every function that changes a setting or a list of the player and tells the
-  open windows. `Pages.lua` — what the three pages (Bag, Bank, Groups) hold, told row by row to a builder:
-  a page only shows values and calls an action (its header describes the builder, the kinds of controls,
-  the column of a page and the window's services). `Widgets.lua` — the controls, drawn with plain
-  textures in the theme's colours (`ns.SettingsKit`). `Window.lua` — the settings window: that builder,
-  the tabs, the column, `ns.SettingsUI`, `ns.OpenSettings`, the page in the game's Options.
+  open windows. `Live*.lua` — the settings mode on the bag itself (the panel, its parts, the outlines over
+  the window). `Widgets.lua` — the controls, drawn with plain textures in the theme's colours
+  (`ns.SettingsKit`). `OptionsPage.lua` — `ns.OpenSettings` (/shelf) and the page in the game's Options:
+  both open the bag in the settings mode.
 
 ### How an item gets into its cell
 

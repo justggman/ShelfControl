@@ -1,5 +1,5 @@
 -- Actions: everything that changes a setting or one of the player's lists (groups, sections, names,
--- words, item types, conditions, moves), and what the open windows do about it. The settings pages (Settings\Pages.lua) and the windows
+-- words, item types, conditions, moves), and what the open windows do about it. The panel of the settings mode (Settings\Live*.lua) and the windows
 -- themselves (a click on a header, a drag of a label) call these; nothing else writes those parts of the
 -- saved data.
 local _, ns = ...
@@ -576,11 +576,6 @@ function ns.SetFolded(win, group, folded)
 end
 
 local function WindowOf(key) return key == "bank" and ns.bank or ns.bag end
-
-function ns.SetLocked(key, locked)
-  local w = WindowOf(key)
-  if w then w:SetLocked(locked) else ns.SetLockedState(key, locked) end
-end
 
 function ns.ResetPosition(key)
   local w = WindowOf(key)

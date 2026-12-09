@@ -50,17 +50,9 @@ test("the bag opened by the mailbox", function()
   A_Admin.CloseMailbox()
 end)
 
-for _, page in ipairs({ "look", "bag", "bank", "groups", "profiles" }) do
-  test("the settings window on the page «" .. page .. "»", function()
-    K.Reset()
-    ns.OpenSettings(page)
-    Findings()
-  end)
-end
-
 -- The settings on the bag itself: the panel is 336 wide inside. The other language (a window takes its texts
 -- when it is built) is linted over the scenes live-*-en.
-for _, part in ipairs({ "", "window", "special", "layout" }) do
+for _, part in ipairs({ "", "window", "special", "layout", "groups", "profiles", "general" }) do
   test("the bag's own settings, " .. (part == "" and "the list of parts" or "the part «" .. part .. "»"), function()
     K.Reset()
     ns.Live.Enter()

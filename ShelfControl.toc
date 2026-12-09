@@ -36,7 +36,6 @@ Features\Bag.lua
 Features\Bank.lua
 Settings\Actions.lua
 Settings\GroupRules.lua
-Settings\Pages.lua
 Settings\Widgets.lua
 Settings\Live.lua
 Settings\LiveParts.lua
@@ -45,4 +44,4 @@ Settings\LiveGroupRows.lua
 Settings\LiveGroups.lua
 Settings\LiveBank.lua
 Settings\LiveOther.lua
-Settings\Window.lua
+Settings\OptionsPage.lua

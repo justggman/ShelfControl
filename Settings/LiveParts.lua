@@ -4,8 +4,7 @@
 --
 -- A part:  id, name (key of its text), list ("bag" or "other": which heading of the list it stands under),
 --          rows, badge() -> text beside its name in the list, reset { label, state(), restore(state),
---          defaults() } for its «Сбросить ...» button, old (not moved yet: the page of the old window that
---          has its settings).
+--          defaults() } for its «Сбросить ...» button.
 -- A row:   kind "switch" | "slider" | "drop" | "color" | "button" | "heading" | "note" | "reset",
 --          label (key), tip (key: the body of its tooltip), indent (stands under the row above it),
 --          shown() -> false hides it, off() -> why it cannot be used now (text of its tooltip) or nil,
@@ -253,9 +252,6 @@ local money = {
 }
 
 ---------------------------------------------------------------- the parts
--- Not moved to the panel yet: their settings are in the old window, on the page named here.
-local function Old(id, name, list, page) return { id = id, name = name, list = list, old = page } end
-
 Live.PARTS = {
   window,
   layout,
@@ -265,8 +261,8 @@ Live.PARTS = {
   free,
   special,
   money,
-  Old("profiles", "PAGE_PROFILES", "other", "profiles"),
-  Old("general", "LIVE_PART_GENERAL", "other", "look"),
+  { id = "profiles", name = "PAGE_PROFILES", list = "other" },      -- its rows: Settings\LiveOther.lua
+  { id = "general", name = "LIVE_PART_GENERAL", list = "other" },
 }
 -- The headings of the list, in order.
 Live.LISTS = { { id = "bag", label = "LIVE_HEAD_PARTS" }, { id = "other", label = "LIVE_HEAD_OTHER" } }

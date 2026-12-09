@@ -12,25 +12,23 @@ before `Locales\Locales.lua`, and add the code to `ns.LANGUAGES` and `ns.LANGUAG
 
 **A theme.** A file in `Themes\` that calls `ns.RegisterTheme(id, theme)` with the members of the first
 theme (its header says which may be left out), and its line in the `.toc` after the themes already there:
-the game loads only the files the `.toc` lists. The settings page «Bag» then offers it under «Theme»; the
+the game loads only the files the `.toc` lists. The settings mode then offers it under «Theme»; the
 first theme the `.toc` lists is the default. The id is in players' saved settings (rule 5).
 
 **A setting.** Its default in `ns.DEFAULTS` (`Core\DB.lua`; a number also in `ns.LIMITS`; in
-`ns.PER_WINDOW` if the bank may have its own value), a row on a page of `Settings\Pages.lua`
-(`Toggle(...)`, `Slider(...)`, or a control table of another kind), its text `OPT_...` in both languages
+`ns.PER_WINDOW` if the bank may have its own value), a row of its part in `Settings\LiveParts.lua`
+(or `LiveOther.lua` for profiles and general), its text `OPT_...` in both languages
 (and `OPT_..._TIP` only if it tells something the label cannot). Read it with `ns.Opt(key, win)`.
 `ns.SetOpt` already makes the open windows lay out again (`ns.OnSettingChanged` in
 `Settings\Actions.lua`); anything else that changes saved data is a function there. A control that
 depends on another one gets `off` and `offTip`: it stays on the page, idle, and says why. Before adding
 a setting, re-read rule 6.
 
-**A kind of control the pages lack.** Describe it in the header of `Settings\Pages.lua`, make its frame
-in `Settings\Widgets.lua` and bind it in `Settings\Window.lua` (`MAKE.<kind>`). The pages never touch a
-frame.
+**A kind of control the panel lacks.** Add the kind to the header of `Settings\LiveParts.lua`, make its
+frame in `Settings\Widgets.lua` and draw it in `Settings\LivePanel.lua`. The parts never touch a frame.
 
-**The settings on the bag itself** (the gear; being moved there page by page). What a part of the bag
-holds, row by row, is in `Settings\LiveParts.lua`: a part there with `old = "<page>"` is not moved yet
-and leads to the old window. `Settings\LivePanel.lua` draws the rows (sizes in `Live.LOOK`),
+**The settings on the bag itself** (the gear, /shelf, the button in the game's Options). What a part of
+the bag holds, row by row, is in `Settings\LiveParts.lua`. `Settings\LivePanel.lua` draws the rows (sizes in `Live.LOOK`),
 `Settings\Live.lua` is the mode: the marks on the bag, which part lies under the pointer, where the panel
 stands. Texts are `LIVE_...`.
 

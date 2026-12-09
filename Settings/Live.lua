@@ -576,7 +576,6 @@ function Live.Enter()
   if Live.on or not win then return end
   if not win:IsShown() then win:Open() end
   if not win:IsShown() then return end
-  if ShelfControlSettings and ShelfControlSettings:IsShown() then ShelfControlSettings:Hide() end
   Live.panel = Live.panel or Live.BuildPanel()
   Live.on, Live.part, Live.sub, Live.hover, Live.shown, Live.status = true, nil, nil, nil, nil, nil
   Live.ctx, Live.late = "bag", {}

@@ -1,6 +1,5 @@
 -- GroupRules: what the settings show about a group's rules, and the moves of a rule, a group or a section.
--- Both the old window (Settings\Pages.lua) and the panel of the settings mode (Settings\LiveParts.lua)
--- read these; the changes themselves are in Settings\Actions.lua.
+-- The panel of the settings mode (Settings\LiveGroups.lua, LiveGroupRows.lua) reads these; the changes themselves are in Settings\Actions.lua.
 local _, ns = ...
 local G, T = ns.Groups, ns.L
 

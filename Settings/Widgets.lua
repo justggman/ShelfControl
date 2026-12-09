@@ -1,6 +1,6 @@
--- Widgets: the controls of the add-on's settings window, drawn with plain textures in the colours of the
+-- Widgets: the controls of the settings mode's panel (Settings\Live*.lua), drawn with plain textures in the colours of the
 -- look (Style.UI): a switch, a slider, a drop-down button and its list, a text box, a colour swatch, a
--- button, a scroll bar and the dialog. None of them knows a setting: the window (Settings\Window.lua) binds them.
+-- button, a scroll bar and the dialog. None of them knows a setting: the panel (Settings\LivePanel.lua) binds them.
 local _, ns = ...
 local St, T = ns.Style, ns.L
 local Kit = {}
@@ -447,7 +447,7 @@ function Kit.OpenMenu(anchor, spec)
 end
 
 ---------------------------------------------------------------- dialog
--- A question over the settings window, which waits behind a veil: Confirm (two buttons) and Ask (a text
+-- A question over a frame, which waits behind a veil: Confirm (two buttons) and Ask (a text
 -- box too). The button that does the thing is named by what it does.
 -- bare (the settings mode, owner the whole screen): nothing is dimmed and the box stands in the upper
 -- third; clicks elsewhere still do nothing until the question is answered.
