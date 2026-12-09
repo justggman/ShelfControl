@@ -35,6 +35,7 @@ Features\MoveGroup.lua
 Features\Bag.lua
 Features\Bank.lua
 Settings\Actions.lua
+Settings\GroupRules.lua
 Settings\Pages.lua
 Settings\Widgets.lua
 Settings\Live.lua
