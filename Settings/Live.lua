@@ -1,8 +1,9 @@
 -- Live: the settings mode on the bag itself. While it is on, a plain frame over the bag takes every hover
 -- and click and only picks a part of the bag; the panel beside the bag (Settings\LivePanel.lua) shows that
 -- part's settings (Settings\LiveParts.lua). Items do nothing in the mode.
--- The mode is not entered in a fight and ends when one starts: the frame over the bag lies over the
--- game's protected item buttons.
+-- At a banker the bank is set up the same way: the window being set up is Live.Win() («the bag» below
+-- reads as that window), the other one only takes the click that goes over to it.
+-- In a fight the mode stays; what cannot be done to the windows then is done when the fight ends.
 local _, ns = ...
 local St, T, Kit = ns.Style, ns.L, ns.SettingsKit
 local G, Scan = ns.Groups, ns.Scan
@@ -51,8 +52,9 @@ local function SpecialCell(c) return c.data and c.data.btype ~= nil and ns.Opt("
 
 -- The frames a part covers on the bag now. sub: one bag type («special»), one group or section («groups»);
 -- «cells» is every item whatever the one that was clicked.
-function Live.PartFrames(part, sub)
-  local win, list = ns.bag, {}
+function Live.PartFrames(part, sub, win)
+  win = win or Live.Win()
+  local list = {}
   local function Add(f) if f and f:IsShown() then list[#list + 1] = f end end
   if part == "window" then
     Add(win.frame)
@@ -93,12 +95,13 @@ function Live.PartFrames(part, sub)
 end
 
 -- What is under the point (screen pixels); nil outside the bag. The deepest part wins.
-function Live.ZoneAt(x, y)
-  local win = ns.bag
+function Live.ZoneAt(x, y, win)
+  win = win or Live.Win()
   if not (win and win:IsShown() and In(win.frame, x, y)) then return nil end
   local inScroll = In(win.scroll, x, y)
   local function Zone(part, name, sub, strong)
-    return { part = part, name = name or Live.PartName(part), sub = sub, strong = strong, frames = Live.PartFrames(part, sub) }
+    return { part = part, name = name or Live.PartName(part), sub = sub, strong = strong, win = win,
+             frames = Live.PartFrames(part, sub, win) }
   end
   if inScroll then
     for _, l in ipairs(win.labels) do
@@ -155,7 +158,11 @@ local function Build(win)
   o:SetFrameLevel(f:GetFrameLevel() + 60)
   o:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   o:RegisterForDrag("LeftButton")
-  Ring(o, 1)
+  o.win = win
+  -- the gold edge and «Настройка» are on the window being set up only (Mark)
+  o.edge = CreateFrame("Frame", nil, o)
+  o.edge:SetAllPoints(o)
+  Ring(o.edge, 1)
 
   -- «Настройка» beside the window's title
   local badge = CreateFrame("Frame", nil, o)
@@ -172,11 +179,13 @@ local function Build(win)
   St.Tooltip(badge, T.LIVE_BADGE, { T.LIVE_BADGE_TIP })
 
   -- the gear is drawn pressed
-  local gear = CreateFrame("Frame", nil, o)
-  o.gear = gear
-  gear:SetPoint("TOPLEFT", win.settingsButton, "TOPLEFT", -2, 2)
-  gear:SetPoint("BOTTOMRIGHT", win.settingsButton, "BOTTOMRIGHT", 2, -2)
-  Ring(gear, 1)
+  if win.settingsButton then
+    local gear = CreateFrame("Frame", nil, o)
+    o.gear = gear
+    gear:SetPoint("TOPLEFT", win.settingsButton, "TOPLEFT", -2, 2)
+    gear:SetPoint("BOTTOMRIGHT", win.settingsButton, "BOTTOMRIGHT", 2, -2)
+    Ring(gear, 1)
+  end
 
   -- the corner of the window that stays put (shown with the part «Окно»)
   o.corner = { Line(o), Line(o) }
@@ -211,11 +220,12 @@ local function Build(win)
       if zone.part == "cells" then ns.Fail(T.LIVE_BADGE_TIP) end
       return
     end
+    Live.SetContext(win.key)
     Live.Pick(zone.part, zone.sub)
   end)
   o:SetScript("OnDragStart", function()
     local zone = Live.hover
-    if not (zone and zone.part == "window") then return end
+    if not (zone and zone.part == "window" and win == Live.Win()) then return end
     if ns.IsLocked(win.key) then Live.Say(T.LIVE_LOCKED); return end
     win:StartMove()
   end)
@@ -234,26 +244,27 @@ local function Build(win)
     local x, y = GetCursorPosition()
     if x == self.lastX and y == self.lastY then return end
     self.lastX, self.lastY = x, y
-    if self:IsMouseOver() and not win.moving then Live.HoverAt(x, y) elseif Live.hover then Live.HoverAt(nil) end
+    if self:IsMouseOver() and not win.moving then Live.HoverAt(x, y, win)
+    elseif Live.hover and Live.hover.win == win then Live.HoverAt(nil) end
   end)
   o:Hide()
   return o
 end
 
 local CORNER_AT = { TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { -1, -1 }, BOTTOMRIGHT = { 1, -1 } }
-function Live.FixedCorner()
-  local win = ns.bag
+function Live.FixedCorner(win)
+  win = win or Live.Win()
   local p = ns.db.pos[win.key]
   local corner = type(p) == "table" and p.point or nil
   if not CORNER_AT[corner] then corner = win.opts.defaultPosition.point end
   return corner
 end
 
--- The outlines, the name tag and the corner mark as they are now.
-local function Paint()
-  local o = Live.overlay
-  if not o then return end
+-- The outlines, the name tag and the corner mark as they are now, on one window.
+local function PaintOn(o)
+  local mine = o.win == Live.Win()
   local zone = Live.hover or Live.shown
+  if zone and (zone.win or Live.Win()) ~= o.win then zone = nil end
   local frames = zone and zone.frames or {}
   for i, f in ipairs(frames) do
     local r = o:RingAt(i)
@@ -264,7 +275,7 @@ local function Paint()
   end
   for i = #frames + 1, #o.rings do o.rings[i]:Hide() end
 
-  local hover = Live.hover
+  local hover = zone == Live.hover and zone or nil
   if hover and hover.x then
     o.tag.text:SetText(hover.name)
     o.tag:SetSize(o.tag.text:GetStringWidth() + 14, 20)
@@ -280,7 +291,7 @@ local function Paint()
     o.tag:Hide()
   end
 
-  local corner = Live.part == "window" and Live.FixedCorner() or nil
+  local corner = mine and Live.part == "window" and Live.FixedCorner() or nil
   local at = corner and CORNER_AT[corner]
   for _, t in ipairs(o.corner) do t:SetShown(at ~= nil) end
   if at then
@@ -292,10 +303,17 @@ local function Paint()
   end
 end
 
--- The pointer is over this point of the bag (screen pixels); nil: over none.
-function Live.HoverAt(x, y)
+local function Paint()
+  for _, o in pairs(Live.overlays or {}) do
+    if o:IsShown() then PaintOn(o) end
+  end
+end
+
+-- The pointer is over this point of the bag (screen pixels); nil: over none. win: the window it is over
+-- (the one being set up when not told).
+function Live.HoverAt(x, y, win)
   if not Live.on then return end
-  local zone = x and Live.ZoneAt(x, y) or nil
+  local zone = x and Live.ZoneAt(x, y, win) or nil
   if zone then zone.x, zone.y = x, y end
   Live.hover = zone
   Paint()
@@ -362,22 +380,49 @@ function Live.Pick(part, sub)
   Paint()
 end
 
+-- The frame over each open window, as the mode is now: shown while the mode is on, with the gold edge and
+-- «Настройка» on the window being set up. The close button and the gear stay in reach over it.
+local function Mark()
+  Live.overlays = Live.overlays or {}
+  for _, win in ipairs(ns.windows or {}) do
+    local o = Live.overlays[win.key]
+    local on = Live.on and win:IsShown()
+    if on and not o then
+      o = Build(win)
+      Live.overlays[win.key] = o
+      if win == ns.bag then Live.overlay = o end
+    end
+    if o and on and not o:IsShown() then
+      o.levels = { [win.frame.closeButton] = win.frame.closeButton:GetFrameLevel() }
+      if win.settingsButton then o.levels[win.settingsButton] = win.settingsButton:GetFrameLevel() end
+      for b in pairs(o.levels) do b:SetFrameLevel(o:GetFrameLevel() + 2) end
+      o.lastX, o.lastY = GetCursorPosition()
+      o:Show()
+    elseif o and not on and o:IsShown() then
+      if win.moving then win:StopMove() end
+      for b, level in pairs(o.levels or {}) do b:SetFrameLevel(level) end
+      o:Hide()
+    end
+    if o then
+      local mine = win == Live.Win()
+      o.edge:SetShown(mine)
+      o.badge:SetShown(mine)
+      if o.gear then o.gear:SetShown(mine) end
+    end
+  end
+end
+
 function Live.Enter()
   local win = ns.bag
   if Live.on or not win then return end
-  if InCombatLockdown() then ns.Fail(T.LIVE_COMBAT); return end
   if not win:IsShown() then win:Open() end
+  if not win:IsShown() then return end
   if ShelfControlSettings and ShelfControlSettings:IsShown() then ShelfControlSettings:Hide() end
-  Live.overlay = Live.overlay or Build(win)
   Live.panel = Live.panel or Live.BuildPanel()
   Live.on, Live.part, Live.sub, Live.hover, Live.shown, Live.status = true, nil, nil, nil, nil, nil
+  Live.ctx, Live.late = "bag", {}
   Live.snapshot = Snapshot()
-  -- the close button and the gear stay in reach, over the frame that takes the rest
-  local o = Live.overlay
-  o.levels = { [win.frame.closeButton] = win.frame.closeButton:GetFrameLevel(), [win.settingsButton] = win.settingsButton:GetFrameLevel() }
-  for b in pairs(o.levels) do b:SetFrameLevel(o:GetFrameLevel() + 2) end
-  o.lastX, o.lastY = GetCursorPosition()
-  o:Show()
+  Mark()
   Live.panel:Show()
   Live.panel:Open(nil)
   Live.Dock()
@@ -388,13 +433,13 @@ function Live.Leave()
   if not Live.on then return end
   Live.on = false
   Kit.CloseMenu()
-  local o, win = Live.overlay, ns.bag
-  if win.moving then win:StopMove() end
-  for b, level in pairs(o.levels or {}) do b:SetFrameLevel(level) end
-  o:Hide()
+  Mark()
   Live.panel:Hide()
   Live.hover, Live.shown, Live.snapshot = nil, nil, nil
-  if win:IsShown() then win:PaintSpare() end
+  Live.ctx = "bag"
+  for _, win in ipairs(ns.windows or {}) do
+    if win:IsShown() then win:PaintSpare() end
+  end
 end
 
 function Live.Toggle()
@@ -423,7 +468,7 @@ function Live.DockPlace(bagL, bagB, bagR, bagT, corner, screenW, screenH, panelW
 end
 
 function Live.Dock()
-  local p, win = Live.panel, ns.bag
+  local p, win = Live.panel, Live.Win()
   if not (Live.on and p) then return end
   local us = UIParent:GetEffectiveScale()
   local l, b, r, t = Box(win.frame)
@@ -443,21 +488,91 @@ end
 -- The bag grew under the panel: once no mouse button is held, the panel steps aside.
 function Live.StepAside()
   if Live.docked ~= "side" or (IsMouseButtonDown and IsMouseButtonDown()) then return end
-  local l, b, r, t = Box(ns.bag.frame)
+  local l, b, r, t = Box(Live.Win().frame)
   local pl, pb, pr, pt = Box(Live.panel)
   if l and pl and l < pr and pl < r and b < pt and pb < t then Live.Dock() end
 end
 
+---------------------------------------------------------------- the bank
+-- Which window is being set up: the bag, or (at a banker, once the player went over to it) the bank.
+function Live.Win() return Live.ctx == "bank" and ns.bank or ns.bag end
+function Live.BankOpen() return ns.bank ~= nil and ns.bank:IsShown() end
+
+-- Go over to the other window: the same part stays open, the panel stands beside that window unless the
+-- player put it somewhere that is clear of it.
+function Live.SetContext(ctx)
+  if ctx ~= "bank" or not Live.BankOpen() then ctx = "bag" end
+  if not Live.on or Live.ctx == ctx then return end
+  Kit.CloseMenu()
+  Live.ctx = ctx
+  Live.hover, Live.shown, Live.status = nil, nil, nil
+  Mark()
+  Live.panel:Open(Live.part)
+  local l, b, r, t = Box(Live.Win().frame)
+  local pl, pb, pr, pt = Box(Live.panel)
+  local clear = l and pl and not (l < pr and pl < r and b < pt and pb < t)
+  if not (Live.docked == "hand" and clear) then Live.Dock() end
+  Paint()
+end
+
+-- The bank was opened or closed while the mode is on.
+function Live.BankChanged()
+  if not Live.on then return end
+  if Live.ctx == "bank" and not Live.BankOpen() then
+    Live.SetContext("bag")
+    Live.Dock()
+  else
+    Mark()
+    Live.Refresh()
+  end
+end
+
+---------------------------------------------------------------- a fight
+-- In a fight the game lets nothing in a window move or change size, so those changes wait for its end
+-- (ns.OnSettingChanged). The rows changed meanwhile say «после боя»; these are shown at once.
+local NOW = { bgOpacity = true, footerMoney = true, newItems = true, bagTint = true, modKey = true,
+              language = true, theme = true }
+-- Live.fight: the game tells of a fight a moment before it locks the windows.
+function Live.InCombat() return (Live.fight or InCombatLockdown()) and true or false end
+
+-- A row of the panel set its value (d: the row as LiveParts tells it).
+function Live.Late(d)
+  if d and d.key and not NOW[d.key] and Live.InCombat() then Live.late[d.key] = true end
+end
+function Live.IsLate(d)
+  return d and d.key and Live.late and Live.late[d.key] and Live.InCombat() or false
+end
+
 ---------------------------------------------------------------- start
 ns.OnStart(function()
-  local win = ns.bag
-  if not win then return end
-  win.frame:HookScript("OnHide", function() Live.Leave() end)
-  local draw = win.Draw
-  -- the bag was laid out anew (a setting, a new item): the marks go round what is there now
-  win.Draw = function(self, ...)
-    draw(self, ...)
-    if Live.on then Live.hover = nil; if Live.shown then Live.shown.frames = Live.PartFrames(Live.shown.part, Live.shown.sub) end; Paint() end
+  local bag = ns.bag
+  if not bag then return end
+  bag.frame:HookScript("OnHide", function() Live.Leave() end)
+  for _, win in ipairs(ns.windows or { bag }) do
+    if win ~= bag then
+      win.frame:HookScript("OnShow", function() Live.BankChanged() end)
+      win.frame:HookScript("OnHide", function() Live.BankChanged() end)
+    end
+    local draw = win.Draw
+    -- the window was laid out anew (a setting, a new item): the marks go round what is there now
+    win.Draw = function(self, ...)
+      draw(self, ...)
+      if Live.on then Live.hover = nil; if Live.shown then Live.shown.frames = Live.PartFrames(Live.shown.part, Live.shown.sub) end; Paint() end
+    end
   end
 end)
-ns.On("PLAYER_REGEN_DISABLED", function() Live.Leave() end)
+ns.On("PLAYER_REGEN_DISABLED", function()
+  Live.fight = true
+  if Live.on then Live.Refresh() end
+end)
+ns.On("PLAYER_REGEN_ENABLED", function()
+  Live.fight = nil
+  if not Live.on then return end
+  Live.late = {}
+  -- the windows are laid out by the same event: the panel finds its place once that is done
+  ns.NextFrame("live", function() if Live.on then Live.StepAside(); Live.Refresh() end end)
+end)
+
+-- «Отменить изменения» counts from now: the character went over to another profile, whose settings are
+-- another table.
+function Live.Restart() if Live.on then Live.snapshot = Snapshot() end end

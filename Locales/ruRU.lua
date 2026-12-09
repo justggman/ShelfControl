@@ -275,7 +275,6 @@ ns.LOCALES.ruRU = {
   LIVE_REVERT_ASK = "Отменить всё, что изменено с открытия настройки?",
   LIVE_KEEP = "Оставить",
   LIVE_LOCKED = "Окно закреплено.",
-  LIVE_COMBAT = "В бою настройка не открывается.",
   LIVE_ANCHOR = "Угол, от которого растёт окно",
   LIVE_RESET_WINDOW = "Сбросить настройки окна",
   LIVE_RESET_LAYOUT = "Сбросить настройки раскладки",
@@ -299,4 +298,13 @@ ns.LOCALES.ruRU = {
   LIVE_TAG_GROUP = "Группа «%s»",
   LIVE_TAG_SECTION = "Раздел «%s»",
   CANCEL = "Отмена",
+  -- The settings mode: the bank, a fight, profiles and the general part (Settings\LiveBank.lua, LiveOther.lua).
+  LIVE_BANK_OWN = "Настроить банк отдельно",
+  LIVE_BANK_OWN_TIP = "Выключено: колонки, масштаб, полоса «Закреплённое» и положение такие же, как у сумки.",
+  LIVE_BANK_OWN_FIRST = "Сначала включи «Настроить банк отдельно».",
+  LIVE_BANK_HINT = "Щёлкни по части банка или выбери её ниже.",
+  LIVE_BANK_PARTS = "Части банка",
+  LIVE_BANK_SHARED = "Общее с сумкой",
+  LIVE_LATE = "после боя",
+  LIVE_COMBAT_NOTE = "Идёт бой. Размеры и раскладка применятся после боя.",
 }

@@ -26,7 +26,7 @@ local function RowTip(row)
   local d = row.d
   local why = d.off and d.off() or nil
   local body = why or (d.tip and T[d.tip]) or nil
-  local back = d.get and not why and not row:IsDefault() and T.F("LIVE_RMB_LINE", row:DefaultText()) or nil
+  local back = d.get and not d.plain and not why and not row:IsDefault() and T.F("LIVE_RMB_LINE", row:DefaultText()) or nil
   if not (body or back) then return end
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
   GameTooltip:SetText(T[d.label], 1, 0.82, 0)
@@ -47,7 +47,7 @@ end
 -- Right click on a setting: one line that puts its standard value back.
 local function RowMenu(row)
   local d = row.d
-  if not d.get or (d.off and d.off()) then return end
+  if not d.get or d.plain or (d.off and d.off()) then return end
   local same = row:IsDefault()
   Kit.OpenMenu(row, {
     rows = function()
@@ -632,3 +632,8 @@ function Live.Escape()
   elseif p.ask:IsShown() then p.ask:Hide()
   else Live.Leave() end
 end
+
+---------------------------------------------------------------- for Settings\LiveBank.lua, LiveOther.lua
+-- The bank's pages, «Профили» and «Общее» are built from the same rows.
+Live.Rows, Live.LOOK, Live.ROW_W = Rows, LOOK, W
+Live.SettingRow, Live.WideButton, Live.BuildPage = SettingRow, WideButton, BuildPage

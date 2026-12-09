@@ -280,7 +280,6 @@ ns.LOCALES.enUS = {
   LIVE_REVERT_ASK = "Revert everything changed since opening settings?",
   LIVE_KEEP = "Keep",
   LIVE_LOCKED = "The window is locked.",
-  LIVE_COMBAT = "Settings do not open in combat.",
   LIVE_ANCHOR = "Corner the window grows from",
   LIVE_RESET_WINDOW = "Reset window settings",
   LIVE_RESET_LAYOUT = "Reset layout settings",
@@ -304,4 +303,13 @@ ns.LOCALES.enUS = {
   LIVE_TAG_GROUP = "Group \"%s\"",
   LIVE_TAG_SECTION = "Section \"%s\"",
   CANCEL = "Cancel",
+  -- The settings mode: the bank, a fight, profiles and the general part (Settings\LiveBank.lua, LiveOther.lua).
+  LIVE_BANK_OWN = "Set up the bank separately",
+  LIVE_BANK_OWN_TIP = "Off: columns, scale, pinned strip and anchor follow the bag.",
+  LIVE_BANK_OWN_FIRST = "Turn on \"Set up the bank separately\" first.",
+  LIVE_BANK_HINT = "Click a part of the bank or pick it below.",
+  LIVE_BANK_PARTS = "Bank parts",
+  LIVE_BANK_SHARED = "Shared with the bag",
+  LIVE_LATE = "after combat",
+  LIVE_COMBAT_NOTE = "In combat. Sizes and layout apply after combat.",
 }

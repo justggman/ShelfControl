@@ -40,4 +40,5 @@ Settings\Widgets.lua
 Settings\Live.lua
 Settings\LiveParts.lua
 Settings\LivePanel.lua
+Settings\LiveBank.lua
 Settings\Window.lua
