@@ -169,7 +169,7 @@ function Scan.Read(bags)
           itemID = info.itemID, count = info.stackCount or 1, icon = info.iconFileID, link = info.hyperlink,
           q = info.quality or d.q or 1, locked = info.isLocked, noValue = info.hasNoValue,
           name = d.name or ("#" .. info.itemID), ilvl = d.ilvl, sell = d.sell or 0, cls = d.cls, sub = d.sub,
-          bind = d.bind, quest = quest, start = start, needed = needs.ids[info.itemID] or (d.name ~= nil and needs.names[d.name]) or nil, slotless = d.slotless, special = special, btype = btype, family = family,
+          bind = d.bind, bound = info.isBound, quest = quest, start = start, needed = needs.ids[info.itemID] or (d.name ~= nil and needs.names[d.name]) or nil, slotless = d.slotless, special = special, btype = btype, family = family,
           bagKind = kind, set = set,
           typeName = d.typeName, subName = d.subName, stackable = (d.maxStack or 1) > 1,
         })

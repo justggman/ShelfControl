@@ -394,7 +394,7 @@ function W:Merging() return self.opts.merge ~= nil and self.opts.merge() and tru
 
 -- What the group rules look at in an item (Logic\Groups.lua).
 local function RuleItem(st)
-  return { id = st.itemID, cls = st.cls, sub = st.sub, q = st.q, sell = st.sell, bind = st.bind, quest = st.quest,
+  return { id = st.itemID, cls = st.cls, sub = st.sub, q = st.q, sell = st.sell, bind = st.bind, bound = st.bound, quest = st.quest,
            needed = st.needed, slotless = st.slotless, name = st.name, set = st.set }
 end
 

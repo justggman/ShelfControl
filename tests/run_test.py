@@ -134,6 +134,9 @@ check("groups: armor that cannot be worn is not gear",
 check("groups: bind-on-equip green armour is for the auction, soulbound is gear",
       G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=2, q=2, sell=50, bind=2))) == "auction"
       and G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=2, q=2, sell=50, bind=1))) == "gear")
+# Seen in the game: Тисненые кожаные сапоги (bind on equip, once worn: isBound) lay in «For the auction».
+check("groups: a bind-on-equip piece already bound (worn once) is gear, not for the auction",
+      G.BaseGroup(ltable(lua, dict(id=2309, cls=4, sub=2, q=2, sell=50, bind=2, bound=True))) == "gear")
 check("groups: the hearthstone is a tool, a Forever camp item (candle, sleeping bag) is «Camp»",
       G.BaseGroup(ltable(lua, dict(id=6948, cls=15, sub=0, q=1, sell=0))) == "tools"
       and G.BaseGroup(ltable(lua, dict(id=211527, cls=15, sub=0, q=3, sell=0))) == "camp"
