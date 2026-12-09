@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+- The settings open right on the bag. The gear button on the bag, /shelf and «Open bag settings» on the add-on's page in the game's Options put the bag into the edit mode, with a panel at its side. Each change shows on the open bag at once. «Revert changes» takes back everything changed since the settings opened.
+- A click on a part of the bag opens its settings in the panel: the window, a group, a slot, the free slots, the money line. The same parts are listed in the panel too.
+- Groups and sections are set up in the panel: whether they are shown, their name, words, rules and single items. Their order changes by dragging, in the panel or on the bag. An item dropped on a group's name asks whether to move it there.
+- The bank, profiles and general settings are in the panel as well. The bank's own settings need the banker open.
+- The old settings window is gone.
+
 ## 0.11.1
 
 - A bind-on-equip weapon or piece of armor that is already bound (it was worn once) lies in «Gear», not in «For the auction»: it cannot be sold there.
