@@ -213,22 +213,40 @@ end
 -- the settings it is taken back. An item carried from the other window is not moved to a group at all:
 -- it is put into this window (W:TakeIn).
 -- (the button texts are set at each showing: when this file loads, the player's language is not applied yet)
+-- The answers, shared with the settings mode (Settings\Live.lua asks the same in its own box).
+function ns.MoveOne(d)
+  G.SetRule(ns.db.rules, d.item, d.group, d.home)
+  ns.RelayoutAll()
+end
+function ns.MoveAll(d)
+  ns.Safe("move", function()
+    ns.db.rules[d.item] = nil
+    if d.kind == "cond" then ns.SetConditionGroup(d.id, d.group) else ns.SetTypeGroup(d.id, d.group) end
+    local name = G.GroupName(d.group)
+    ns.Print(T.F("MOVE_ALL_DONE", d.what, name, name))
+  end)
+end
 StaticPopupDialogs.SHELFCONTROL_MOVE = {
   text = "%s",
-  OnAccept = function(_, d)
-    G.SetRule(ns.db.rules, d.item, d.group, d.home)
-    ns.RelayoutAll()
-  end,
-  OnAlt = function(_, d)
-    ns.Safe("move", function()
-      ns.db.rules[d.item] = nil
-      if d.kind == "cond" then ns.SetConditionGroup(d.id, d.group) else ns.SetTypeGroup(d.id, d.group) end
-      local name = G.GroupName(d.group)
-      ns.Print(T.F("MOVE_ALL_DONE", d.what, name, name))
-    end)
-  end,
+  OnAccept = function(_, d) ns.MoveOne(d) end,
+  OnAlt = function(_, d) ns.MoveAll(d) end,
   timeout = 0, whileDead = true, hideOnEscape = true,
 }
+
+-- What moving the item id to group means: nil when it is its own group anyway (its own move is then
+-- dropped), else { item, group, home, kind, id, what } for the question.
+function W:MoveOf(id, group)
+  local it = self:RuleItemOf(id)
+  local base = G.BaseGroup(it)
+  local home = G.GroupOf(nil, it, base)
+  if group == home then
+    ns.SetItemGroup(id, nil)
+    return nil
+  end
+  local kind, reason = G.Reason(it)
+  local what = kind == "cond" and T["cond." .. reason] or T.F("MOVE_TYPE", ns.TypeName(reason))
+  return { item = id, group = group, home = home, kind = kind, id = reason, what = what }
+end
 
 function W:DropOnGroup(group)
   local id = self:CursorItem()
@@ -236,19 +254,11 @@ function W:DropOnGroup(group)
   if self:CarriedIn() then return self:TakeIn() end
   ClearCursor()
   if self:PinsOn() then S.Unpin(self:Pins(), id) end
-  local it = self:RuleItemOf(id)
-  local base = G.BaseGroup(it)
-  local home = G.GroupOf(nil, it, base)
-  if group == home then
-    ns.SetItemGroup(id, nil)
-    return true
-  end
-  local kind, reason = G.Reason(it)
-  local what = kind == "cond" and T["cond." .. reason] or T.F("MOVE_TYPE", ns.TypeName(reason))
+  local d = self:MoveOf(id, group)
+  if not d then return true end
   local dialog = StaticPopupDialogs.SHELFCONTROL_MOVE
   dialog.button1, dialog.button2, dialog.button3 = T.MOVE_ONE, T.CANCEL, T.MOVE_ALL
-  StaticPopup_Show("SHELFCONTROL_MOVE", T.F("MOVE_ASK", ns.ItemName(id), G.GroupName(group), what), nil,
-                   { item = id, group = group, home = home, kind = kind, id = reason, what = what })
+  StaticPopup_Show("SHELFCONTROL_MOVE", T.F("MOVE_ASK", ns.ItemName(id), G.GroupName(group), d.what), nil, d)
   return true
 end
 

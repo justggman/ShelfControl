@@ -326,5 +326,9 @@ ns.LOCALES.ruRU = {
   LIVE_G_RULES_TITLE = "Стандартная сортировка",
   LIVE_G_RESTORE = "Вернуть",
   LIVE_G_CONFIGURE = "Настроить группу",
+  LIVE_G_MOVE_TITLE = "Перенос предмета",
+  LIVE_G_MOVE_ASK = "Перенести %s в «%s»?",
+  LIVE_G_MOVE_ALL = "Все: %s",
+  LIVE_G_DROP_PINNED = "Предмет закреплён: сначала убери его с полосы.",
   CANCEL = "Отмена",
 }

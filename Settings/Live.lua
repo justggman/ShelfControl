@@ -255,6 +255,7 @@ local function Build(win)
   tag:Hide()
 
   o:SetScript("OnClick", function(_, mouse)
+    if Live.DropItem() then return end
     local zone = Live.hover
     if not zone then return end
     if mouse == "RightButton" then
@@ -263,18 +264,36 @@ local function Build(win)
     end
     Live.Pick(zone.part, zone.sub)
   end)
+  -- Dragged: the window by its frame; a group label or a section header to a new place (the bag's own
+  -- W:StartOrderDrag, as without the mode); an item onto a group's name (Live.DropItem).
   o:SetScript("OnDragStart", function()
     local zone = Live.hover
-    if not (zone and zone.part == "window") then return end
+    if not zone then return end
+    if zone.part == "groups" and zone.line then
+      win:StartOrderDrag(zone.sub.section and "section" or "group", zone.line)
+      return Paint()
+    end
+    local h = zone.part == "cells" and zone.strong
+    if h and h.cell and h.button and not InCombatLockdown() then
+      Live.carry = { pinned = h.cell.pinned and true or false }
+      C_Container.PickupContainerItem(h:GetID(), h.button:GetID())
+      return Paint()
+    end
+    if zone.part ~= "window" then return end
     if ns.IsLocked(win.key) then Live.Say(T.LIVE_LOCKED); return end
     win:StartMove()
   end)
   o:SetScript("OnDragStop", function()
+    if win.orderDrag then
+      win:StopOrderDrag()
+      return Live.Refresh()
+    end
     if not win.moving then return end
     win:StopMove()
     Live.Dock()
     Live.Refresh()
   end)
+  o:SetScript("OnReceiveDrag", function() Live.DropItem() end)
   o:SetScript("OnLeave", function() Live.HoverAt(nil) end)
   -- the pointer is followed only while it moves, so a part shown by the list stays shown
   o:SetScript("OnUpdate", function(self)
@@ -300,12 +319,31 @@ function Live.FixedCorner()
 end
 
 -- The outlines, the name tag and the corner mark as they are now.
+-- While a group label or a section header (W:StartOrderDrag) or an item is carried over the bag: the line
+-- it would go onto (nil where it cannot go), and true.
+local function DragTarget(hover)
+  local win = ns.bag
+  local d = win.orderDrag
+  if not (d or win:CursorItem()) then return nil, false end
+  if not (hover and hover.part == "groups" and hover.line) then return nil, true end
+  local line = hover.line
+  if d then
+    if line == d.frame or (d.kind == "section") ~= (hover.sub.section ~= nil) then return nil, true end
+    if d.kind == "group" and G.SectionOf(line.group) ~= G.SectionOf(d.id) then return nil, true end
+  elseif not hover.sub.group then
+    return nil, true
+  end
+  return { part = "drag", frames = { line } }, true
+end
+
 local function Paint()
   local o = Live.overlay
   if not o then return end
+  local target, dragging = DragTarget(Live.hover)
   local zone = Live.hover or Live.shown
+  if dragging then zone = target end
   -- the group or section whose page is open stays outlined
-  if not zone and Live.part == "groups" and Live.sub then
+  if not zone and not dragging and Live.part == "groups" and Live.sub then
     zone = { part = "groups", sub = Live.sub, frames = Live.PartFrames("groups", Live.sub) }
   end
   local frames = zone and zone.frames or {}
@@ -333,8 +371,11 @@ local function Paint()
   for i = #(boxes or frames) + 1, #o.rings do o.rings[i]:Hide() end
 
   local hover = Live.hover
+  local carried = ns.bag.orderDrag
+  if dragging and not carried then hover = nil end   -- an item: the game's cursor shows it
   if hover and hover.x then
-    o.tag.text:SetText(hover.name)
+    -- a carried label or header: its name goes with the pointer
+    o.tag.text:SetText(carried and (carried.kind == "section" and G.SectionName(carried.id) or G.GroupName(carried.id)) or hover.name)
     o.tag:SetSize(o.tag.text:GetStringWidth() + 14, 20)
     local s = o:GetEffectiveScale()
     local l, b, r = Box(o)
@@ -344,7 +385,7 @@ local function Paint()
     o.tag:ClearAllPoints()
     -- above the pointer; the tag of a group or a section on the line of its name, so it covers no other name
     local y = (hover.y - b) / s + 6
-    if hover.line then
+    if hover.line and not carried then
       local _, lb, _, lt = Box(hover.line)
       if lb then y = ((lb + lt) / 2 - b) / s - 10 end
     end
@@ -367,6 +408,41 @@ local function Paint()
 end
 
 -- The pointer is over this point of the bag (screen pixels); nil: over none.
+-- The question box of the mode (over the whole screen, Kit.Dialog).
+function Live.Dialog()
+  Live.dialog = Live.dialog or Kit.Dialog(UIParent, true)
+  return Live.dialog
+end
+
+-- An item on the cursor let go over the bag: onto a group's name it asks what moves there (this one
+-- item or everything like it, W:MoveOf); from the pinned strip it is refused; anywhere else it goes back.
+-- false when no item is on the cursor.
+function Live.DropItem()
+  local win = ns.bag
+  local id = Live.on and win:CursorItem()
+  if not id then return false end
+  local carry = Live.carry
+  Live.carry = nil
+  local zone = Live.ZoneAt(GetCursorPosition())
+  local group = zone and zone.part == "groups" and zone.line and zone.sub.group
+  ClearCursor()
+  if not group then return true end
+  if carry and carry.pinned then
+    ns.Fail(T.LIVE_G_DROP_PINNED)
+    return true
+  end
+  local d = win:MoveOf(id, group)
+  if not d then
+    Live.Refresh()
+    return true
+  end
+  Live.Dialog():Open({ title = T.LIVE_G_MOVE_TITLE, text = T.F("LIVE_G_MOVE_ASK", ns.ItemName(id), G.GroupName(group)),
+    yes = T.MOVE_ONE, alt = T.F("LIVE_G_MOVE_ALL", d.what),
+    onYes = function() ns.MoveOne(d); Live.Refresh() end,
+    onAlt = function() ns.MoveAll(d); Live.Refresh() end })
+  return true
+end
+
 function Live.HoverAt(x, y)
   if not Live.on then return end
   local zone = x and Live.ZoneAt(x, y) or nil

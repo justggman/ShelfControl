@@ -477,6 +477,10 @@ function Kit.Dialog(owner, bare)
   d.no:SetLabel(T.CANCEL)
   d.yes = Kit.Button(d)
   d.yes:SetPoint("RIGHT", d.no, "LEFT", -8, 0)
+  -- a second way to do it (q.alt, q.onAlt), between the two
+  d.alt = Kit.Button(d)
+  d.alt:SetPoint("RIGHT", d.no, "LEFT", -8, 0)
+  d.alt:Hide()
 
   local function Close() veil:Hide() end
   -- may the answer be given: the box (if any) holds a text the question takes
@@ -502,6 +506,11 @@ function Kit.Dialog(owner, bare)
     end
   end
   d.yes:SetScript("OnClick", Yes)
+  d.alt:SetScript("OnClick", function()
+    local q = d.q
+    Close()
+    if q.onAlt then ns.Safe("settings", q.onAlt) end
+  end)
   d.no:SetScript("OnClick", Close)
   d.box:SetScript("OnEnterPressed", Yes)
   d.box:SetScript("OnEscapePressed", Close)
@@ -512,6 +521,14 @@ function Kit.Dialog(owner, bare)
     self.title:SetText(q.title or "")
     self.text:SetText(q.text or "")
     self.yes:SetLabel(q.yes or q.ok or q.title or "")
+    self.alt:SetShown(q.alt ~= nil)
+    self.yes:ClearAllPoints()
+    if q.alt then
+      self.alt:SetLabel(q.alt)
+      self.yes:SetPoint("RIGHT", self.alt, "LEFT", -8, 0)
+    else
+      self.yes:SetPoint("RIGHT", self.no, "LEFT", -8, 0)
+    end
     local y = 38 + math.max(14, self.text:GetStringHeight() or 14) + 12
     self.box:SetShown(q.input and true or false)
     self.err:SetText("")

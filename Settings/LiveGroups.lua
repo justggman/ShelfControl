@@ -11,10 +11,7 @@ local function Section() return Live.sub and Live.sub.section or nil end
 local function Misc() return G.GroupName(G.MISC) end
 local function Shelves() return ns.Opt("view") == "shelves" end
 
-local function Dialog()
-  Live.dialog = Live.dialog or Kit.Dialog(UIParent, true)
-  return Live.dialog
-end
+local function Dialog() return Live.Dialog() end
 
 local function Done()
   if Live.panel and Live.panel.page then Live.panel.page.undo = nil end

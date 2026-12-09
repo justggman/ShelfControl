@@ -331,5 +331,9 @@ ns.LOCALES.enUS = {
   LIVE_G_RULES_TITLE = "Standard sorting",
   LIVE_G_RESTORE = "Restore",
   LIVE_G_CONFIGURE = "Configure group",
+  LIVE_G_MOVE_TITLE = "Move an item",
+  LIVE_G_MOVE_ASK = "Move %s to \"%s\"?",
+  LIVE_G_MOVE_ALL = "All: %s",
+  LIVE_G_DROP_PINNED = "The item is pinned: take it off the strip first.",
   CANCEL = "Cancel",
 }
