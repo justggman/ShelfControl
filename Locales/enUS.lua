@@ -202,6 +202,14 @@ ns.LOCALES.enUS = {
   OPT_ANCHOR_BOTTOMLEFT = "Bottom left",
   OPT_ANCHOR_BOTTOMRIGHT = "Bottom right",
   OPT_POS_RESET = "Put the window back",
+  OPT_OPEN_WITH = "Open with",
+  OPT_OPEN_BANK = "Bank",
+  OPT_OPEN_VENDOR = "Vendor",
+  OPT_OPEN_MAIL = "Mailbox",
+  OPT_OPEN_AUCTION = "Auction House",
+  OPT_OPEN_TRADE = "Trade",
+  OPT_OPEN_CHARACTER = "Character",
+  OPT_OPEN_PROFESSIONS = "Professions",
   -- page «Bank»
   -- page «Groups»
   OPT_SECTION = "Section",

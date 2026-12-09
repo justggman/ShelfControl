@@ -59,7 +59,19 @@ ns.DEFAULTS = {
   language = "auto",    -- "auto" (the game's language) or a locale of Locales\
   -- theme: the first theme the .toc lists (set by ns.RegisterTheme, UI\Style.lua)
   modKey = "ALT",       -- the key held for what a window does or shows on top of the usual (ns.ModDown)
+  -- the bag opens with these windows and closes with them (Features\OpenWith.lua)
+  openBank = true,
+  openVendor = true,
+  openMail = true,
+  openAuction = true,
+  openTrade = true,
+  openCharacter = true,
+  openProfessions = false,
 }
+-- The settings of the windows the bag opens with, in the order the settings list them; also a set:
+-- ns.OPEN_WITH[key] is true for each of them.
+ns.OPEN_WITH = { "openBank", "openVendor", "openMail", "openAuction", "openTrade", "openCharacter", "openProfessions" }
+for _, k in ipairs(ns.OPEN_WITH) do ns.OPEN_WITH[k] = true end
 -- The keys «modKey» may be. Shift is not one of them: the game's own Shift+click on an item splits its
 -- stack or opens its sockets, and both would happen at once.
 ns.MOD_KEYS = { "ALT", "CTRL" }

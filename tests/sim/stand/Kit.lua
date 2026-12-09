@@ -175,7 +175,7 @@ function K.Reset()
   if ns.Live and ns.Live.on then ns.Live.Leave() end
   if ns.bankOpen then A_Admin.FireEvent("BANKFRAME_CLOSED") end
   A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Merchant)
-  for _, f in ipairs({ TradeFrame, MailFrame, AuctionHouseFrame }) do
+  for _, f in ipairs({ TradeFrame, MailFrame, AuctionHouseFrame, CharacterFrame, ProfessionsFrame }) do
     if f and f:IsShown() then
       if HideUIPanel then HideUIPanel(f) end
       f:Hide()

@@ -197,6 +197,14 @@ ns.LOCALES.ruRU = {
   OPT_ANCHOR_BOTTOMLEFT = "Левый нижний",
   OPT_ANCHOR_BOTTOMRIGHT = "Правый нижний",
   OPT_POS_RESET = "Вернуть окно на место",
+  OPT_OPEN_WITH = "Открывать вместе с",
+  OPT_OPEN_BANK = "Банк",
+  OPT_OPEN_VENDOR = "Торговец",
+  OPT_OPEN_MAIL = "Почта",
+  OPT_OPEN_AUCTION = "Аукцион",
+  OPT_OPEN_TRADE = "Обмен",
+  OPT_OPEN_CHARACTER = "Персонаж",
+  OPT_OPEN_PROFESSIONS = "Профессии",
   -- страница «Банк»
   -- страница «Группы»
   OPT_SECTION = "Раздел",
