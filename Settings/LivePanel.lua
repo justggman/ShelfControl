@@ -674,9 +674,12 @@ function Live.BuildPanel()
     self.crumb:SetPoint("LEFT", leaf and self.mid or self.all, "RIGHT", 2, 0)
     self.crumb:SetText(id and ("/ " .. (leaf or Live.PartName(id))) or "")
     self.page:Refresh()
+    -- headTop: where the rows start; the bank's switch and the fight's banner stand above them
+    local head = self.headTop or LOOK.head
     self.top:SetHeight(math.max(1, self.page.fixed))
-    scroll:SetPoint("TOPLEFT", pad, -(LOOK.head + self.page.fixed))
-    self.bar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3, -(LOOK.head + self.page.fixed))
+    self.top:SetPoint("TOPLEFT", pad, -head)
+    scroll:SetPoint("TOPLEFT", pad, -(head + self.page.fixed))
+    self.bar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3, -(head + self.page.fixed))
     body:SetHeight(self.page:GetHeight())
     ScrollTo(scroll:GetVerticalScroll())
     self.status:SetText(Live.status or "")
@@ -692,3 +695,8 @@ function Live.Escape()
   elseif p.ask:IsShown() then p.ask:Hide()
   else Live.Leave() end
 end
+
+---------------------------------------------------------------- for Settings\LiveBank.lua, LiveOther.lua
+-- The bank's pages, «Профили» and «Общее» are built from the same rows.
+Live.Rows, Live.LOOK, Live.ROW_W = Rows, LOOK, W
+Live.SettingRow, Live.WideButton, Live.BuildPage = SettingRow, WideButton, BuildPage

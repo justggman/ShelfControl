@@ -43,4 +43,6 @@ Settings\LiveParts.lua
 Settings\LivePanel.lua
 Settings\LiveGroupRows.lua
 Settings\LiveGroups.lua
+Settings\LiveBank.lua
+Settings\LiveOther.lua
 Settings\Window.lua

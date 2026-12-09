@@ -24,7 +24,7 @@ local function OnOff(v) return v and T.LIVE_ON or T.LIVE_OFF end
 -- A row bound to one setting of the bag (ns.Opt).
 local function Opt(kind, key, row)
   row = row or {}
-  row.kind = kind
+  row.kind, row.key = kind, key
   row.get = function() return ns.Opt(key) end
   row.set = function(v) ns.SetOpt(key, v) end
   row.default = ns.DEFAULTS[key]

@@ -483,7 +483,10 @@ function K.Lint(root, allow)
           local w, sw = t:GetWidth(), t:GetStringWidth()
           -- a text with one anchor follows its text in the game; the simulator's box may lag it by a part of a pixel
           local said = true
-          if t.IsTruncated and t:IsTruncated() and sw > w + 1 then
+          -- the simulator calls every text it wrapped cut; wrapped onto lines its box holds is not cut
+          local wrapped = t.CanWordWrap and t:CanWordWrap() and (t:GetNumLines() or 1) > 1
+            and t:GetStringHeight() <= t:GetHeight() + 1
+          if t.IsTruncated and t:IsTruncated() and sw > w + 1 and not wrapped then
             Note("truncated", t, string.format("'%s' cut (text %.0f, box %.0f)", text, sw, w))
           elseif w > 0 and sw > w + 1 and not (t.CanWordWrap and t:CanWordWrap() and (t:GetNumLines() or 1) > 1) then
             Note("wide", t, string.format("'%s' %.0f wider than its box %.0f", text, sw, w))

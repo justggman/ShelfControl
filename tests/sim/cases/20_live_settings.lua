@@ -43,19 +43,12 @@ test("the gear enters the mode and leaves it; the bag stays open", function()
   assertTrue(ShelfControlBag:IsShown())
 end)
 
-test("closing the bag or a fight leaves the mode; in a fight it does not open", function()
+-- What a fight does to the mode is in 21_live_bank.lua.
+test("closing the bag leaves the mode", function()
   local p = Enter()
   K.CloseBag()
   assertFalse(Live.on)
   assertFalse(p:IsShown())
-  Enter()
-  A_Admin.SetInCombat(true)
-  A_Admin.FireEvent("PLAYER_REGEN_DISABLED")
-  assertFalse(Live.on)
-  Live.Enter()
-  assertFalse(Live.on)
-  A_Admin.SetInCombat(false)
-  A_Admin.FireEvent("PLAYER_REGEN_ENABLED")
 end)
 
 test("the pointer over the bag names the part under it", function()
@@ -94,20 +87,15 @@ test("a click on a part opens its settings in the panel; the path leads back", f
   assertTrue(K.HasText(p, T.LIVE_HINT))
 end)
 
-test("the list of the parts: every part is there, the ones not moved say so and lead to the old window", function()
+test("the list of the parts: every part is there and opens in the panel", function()
   local p = Enter()
   for _, part in ipairs(Live.PARTS) do assertTrue(K.HasText(p, T[part.name])) end
-  local rows = p.page.rows
-  local old
-  for _, row in ipairs(rows) do if row.d.part and row.d.part.id == "profiles" then old = row end end
-  assertEquals(T.LIVE_BADGE_OLD, old.badge:GetText())
-  Click(old)
-  assertEquals("profiles", Live.part)
-  assertTrue(K.HasText(p, T.LIVE_OLD_NOTE))
-  Click(Row("LIVE_OLD_OPEN").button)
-  assertFalse(Live.on)
-  assertTrue(ShelfControlSettings:IsShown())
-  ShelfControlSettings:Hide()
+  for _, part in ipairs(Live.PARTS) do
+    Live.Pick(part.id)
+    assertEquals(part.id, Live.part)
+    assertTrue(Live.on)
+  end
+  Live.Pick(nil)
 end)
 
 test("«Окно»: the scale and the background change the bag at once", function()
