@@ -162,6 +162,16 @@ local layout = {
   },
 }
 
+---------------------------------------------------------------- «Закреплённое»
+local pins = {
+  id = "pins", name = "PINNED", list = "bag", reset = Reset("LIVE_RESET_PINS", { "pins" }),
+  badge = function() if not ns.Opt("pins") then return T.LIVE_BADGE_OFF end end,
+  rows = {
+    Opt("switch", "pins", { label = "OPT_PINS", tip = "OPT_PINS_TIP" }),
+    { kind = "reset" },
+  },
+}
+
 ---------------------------------------------------------------- the parts
 -- Not moved to the panel yet: their settings are in the old window, on the page named here.
 local function Old(id, name, list, page) return { id = id, name = name, list = list, old = page } end
@@ -169,7 +179,7 @@ local function Old(id, name, list, page) return { id = id, name = name, list = l
 Live.PARTS = {
   window,
   layout,
-  Old("pins", "PINNED", "bag", "bag"),
+  pins,
   Old("groups", "PAGE_GROUPS", "bag", "groups"),
   Old("cells", "LIVE_PART_CELLS", "bag", "look"),
   Old("free", "LIVE_PART_FREE", "bag", "bag"),
