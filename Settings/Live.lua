@@ -49,7 +49,8 @@ Live.Box = Box
 -- the outline goes round), strong (the one frame drawn brighter than the rest) }.
 local function SpecialCell(c) return c.data and c.data.btype ~= nil and ns.Opt("bagTint") end
 
--- The frames a part covers on the bag now. sub: one bag type («special»), one group or section («groups»).
+-- The frames a part covers on the bag now. sub: one bag type («special»), one group or section («groups»);
+-- «cells» is every item whatever the one that was clicked.
 function Live.PartFrames(part, sub)
   local win, list = ns.bag, {}
   local function Add(f) if f and f:IsShown() then list[#list + 1] = f end end
@@ -120,7 +121,8 @@ function Live.ZoneAt(x, y)
   end
   for _, h in ipairs(win.pool) do
     if h:IsShown() and h.cell and In(h, x, y) and (inScroll or h:GetParent() == win.pinsFrame) then
-      return Zone("cells", nil, nil, h)
+      local c = h.cell
+      return Zone("cells", nil, c.group and not c.pinned and { group = c.group } or nil, h)
     end
   end
   if win.pinsFrame:IsShown() and In(win.pinsFrame, x, y) then return Zone("pins") end
@@ -349,7 +351,7 @@ function Live.Refresh()
 end
 
 -- Open a part's page; nil: the list of the parts. sub: the group or section that was clicked (its page
--- comes with «Группы»).
+-- comes with «Группы»), or the group of the item that was clicked («Ячейки» offers the way to it).
 function Live.Pick(part, sub)
   if not Live.on then return end
   Kit.CloseMenu()

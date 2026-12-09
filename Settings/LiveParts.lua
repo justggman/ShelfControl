@@ -12,9 +12,10 @@
 --          get(), set(value), default (the value «по умолчанию»), text(value) -> how a value is written,
 --          slider: min, max, step;  drop: choices() -> { { key, text } };  color: get() -> r, g, b,
 --          set(r, g, b), default { r, g, b }, show (what its hover outlines on the bag);
---          button: click().
+--          switch: sample(frame) draws a small picture beside it and gives the frame Set(on);
+--          button: click(), text() -> its text when that changes.
 local _, ns = ...
-local St, T = ns.Style, ns.L
+local St, T, Kit, G = ns.Style, ns.L, ns.SettingsKit, ns.Groups
 local Live = ns.Live
 
 local function OnOff(v) return v and T.LIVE_ON or T.LIVE_OFF end
@@ -172,6 +173,43 @@ local pins = {
   },
 }
 
+---------------------------------------------------------------- «Ячейки»
+-- The group of the item that was clicked on the bag (nil: the part was picked from the list, or the item
+-- is a pinned one).
+local function ClickedGroup() return Live.part == "cells" and Live.sub and Live.sub.group or nil end
+
+-- A cell with the game's glow of a new item, lit while the setting is on.
+local function NewItemSample(f)
+  Kit.Fill(f, St.UI.field)
+  local icon = f:CreateTexture(nil, "ARTWORK")
+  icon:SetPoint("TOPLEFT", 1, -1)
+  icon:SetPoint("BOTTOMRIGHT", -1, 1)
+  icon:SetTexture("Interface\\Icons\\INV_Potion_54")
+  icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  local glow = f:CreateTexture(nil, "OVERLAY")
+  glow:SetPoint("TOPLEFT", -1, 1)
+  glow:SetPoint("BOTTOMRIGHT", 1, -1)
+  if glow.SetAtlas then glow:SetAtlas("bags-glow-green") end
+  glow:SetBlendMode("ADD")
+  f.glow = glow
+  function f:Set(on) self.glow:SetShown(on) end
+end
+
+local cells = {
+  id = "cells", name = "LIVE_PART_CELLS", list = "bag",
+  reset = Reset("LIVE_RESET_CELLS", { "cell", "countSize", "merge", "newItems" }),
+  rows = {
+    { kind = "button", label = "LIVE_OPEN_GROUP", shown = function() return ClickedGroup() ~= nil end,
+      text = function() return T.F("LIVE_OPEN_GROUP", G.GroupName(ClickedGroup())) end,
+      click = function() Live.Pick("groups", { group = ClickedGroup() }) end },
+    Opt("slider", "cell", { label = "OPT_CELL" }),
+    Opt("slider", "countSize", { label = "OPT_COUNT_SIZE" }),
+    Opt("switch", "merge", { label = "OPT_MERGE", tip = "OPT_MERGE_TIP" }),
+    Opt("switch", "newItems", { label = "OPT_NEW", sample = NewItemSample }),
+    { kind = "reset" },
+  },
+}
+
 ---------------------------------------------------------------- the parts
 -- Not moved to the panel yet: their settings are in the old window, on the page named here.
 local function Old(id, name, list, page) return { id = id, name = name, list = list, old = page } end
@@ -181,7 +219,7 @@ Live.PARTS = {
   layout,
   pins,
   Old("groups", "PAGE_GROUPS", "bag", "groups"),
-  Old("cells", "LIVE_PART_CELLS", "bag", "look"),
+  cells,
   Old("free", "LIVE_PART_FREE", "bag", "bag"),
   special,
   Old("money", "LIVE_PART_MONEY", "bag", "bag"),

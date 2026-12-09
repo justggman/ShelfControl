@@ -123,7 +123,7 @@ ns.LOCALES.enUS = {
 
   -- settings: page «Bag»
   OPT_ITEMS = "Items",
-  OPT_MERGE = "Group identical items",
+  OPT_MERGE = "Merge identical items",
   OPT_MERGE_TIP = "At the bank, the mailbox, the auction house or in a trade, stacks stay separate so you can hand over part of them.",
   OPT_EMPTY_EACH = "Show every free slot",
   OPT_EMPTY_EACH_TIP = "Off: one cell with the number of free slots.",
@@ -285,6 +285,8 @@ ns.LOCALES.enUS = {
   LIVE_RESET_WINDOW = "Reset window settings",
   LIVE_RESET_LAYOUT = "Reset layout settings",
   LIVE_RESET_PINS = "Reset pinned settings",
+  LIVE_RESET_CELLS = "Reset slot settings",
+  LIVE_OPEN_GROUP = "Open group \"%s\"",
   LIVE_RESET_SPECIAL = "Reset special bag colors",
   LIVE_UNDO_RESET = "Undo reset",
   LIVE_TINT = "Tint special bag slots",

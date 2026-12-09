@@ -11,6 +11,7 @@ local LOOK = {
   foot = 48,           -- the two buttons
   listRow = 25, switch = 28, switchTall = 42, slider = 48, drop = 50, color = 28, button = 30, heading = 26,
   buttonH = 24, number = { 44, 20 },
+  sample = 20,         -- the picture beside a switch
   idle = 0.4,          -- how faint a row that cannot be used is
 }
 local W = Live.PANEL_W - 2 * LOOK.pad
@@ -97,7 +98,7 @@ local function SettingRow(page, d, height)
 end
 
 function Rows.switch(page, d)
-  local labelW = W - 34 - 12 - (d.indent and LOOK.indent or 0)
+  local labelW = W - 34 - 12 - (d.indent and LOOK.indent or 0) - (d.sample and LOOK.sample + 8 or 0)
   local probe = St.Text(page, St.FONT, St.UI.text)
   probe:SetText(T[d.label])
   local tall = probe:GetStringWidth() > labelW
@@ -107,12 +108,19 @@ function Rows.switch(page, d)
   row.label:SetWordWrap(tall)
   row.switch = Kit.Switch(row)
   row.switch:SetPoint("RIGHT", 0, 0)
+  if d.sample then   -- a small picture of what the switch changes, as it is now
+    row.sample = CreateFrame("Frame", nil, row)
+    row.sample:SetSize(LOOK.sample, LOOK.sample)
+    row.sample:SetPoint("RIGHT", row.switch, "LEFT", -8, 0)
+    d.sample(row.sample)
+  end
   row:SetScript("OnClick", function(self, mouse)
     if mouse == "RightButton" then return RowMenu(self) end
     if not self:Off() then self:Set(not self.d.get()) end
   end)
   function row:Refresh()
     self.switch:Set(self.d.get() and true or false)
+    if self.sample then self.sample:Set(self.d.get() and true or false) end
     self:SetAlpha(self:Off() and LOOK.idle or 1)
   end
   return row
@@ -241,7 +249,10 @@ function Rows.button(page, d)
     page.undo = nil
     Live.Refresh()
   end)
-  function row:Refresh() self.button:SetOff(self.d.off and self.d.off() and true or false) end
+  function row:Refresh()
+    if self.d.text then self.button:SetLabel(self.d.text()) end
+    self.button:SetOff(self.d.off and self.d.off() and true or false)
+  end
   return row
 end
 

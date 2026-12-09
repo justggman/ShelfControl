@@ -405,3 +405,57 @@ test("«Закреплённое»: the switch takes the strip away; the list sa
   Click(ResetButton())
   assertFalse(ns.Opt("pins"))
 end)
+
+-- The first shown item of the bag that stands in a group (pinned: on the strip «Закреплённое»).
+local function Holder(pinned)
+  for _, h in ipairs(ns.bag.pool) do
+    if h:IsShown() and h.cell and (h.cell.pinned and true or false) == pinned and (pinned or h.cell.group) then return h end
+  end
+end
+
+test("«Ячейки»: a click on an item offers the way to its group; a pinned item and the list do not", function()
+  Enter()
+  local o = ns.bag.frame.liveOverlay
+  local h = Holder(false)
+  Live.HoverAt(Mid(h))
+  Click(o)
+  assertEquals("cells", Live.part)
+  local open = Row("LIVE_OPEN_GROUP")
+  assertTrue(open:IsShown())
+  assertEquals(T.F("LIVE_OPEN_GROUP", ns.Groups.GroupName(h.cell.group)), open.button.text:GetText())
+  Click(open.button)
+  assertEquals("groups", Live.part)
+  assertEquals(h.cell.group, Live.sub.group)
+  Live.HoverAt(Mid(Holder(true)))
+  Click(o)
+  assertEquals("cells", Live.part)
+  assertFalse(Row("LIVE_OPEN_GROUP"):IsShown())
+  Live.Pick(nil)
+  Live.Pick("cells")
+  assertFalse(Row("LIVE_OPEN_GROUP"):IsShown())
+end)
+
+test("«Ячейки»: the sizes change the bag at once, the sample cell glows while new items do", function()
+  Enter()
+  Live.Pick("cells")
+  local was = Holder(false):GetWidth()
+  Row("OPT_CELL").slider.onChange(44)
+  assertEquals(44, ns.Opt("cell"))
+  assertTrue(Holder(false):GetWidth() > was)
+  Row("OPT_COUNT_SIZE").slider.onChange(18)
+  assertEquals(18, ns.Opt("countSize"))
+  Click(Row("OPT_MERGE"))
+  assertFalse(ns.Opt("merge"))
+  local new = Row("OPT_NEW")
+  assertTrue(new.sample.glow:IsShown())
+  Click(new)
+  assertFalse(ns.Opt("newItems"))
+  assertFalse(new.sample.glow:IsShown())
+  local reset = ResetButton()
+  assertEquals(T.LIVE_RESET_CELLS, reset.text:GetText())
+  Click(reset)
+  for _, k in ipairs({ "cell", "countSize", "merge", "newItems" }) do assertEquals(ns.DEFAULTS[k], ns.Opt(k)) end
+  Click(reset)
+  assertEquals(44, ns.Opt("cell"))
+  assertFalse(ns.Opt("newItems"))
+end)
