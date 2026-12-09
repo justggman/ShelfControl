@@ -10,6 +10,6 @@ A_Admin.SetInCombat(true)
 A_Admin.FireEvent("PLAYER_REGEN_DISABLED")
 for _, row in ipairs(Live.panel.page.rows) do
   if row.d.key == "cols" then row:Set(12) end
-  if row.d.key == "shelfStays" then row:Set(not ns.Opt("shelfStays")) end
+  if row.d.key == "groupGap" then row:Set(26) end
 end
 Live.Refresh()
