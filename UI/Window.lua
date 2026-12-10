@@ -516,33 +516,37 @@ function W:Scan()
   self.units = self:MakeUnits()
 end
 
--- What the layout places: one unit per filled slot, or - while the window merges stacks - one for all
--- the stacks of an item that stacks. The unit of several stacks is the record of one of them (the cell is
+-- What the layout places: one unit per filled slot, or - while the window merges - one for all the slots
+-- that S.MergeKey puts together (stacks of an item that stacks; with «mergeWhat» = «alike» also copies of
+-- a thing that lies one per slot). The unit of several slots is the record of one of them (the cell is
 -- that slot's button: a click uses, moves or splits that very stack) with their sum in «total», how many
--- they are in «merged» and the kinds of their bags in «kinds». Which stack: the one the cell stands for
--- already while it lasts (self.rep, forgotten at every new layout), else the biggest - it lasts longest
--- in a fight, where a button cannot be given another slot.
+-- they are in «merged» and the kinds of their bags in «kinds»; every record of a merging window carries
+-- its key in «mergeKey» (Features\WholeCell.lua sells by it). Which slot: the one the cell stands for
+-- already while it lasts (self.rep, forgotten at every new layout), else the biggest stack - it lasts
+-- longest in a fight, where a button cannot be given another slot.
 function W:MakeUnits()
   if not self:Merging() then
     self.rep = {}
     return self.stacks
   end
-  local byItem, order = {}, {}
+  local alike = ns.Opt("mergeWhat") == "alike"
+  local byKey, order = {}, {}
   for _, st in ipairs(self.stacks) do
-    local key = st.stackable and st.itemID or st.key
-    if not byItem[key] then
-      byItem[key] = {}
+    st.mergeKey = S.MergeKey(st, alike)
+    local key = st.mergeKey or st.key
+    if not byKey[key] then
+      byKey[key] = {}
       table.insert(order, key)
     end
-    table.insert(byItem[key], st)
+    table.insert(byKey[key], st)
   end
   local units, rep = {}, {}
   for _, key in ipairs(order) do
-    local list = byItem[key]
+    local list = byKey[key]
     local u = list[1]
-    if u.stackable then
+    if u.mergeKey then
       local kept = self.rep[key] and self.byKey[self.rep[key]]
-      if kept and kept.itemID == key then
+      if kept and kept.mergeKey == key then
         u = kept
       else
         for _, st in ipairs(list) do

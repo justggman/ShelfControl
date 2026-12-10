@@ -38,6 +38,8 @@ ns.DEFAULTS = {
   bagTint = true,       -- free slots of a bag of another type (herb bag, quiver...) are tinted in its colour
   footerMoney = true,   -- money in the footer
   merge = true,         -- stacks of one item are one cell (never while things are handed over: Features\Stacks.lua)
+  mergeWhat = "alike",  -- what «merge» puts together: "stacks" | "alike" (also same things one per slot, never
+                        -- what is worn: Logic\Store.lua, S.MergeKey)
   emptyEach = false,    -- every free slot is a cell of its own instead of one cell with their number
   emptyCorner = "TOPRIGHT", -- the corner of the block of free slots (ns.CORNERS): in the row of «Pinned» or of
                         -- the items there when it fits whole, else in a row of its own (Logic\Layout.lua)

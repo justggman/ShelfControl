@@ -110,8 +110,8 @@ C_Container.GetContainerItemInfo = function(bag, slot)
   local it = DATA.items[s.id]
   return { iconFileID = ICONS .. it.icon, stackCount = s.count,
            isLocked = cursor ~= nil and cursor.bag == bag and cursor.slot == slot, quality = it.q, isReadable = false,
-           hasLoot = false, hyperlink = Link(s.id), isFiltered = false, hasNoValue = (it.sell or 0) == 0, itemID = s.id,
-           isBound = false }
+           hasLoot = false, hyperlink = s.link or Link(s.id), isFiltered = false, hasNoValue = (it.sell or 0) == 0, itemID = s.id,
+           isBound = s.bound or false }
 end
 C_Container.GetContainerItemLink = function(bag, slot)
   local s = content[bag] and content[bag][slot]
@@ -163,7 +163,7 @@ C_Item.GetItemInfo = function(v)
   local id = IdOf(v)
   local it = id and DATA.items[id]
   if not it then return nil end
-  return it.name, Link(id), it.q, it.ilvl, 1, it.clsName, it.subName, 20, EquipLoc(it), ICONS .. it.icon, it.sell, it.cls, it.sub, it.bind
+  return it.name, Link(id), it.q, it.ilvl, 1, it.clsName, it.subName, it.maxStack or 20, EquipLoc(it), ICONS .. it.icon, it.sell, it.cls, it.sub, it.bind
 end
 C_Item.GetItemInfoInstant = function(v)
   local id = IdOf(v)

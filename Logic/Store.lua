@@ -39,6 +39,21 @@ function S.Pins(cdb, window)
   return p
 end
 
+---------------------------------------------------------------- one cell for several slots
+-- What a merging window puts into one cell (UI\Window.lua, W:MakeUnits): nil - the slot keeps a cell of
+-- its own. Stacks of an item that stacks go together by its id. With «alike» (the setting «mergeWhat»)
+-- also things that lie one per slot (chests, lockboxes, recipes, empty bags, tools), but only copies
+-- that are the same in every way: the whole link (suffix, enchant) and whether it is bound. What is worn
+-- (weapons and armor) never: two of them are two choices for the player. An item the game has not
+-- described yet (no class) waits in its own cell.
+local GEAR = { [2] = true, [4] = true }   -- item classes: weapon, armor
+
+function S.MergeKey(st, alike)
+  if st.stackable then return st.itemID end
+  if not alike or not st.link or st.cls == nil or GEAR[st.cls] then return nil end
+  return "1:" .. st.link .. (st.bound and ":bound" or "")
+end
+
 function S.Totals(stacks)
   local t = {}
   for _, st in ipairs(stacks) do t[st.itemID] = (t[st.itemID] or 0) + (st.count or 0) end

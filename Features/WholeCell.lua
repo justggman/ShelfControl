@@ -87,7 +87,7 @@ function ns.WholeCell(win, st, since)
   if not place or not place.fits(st) then return end
   local list = {}
   for _, other in ipairs(win.stacks) do
-    if other.itemID == st.itemID and other.key ~= st.key then table.insert(list, other) end
+    if other.mergeKey == st.mergeKey and other.key ~= st.key then table.insert(list, other) end
   end
   if #list == 0 then return end
   local total, room = #list + 1, place.limit() - 1

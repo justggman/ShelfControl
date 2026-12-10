@@ -209,6 +209,11 @@ Add({ key = "merge", tab = "cells", kind = "tiles", name = "SET_SAME_ITEMS", par
 }, forced = function()
   if ns.HandingOver and ns.HandingOver() then return false, "SET_WHY_MERGE" end
 end })
+-- Which things «merge» puts into one cell: only stacks, or also copies of what lies one per slot.
+Add({ key = "mergeWhat", tab = "cells", kind = "drop", name = "SET_MERGE_WHAT", part = "cells",
+      tip = { "SET_MERGE_WHAT_TIP" },
+      choices = Choices("SET_MERGE_WHAT_", { "stacks", "alike" }),
+      idle = function() return not ns.Opt("merge") and "SET_WHY_MERGE_OFF" or nil end })
 Add({ key = "newItems", tab = "cells", kind = "check", name = "OPT_NEW", part = "cells", now = true })
 
 -- Two saved keys, one choice: the corner of the block of free slots, or every free slot a cell of its own.
