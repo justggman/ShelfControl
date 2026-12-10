@@ -53,8 +53,22 @@ for _, id in ipairs(G.SECTIONS) do IS_SECTION[id] = true end
 ---------------------------------------------------------------- what the player set up
 local custom, customByID, off, names, sectionNames, filters, worded = {}, {}, {}, {}, {}, {}, {}
 local sections, sectionByID, groupSections, types, condGroup = {}, {}, {}, {}, {}
+local always, listed = {}, {}
 
 local function Table(t) return type(t) == "table" and t or {} end
+
+-- A saved order of ids made whole: unknown ids dropped, missing ones appended in default order.
+function G.Order(saved, default)
+  local known, seen, out = {}, {}, {}
+  for _, id in ipairs(default) do known[id] = true end
+  for _, id in ipairs(type(saved) == "table" and saved or {}) do
+    if known[id] and not seen[id] then table.insert(out, id); seen[id] = true end
+  end
+  for _, id in ipairs(default) do
+    if not seen[id] then table.insert(out, id) end
+  end
+  return out
+end
 
 -- cfg (all optional):
 --   custom         the player's own groups { { id, name, section, words } }, words: { "lower-case word", ... }
@@ -66,6 +80,8 @@ local function Table(t) return type(t) == "table" and t or {} end
 --   sections       the player's own sections { { id, name } }
 --   groupSections  { [built-in group id] = the section the player put it in }
 --   sectionNames   { [built-in section id] = the player's name for it }
+--   always         { [group id] = true | false } «even when empty» where the player chose it himself
+--   sectionOrder, groupOrder   the saved orders of the list (G.Order makes them whole)
 function G.Configure(cfg)
   cfg = Table(cfg)
   custom, customByID = {}, {}
@@ -82,18 +98,24 @@ function G.Configure(cfg)
       sectionByID[c.id] = c
     end
   end
-  off = Table(cfg.off)
-  -- the built-in groups the player gave words, in the default order
+  off, always = Table(cfg.off), Table(cfg.always)
   filters = Table(cfg.filters)
-  worded = {}
-  for _, id in ipairs(G.GROUPS) do
-    local f = filters[id]
-    if type(f) == "table" and type(f.words) == "table" and #f.words > 0 then
-      table.insert(worded, { id = id, words = f.words })
-    end
-  end
   names, sectionNames = Table(cfg.names), Table(cfg.sectionNames)
   groupSections, types = Table(cfg.groupSections), Table(cfg.types)
+  -- the groups as the list shows them, top to bottom: section by section
+  listed = {}
+  local groupOrder = G.Order(cfg.groupOrder, G.AllGroups())
+  for _, sec in ipairs(G.Order(cfg.sectionOrder, G.AllSections())) do
+    for _, id in ipairs(groupOrder) do
+      if G.SectionOf(id) == sec then table.insert(listed, id) end
+    end
+  end
+  -- the groups that have words, in that order: of two groups with a word the higher one takes the item
+  worded = {}
+  for _, id in ipairs(listed) do
+    local words = G.WordsOf(id)
+    if #words > 0 then table.insert(worded, { id = id, words = words }) end
+  end
   -- where each condition sends an item now; a group that is gone or a group of the player's own that
   -- is off does not count
   local chosen = Table(cfg.conditions)
@@ -115,9 +137,38 @@ function G.IsOn(id) return G.IsGroup(id) and (id == G.MISC or not off[id]) end
 function G.IsSection(id) return IS_SECTION[id] == true or sectionByID[id] ~= nil end
 function G.IsCustomSection(id) return sectionByID[id] ~= nil end
 
--- Groups drawn even when empty, as places to drop things into: «For the vendor» is what gets sold, and a
--- group of the player's own is his to fill.
-function G.IsAlways(id) return G.IsOn(id) and (id == G.VENDOR or customByID[id] ~= nil) end
+-- Groups drawn even when empty, as places to drop things into. Unless the player chose otherwise:
+-- «For the vendor» (what gets sold) and the groups of his own (his to fill).
+function G.DefaultAlways(id) return id == G.VENDOR or customByID[id] ~= nil end
+function G.IsAlways(id)
+  if not G.IsOn(id) then return false end
+  local chosen = always[id]
+  if chosen == nil then return G.DefaultAlways(id) end
+  return chosen == true
+end
+
+-- Every group as the list shows it, top to bottom.
+function G.Listed() return listed end
+
+-- The group that has this very word (not «except»), nil when none has.
+function G.WordOwner(word, except)
+  for _, f in ipairs(worded) do
+    if f.id ~= except then
+      for _, w in ipairs(f.words) do
+        if w == word then return f.id end
+      end
+    end
+  end
+end
+
+-- Is «a» above «b» in the list?
+function G.IsAbove(a, b)
+  for _, id in ipairs(listed) do
+    if id == a then return true end
+    if id == b then return false end
+  end
+  return false
+end
 
 -- Every group in the default order: the built-in ones, then the player's own, «Miscellaneous» last.
 function G.AllGroups()
@@ -289,15 +340,28 @@ function G.Takes(c, it)
   return false
 end
 
--- The first group that names a word of the item's name: the player's own groups in the order he made
--- them, then the built-in ones (one that is off passes the item on, G.Resolve).
-function G.WordsFor(it)
-  for _, c in ipairs(custom) do
-    if not off[c.id] and G.Takes(c, it) then return c.id end
-  end
+-- The first group, from the top of the list, that names a word of the item's name. A group of the
+-- player's own that is off takes nothing; a built-in one that is off passes the item on (G.Resolve).
+local function WordGroup(it, before)
   for _, f in ipairs(worded) do
-    if G.Takes(f, it) then return G.Resolve(f.id) end
+    if f.id == before then return nil end
+    if not (customByID[f.id] and off[f.id]) and G.Takes(f, it) then return f.id end
   end
+end
+function G.WordsFor(it)
+  local id = WordGroup(it)
+  return id and G.Resolve(id)
+end
+
+-- Does a group above «group» in the list take the item by a word?
+function G.TakenAbove(group, it) return WordGroup(it, group) ~= nil end
+
+-- The group an item belongs to, shown or not: a built-in group that is off still owns its items (they
+-- are shown in a broader one, G.GroupOf).
+function G.OwnerOf(rules, it, base)
+  local r = rules and rules[it.id]
+  if r and G.IsGroup(r) and not (customByID[r] and off[r]) then return r end
+  return WordGroup(it) or base or G.MISC
 end
 
 -- The group an item is shown in. it: { id, name }; base: the group its conditions and type give it
@@ -325,19 +389,6 @@ function G.ParseWords(text)
     if w ~= "" then table.insert(words, w) end
   end
   return words
-end
-
--- A saved order of ids made whole: unknown ids dropped, missing ones appended in default order.
-function G.Order(saved, default)
-  local known, seen, out = {}, {}, {}
-  for _, id in ipairs(default) do known[id] = true end
-  for _, id in ipairs(type(saved) == "table" and saved or {}) do
-    if known[id] and not seen[id] then table.insert(out, id); seen[id] = true end
-  end
-  for _, id in ipairs(default) do
-    if not seen[id] then table.insert(out, id) end
-  end
-  return out
 end
 
 ---------------------------------------------------------------- order inside a group

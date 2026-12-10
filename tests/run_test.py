@@ -219,12 +219,23 @@ check("own groups: a group that is switched off takes nothing - its words, types
       and group_of(dict(id=2, cls=7, sub=5, q=1, name="Льняной бинт")) == "cloth"
       and G.GroupName("potions") == "Flasks" and G.DefaultGroupName("potions") == ns.LOCALES.enUS["grp.potions"])
 G.Configure(ltable(lua, dict(custom=[mine], types={"0:7": "potions", "0:8": "nope"}, filters=dict(food=dict(words=["бинт"])))))
-check("types: an item type goes to the group the player gave it; words win over the type, his own groups' words "
-      "first; a group that is gone does not count",
+check("types: an item type goes to the group the player gave it; words win over the type; of two groups with the "
+      "word the one higher in the list takes the item; a group that is gone does not count",
       group_of(BANDAGE) == "potions" and G.TypeGroup("0:7") == "potions"
-      and group_of(dict(id=2, cls=0, sub=7, q=1, name="Льняной бинт")) == "u1"
+      and group_of(dict(id=2, cls=0, sub=7, q=1, name="Льняной бинт")) == "food"
+      and G.WordOwner("бинт", "food") == "u1" and G.WordOwner("бинт", "u1") == "food" and G.WordOwner("бин") is None
+      and G.IsAbove("food", "u1") and not G.IsAbove("u1", "food")
       and group_of(dict(id=3, cls=0, sub=8, q=1, name="x")) == "consumables" and G.TypeGroup("0:8") == "consumables"
       and llist(G.WordsOf("food")) == ["бинт"])
+G.Configure(ltable(lua, dict(custom=[mine], filters=dict(food=dict(words=["бинт"])), sectionOrder=["other"])))
+check("words: the list in another order - the group that is higher now takes the item",
+      group_of(dict(id=2, cls=0, sub=7, q=1, name="Льняной бинт")) == "u1" and G.IsAbove("u1", "food")
+      and G.SectionOf(llist(G.Listed())[0]) == "other")
+G.Configure(ltable(lua, dict(custom=[mine], always={"u1": False, "food": True, "potions": True}, off={"potions": True})))
+check("even when empty: «For the vendor» and the player's own groups unless he chose otherwise; any group he "
+      "ticked; never one that is off",
+      G.IsAlways("vendor") and not G.IsAlways("u1") and G.IsAlways("food") and not G.IsAlways("potions")
+      and not G.IsAlways("cloth") and G.DefaultAlways("u1") and not G.DefaultAlways("food"))
 G.Configure(ltable(lua, dict(conditions=dict(junk="misc", open="nope"), types={"15:0": "bags"})))
 check("conditions: a condition goes to the group the player gave it, whatever the item's type; a group that is "
       "gone does not count",

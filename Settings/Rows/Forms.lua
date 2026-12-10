@@ -139,11 +139,13 @@ function Buttons:Fit(width)
 end
 
 ---------------------------------------------------------------- a question in the page
--- Rows.Ask:New(parent, { shown(), text(), field = { hint, start() }, yes = { text(typed), onClick(typed) },
---                        no = { text, onClick }, error() -> text })
+-- Rows.Ask:New(parent, { shown(), text(), field = { hint, start(), max, onTyped(typed) },
+--                        yes = { text(typed), onClick(typed) }, no = { text, onClick },
+--                        note() -> text, error() -> text })
 -- A box with a question and its two answers; with «field» the answer is typed and the button «yes» says
 -- what will be made of it: «Создать «Мой»». Enter is «yes», Escape is «no». It is a row like the others:
--- the page stays where it was, nothing is covered.
+-- the page stays where it was, nothing is covered. note: a quiet line under the answers (what a word
+-- would bring, while it is typed); field.onTyped lets the page draw itself again for it.
 local Ask = ns.Class(Kit.Widget)
 Rows.Ask = Ask
 local PAD = 10
@@ -156,11 +158,16 @@ function Ask:Init(parent, opts)
   Kit.Border(f, C.edge)
   self.text = Kit.Text(f, 12, C.text)
   self.text:SetWordWrap(true)
+  self.note = Kit.Text(f, 11, C.soft)
+  self.note:SetWordWrap(true)
   self.error = Kit.Text(f, 11, C.picked)
   self.error:SetWordWrap(true)
   if opts.field then
     self.field = Kit.Field:New(f, { hint = opts.field.hint, max = opts.field.max,
-      onTyped = function() self:Name() end })
+      onTyped = function(typed)
+        self:Name()
+        if opts.field.onTyped then opts.field.onTyped(typed) end
+      end })
     -- the box's own Enter and Escape answer the question
     self.field.frame:SetScript("OnEnterPressed", function() self:Answer(true) end)
     self.field.frame:SetScript("OnEscapePressed", function() self:Answer(false) end)
@@ -199,6 +206,9 @@ function Ask:Refresh()
     self.field.frame:HighlightText()
   end
   self:Name()
+  local note = Value(self.opts.note)
+  self.note:SetText(note or "")
+  self.note:SetShown(note ~= nil and note ~= "")
   local err = Value(self.opts.error)
   self.error:SetText(err or "")
   self.error:SetShown(err ~= nil)
@@ -235,6 +245,12 @@ function Ask:Fit(width)
     self.no:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", x + self.yes:Width() + GAP, -y)
   end
   y = y + S.CONTROL
+  if self.note:IsShown() then
+    self.note:ClearAllPoints()
+    self.note:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(y + 4))
+    self.note:SetWidth(inner)
+    y = y + 4 + Lines(self.note)
+  end
   if self.error:IsShown() then
     self.error:ClearAllPoints()
     self.error:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(y + 4))
@@ -242,4 +258,49 @@ function Ask:Fit(width)
     y = y + 4 + Lines(self.error)
   end
   return y + PAD - 2
+end
+
+---------------------------------------------------------------- a tick
+-- Rows.Tick:New(parent, { text, indent, get(), set(on), pale() -> true | the reason in words, tip })
+-- A box to tick that is not a setting of the catalog («Show on the bag» of one group). A pale one stays
+-- in its place; when it has a reason, the reason stands beside it.
+local Tick = ns.Class(Kit.Widget)
+Rows.Tick = Tick
+
+function Tick:Init(parent, opts)
+  Kit.Widget.Init(self, parent)
+  self.opts = opts
+  local f = self.frame
+  self.check = Kit.Check:New(f, { text = Value(opts.text), onChange = function(on)
+    opts.set(on)
+    Setup.Refresh()
+  end })
+  self.check:Point("TOPLEFT", f, "TOPLEFT", X + (opts.indent or 0), -3)
+  self.why = Kit.Text(f, 11, C.soft)
+  self.why:SetWordWrap(true)
+  if opts.tip then self.check:Tip(opts.tip.title, opts.tip.lines) end
+end
+
+function Tick:Refresh()
+  self.check:SetChecked(self.opts.get())
+  local pale = Value(self.opts.pale)
+  self.check:SetPale(pale)
+  local why = type(pale) == "string" and pale or nil
+  self.why:SetText(why or "")
+  self.why:SetShown(why ~= nil)
+end
+
+function Tick:Fit(width)
+  if not self.why:IsShown() then return S.ROW - 2 end
+  local left = X + (self.opts.indent or 0)
+  local x = left + self.check:Width() + 12
+  self.why:ClearAllPoints()
+  if width - x >= 150 then
+    self.why:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -7)
+    self.why:SetWidth(width - x)
+    return math.max(S.ROW - 2, Lines(self.why) + 12)
+  end
+  self.why:SetPoint("TOPLEFT", self.frame, "TOPLEFT", left, -(S.ROW - 2))
+  self.why:SetWidth(width - left)
+  return S.ROW + Lines(self.why) + 2
 end

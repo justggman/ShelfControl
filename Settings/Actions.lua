@@ -87,6 +87,19 @@ function ns.SetGroupOn(id, on)
   return true
 end
 
+-- «Even when empty»: the group is drawn with nothing in it, as a place to drop things into. Kept only
+-- where it differs from what the group came with (G.DefaultAlways).
+function ns.SetGroupAlways(id, on)
+  if not G.IsGroup(id) then return false end
+  local s = ns.db.settings
+  local map = type(s.groupsAlways) == "table" and s.groupsAlways or {}
+  on = on and true or false
+  if on == G.DefaultAlways(id) then map[id] = nil else map[id] = on end
+  s.groupsAlways = next(map) and map or nil
+  ns.OnSettingChanged("groups")
+  return true
+end
+
 -- A section is shown while any of its groups is on. Switching it off switches all its groups off;
 -- the section of «Miscellaneous» stays.
 function ns.SectionOn(section)
@@ -123,7 +136,7 @@ function ns.MoveInOrder(kind, id, to)
   table.remove(order, from)
   table.insert(order, at, id)
   ns.db.settings[key] = order
-  ns.RelayoutAll()
+  ns.OnSettingChanged("groups")     -- the order also says which of two groups with a word takes an item
   return true
 end
 
@@ -397,9 +410,11 @@ function ns.DeleteGroup(id)
       if not next(map) then s[key] = nil end
     end
   end
-  if type(s.groupsOff) == "table" then
-    s.groupsOff[id] = nil
-    if not next(s.groupsOff) then s.groupsOff = nil end
+  for _, key in ipairs({ "groupsOff", "groupsAlways" }) do
+    if type(s[key]) == "table" then
+      s[key][id] = nil
+      if not next(s[key]) then s[key] = nil end
+    end
   end
   for _, folded in pairs(ns.db.folded) do folded[id] = nil end
   ns.OnSettingChanged("groups")

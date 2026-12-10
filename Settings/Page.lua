@@ -6,6 +6,7 @@
 --   function Cells:Build()   self:Add(row) for each row, once, when the page is first opened
 --   function Cells:Phrase()  the phrase under the title now, nil for none
 --   function Cells:Action()  { text, kind, pale, onClick, onPale } of the button at the right, nil for none
+--   function Cells:Back()    { text, onClick } of the way back above the title («‹ Все группы»), nil for none
 -- A row is a widget; it may have Fit(width, narrow) -> its height at that width, and Refresh().
 local _, ns = ...
 local Kit, Setup, T = ns.UIKit, ns.Setup, ns.L
@@ -14,7 +15,7 @@ local C, S = Kit.C, Kit.S
 local Page = ns.Class(Kit.Widget)
 Setup.Page = Page
 
-local TOP, TITLE_H, PHRASE_H, HEAD_GAP = 12, 24, 16, 6
+local TOP, TITLE_H, PHRASE_H, HEAD_GAP, BACK_H = 12, 24, 16, 6, 28
 
 function Page:Init(window, tab)
   Kit.Widget.Init(self, window.host)
@@ -29,12 +30,15 @@ function Page:Init(window, tab)
     onClick = function() local a = self:Action(); if a and a.onClick then a.onClick() end end,
     onPale = function() local a = self:Action(); if a and a.onPale then a.onPale() end end,
   })
+  self.back = Kit.Button:New(f, {
+    onClick = function() local b = self:Back(); if b and b.onClick then b.onClick() end end })
   self.scroll = Kit.Scroll:New(f)
 end
 
 function Page:Title() return T[self.tab.name] end
 function Page:Phrase() return nil end
 function Page:Action() return nil end
+function Page:Back() return nil end
 function Page:Build() end
 
 -- The frame rows are made on.
@@ -54,8 +58,10 @@ function Page:Refresh()
     self:Build()
   end
   self.title:SetText(self:Title())
-  local phrase, action = self:Phrase(), self:Action()
+  local phrase, action, back = self:Phrase(), self:Action(), self:Back()
   self.phrase:SetText(phrase or "")
+  self.back:SetShown(back ~= nil)
+  if back then self.back:SetText(back.text) end
   self.action:SetShown(action ~= nil)
   if action then
     self.action.kind = action.kind
@@ -75,9 +81,14 @@ function Page:Layout()
   local width = self.window.host:GetWidth() - pad * 2
   local hasPhrase, hasAction = self.phrase:GetText() ~= nil and self.phrase:GetText() ~= "", self.action:IsShown()
 
+  local top = TOP
+  if self.back:IsShown() then
+    self.back:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", pad, -(TOP - 2))
+    top = TOP + BACK_H
+  end
   self.title:ClearAllPoints()
-  self.title:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -TOP)
-  local y = TOP + TITLE_H
+  self.title:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -top)
+  local y = top + TITLE_H
   -- wide: the button stands at the right of the title; narrow: under the title and the phrase
   local textW = (hasAction and not narrow) and width - self.action:Width() - 10 or width
   self.title:SetWidth(textW)
@@ -93,7 +104,7 @@ function Page:Layout()
       self.action:Point("TOPLEFT", f, "TOPLEFT", pad, -(y + 4))
       y = y + 4 + S.CONTROL
     else
-      self.action:Point("TOPRIGHT", f, "TOPRIGHT", -pad, -TOP)
+      self.action:Point("TOPRIGHT", f, "TOPRIGHT", -pad, -top)
     end
   end
   y = y + HEAD_GAP

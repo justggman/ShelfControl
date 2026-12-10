@@ -1,7 +1,8 @@
 -- Highlight: the gold outline on the bag round what a setting changes, while the pointer is on its row.
 --   Highlight.Show(part, sub, win)    part: "window" | "layout" | "pins" | "money" | "cells" | "free" |
 --                                     "special" (sub: one bag type) | "headers" |
---                                     "groups" (sub: { group = id } or { section = id }; nil: every group)
+--                                     "groups" (sub: { group = id } or { section = id }; nil: every group) |
+--                                     "items" (sub: { [itemID] = true })
 --   Highlight.Clear()
 -- win: "bank" for the bank's window, else the bag. The outline follows the window when it is laid out anew.
 local _, ns = ...
@@ -51,6 +52,10 @@ function Highlight.Frames(part, sub, win)
   elseif part == "special" then
     for _, c in ipairs(win.cells) do
       if SpecialCell(c) and (sub == nil or c.data.btype == sub) then Add(c) end
+    end
+  elseif part == "items" then
+    for _, h in ipairs(win.pool) do
+      if h.cell and h.cell.itemID and sub and sub[h.cell.itemID] then Add(h) end
     end
   elseif part == "groups" then
     -- a group: its label and its items; a section: its header and its groups; neither: every group

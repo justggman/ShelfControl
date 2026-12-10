@@ -196,7 +196,8 @@ function ns.ApplyGroupSettings()
   local s = ns.db.settings
   ns.Groups.Configure({ custom = s.customGroups, filters = s.groupFilters, types = s.groupTypes,
                         conditions = s.conditionGroups, off = s.groupsOff, names = s.groupNames,
-                        sections = s.customSections, groupSections = s.groupSections, sectionNames = s.sectionNames })
+                        sections = s.customSections, groupSections = s.groupSections, sectionNames = s.sectionNames,
+                        always = s.groupsAlways, sectionOrder = s.sectionOrder, groupOrder = s.groupOrder })
 end
 
 -- The window whose settings a window has: the bank has the bag's until the player gives it its own.
