@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.1
 
 - Settings: every tab is two columns of sections with gold headings, and nothing is folded away anymore. In the narrow window the columns stand one under the other.
 
