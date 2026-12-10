@@ -635,8 +635,15 @@ db = g.ShelfControlDB
 check("saved data: what 0.2.0 kept under «profTint» is the tint switch now",
       db.settings.profTint is None and db.settings.bagTint is False and ns.Opt("bagTint") is False)
 check("saved data: a window place kept by 0.2.0 is dropped, with its list of unlocked windows",
-      db.version == 5 and list(db.pos.items()) == [] and db.unlocked is None)
+      db.version == 6 and list(db.pos.items()) == [] and db.unlocked is None)
 check("settings: a number outside its limits is brought inside", ns.Opt("cols") == 20 and ns.Opt("cell") == 28)
+g.ShelfControlDB = ltable(lua, dict(version=5, chars={"Ann-R": dict(name="Ann", money=5), "Bad-R": 7,
+                                                     "Odd-R": dict(money=1)}))
+ns.InitDB()
+chars = g.ShelfControlDB.chars
+check("saved data: a kept character record that is not one is dropped, a good one stays (the character comes back "
+      "at its next login)",
+      chars["Ann-R"].money == 5 and chars["Bad-R"] is None and chars["Odd-R"] is None)
 g.ShelfControlDB = ltable(lua, dict(version=3, settings=dict(collapse=False), collapsed=dict(bag=dict(quest=True)),
                                   folded=dict(bag=dict(potions=True))))
 ns.InitDB()

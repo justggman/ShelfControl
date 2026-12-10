@@ -29,7 +29,7 @@ end
 -- The lock is one of the settings the bank shares with the bag (ns.SettingsOf), so every window shows it.
 function W:SetLocked(locked)
   ns.SetLockedState(self.key, locked)
-  for _, w in ipairs(ns.windows or { self }) do
+  for _, w in ipairs(ns.AllWindows()) do
     local on = ns.IsLocked(w.key)
     if on then w:StopMove() end
     St.SetLock(w.footer.lock, on)

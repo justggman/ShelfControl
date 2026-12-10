@@ -101,6 +101,7 @@ local function MakeBag()
     buttons = function(win, add, f)
       win.bagSlots = ns.BagSlots(win, PlayerBagSlots)
       local b = add(St.RoundButton(f, "Interface\\Icons\\INV_Misc_Bag_10", T.BTN_BAGS))
+      win.bagsButton = b
       b:SetScript("OnClick", function()
         ns.HideKeyring()   -- one strip over the bag at a time: the two would lie over each other
         win.bagSlots:SetShown(not win.bagSlots:IsShown())

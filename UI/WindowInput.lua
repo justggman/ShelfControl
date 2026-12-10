@@ -11,13 +11,19 @@ local W = ns.Window
 -- as any item does. The swap cell is a button that is only an icon: it names its group with no key.
 
 -- Lines of ours under the game's own tooltip of an item. The game builds that tooltip anew several times
--- a second while the pointer stays (UI\Window.lua hooks both), so the lines come and go with the key.
+-- a second while the pointer stays (UI\Window.lua hooks both), so the lines come and go with the key:
+-- how many stacks a merged cell holds, and how many of the item each character has (Features\Alts.lua).
 function W:ExtendTooltip(holder)
   if not ns.ModDown() or not holder or not holder.cell or not GameTooltip:IsOwned(holder.button) then return end
   local st = self.byKey[holder:GetID() .. ":" .. holder.button:GetID()]
-  if not st or not st.merged then return end
-  GameTooltip:AddLine(T.F("STACKS", st.merged), 1, 1, 1)
-  GameTooltip:Show()
+  if not st then return end
+  local added = false
+  if st.merged then
+    GameTooltip:AddLine(T.F("STACKS", st.merged), 1, 1, 1)
+    added = true
+  end
+  if ns.AddItemCounts and ns.AddItemCounts(GameTooltip, st.itemID) then added = true end
+  if added then GameTooltip:Show() end
 end
 
 -- The player's key + a click on a group (its label, its «+») moves the whole group to the other window
@@ -136,7 +142,7 @@ function W:ModChanged()
 end
 
 ns.On("MODIFIER_STATE_CHANGED", function()
-  for _, w in ipairs(ns.windows or {}) do
+  for _, w in ipairs(ns.AllWindows()) do
     if w:IsShown() then w:ModChanged() end
   end
 end)
@@ -161,7 +167,7 @@ end)
 
 ---------------------------------------------------------------- clicks and drops
 function W:CursorItem()
-  if not GetCursorInfo then return nil end
+  if self.snapshot or not GetCursorInfo then return nil end      -- nothing is put into a snapshot
   local kind, id, link = GetCursorInfo()
   if kind == "item" and id then return id, link end
 end
@@ -394,7 +400,7 @@ end
 -- A section header or a group label dragged onto another one takes its place. Groups move only within
 -- their section. The order is saved in the settings (the settings page orders the same lists).
 function W:StartOrderDrag(kind, frame)
-  if self:CursorItem() or InCombatLockdown() then return end
+  if self.snapshot or self:CursorItem() or InCombatLockdown() then return end
   local id = kind == "section" and frame.sec and frame.sec.id or frame.group
   if not id then return end
   self.orderDrag = { kind = kind, id = id, frame = frame }
@@ -423,7 +429,7 @@ end
 -- picked here is the move of this one item, as «Only this one» after a drop; the group it is in now is
 -- marked, and an item the player moved has a row that takes it back.
 function W:ItemMenu(cell, anchor)
-  if not cell or not cell.itemID then return end
+  if self.snapshot or not cell or not cell.itemID then return end
   local id = cell.itemID
   local function Groups()
     local it = self:RuleItemOf(id)

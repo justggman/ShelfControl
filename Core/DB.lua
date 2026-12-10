@@ -15,6 +15,10 @@
 --                    sectionSeq, groupSections (built-in group -> the section the player put it in),
 --                    sectionRows (sections whose groups each start a new row), bagColors
 --   profiles         id ("p<n>") -> { name, settings, rules }: the profiles the player made; profileSeq
+--   chars            "Name-Realm" -> what each character of the account had when last seen (Game\Snapshot.lua):
+--                    { name, class, faction, level, money, bagsAt, bankAt (time() of the last look),
+--                      bags = { [bag] = bag }, keys = bag, bank = { [tab] = bag } }; a bag is
+--                    { size, family, name?, [slot] = { id, n, link?, q?, bound? } or false }
 -- ShelfControlCharDB (the character): pins (window -> itemIDs), currencies,
 --                    profile (the id of the profile this character uses; nil: the standard one).
 --
@@ -87,7 +91,7 @@ ns.CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
 -- The settings of the account, whatever the profile.
 local ACCOUNT = { language = true, theme = true }
 
-local DB_VERSION = 5
+local DB_VERSION = 6
 function ns.InitDB()
   local db = ShelfControlDB
   if type(db) ~= "table" then db = {} end
@@ -146,6 +150,12 @@ function ns.InitDB()
       View(p.settings)
       p.rules = type(p.rules) == "table" and p.rules or {}
     end
+  end
+  -- 6: what the other characters of the account had. A record that is not one is dropped: the character
+  -- comes back the next time the player logs in with it.
+  db.chars = type(db.chars) == "table" and db.chars or {}
+  for key, c in pairs(db.chars) do
+    if type(key) ~= "string" or type(c) ~= "table" or type(c.name) ~= "string" then db.chars[key] = nil end
   end
   ShelfControlDB = db
 

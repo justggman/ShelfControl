@@ -89,7 +89,7 @@ end)
 test("the bags button shows the bag slots over the bag: a bag goes in, a bag comes out, one strip at a time", function()
   local strip, keysButton = OpenWithKeys(THREE)
   local bag = ns.bag
-  local slots, button = bag.bagSlots, bag.buttons[1]
+  local slots, button = bag.bagSlots, bag.bagsButton
   assertFalse(slots:IsShown())
   button:Click()
   assertTrue(slots:IsVisible())
