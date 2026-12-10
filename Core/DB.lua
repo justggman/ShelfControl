@@ -110,6 +110,7 @@ function ns.InitDB()
   db.unlocked = nil                                               -- 0.2.0: windows were locked unless listed here
   db.collapsed = type(db.collapsed) == "table" and db.collapsed or {}
   db.folded = type(db.folded) == "table" and db.folded or {}
+  db.ui = type(db.ui) == "table" and db.ui or {}                 -- the settings window: the tab it was left on
   db.settings = type(db.settings) == "table" and db.settings or {}
   -- until 0.10.0 the second view was the switch «compact»
   local function View(s)

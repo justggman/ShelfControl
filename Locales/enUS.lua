@@ -394,4 +394,15 @@ ns.LOCALES.enUS = {
   COUNT_LINE = "%s: %d (bank %d)",
   COUNT_LINE_BAGS = "%s: %d",
   COUNT_TOTAL = "Total: %d",
+  -- the settings window
+  SET_TAB_VIEW = "Bag view",
+  SET_TAB_CELLS = "Cells",
+  SET_TAB_WINDOW = "Window",
+  SET_TAB_GROUPS = "Groups",
+  SET_TAB_SORTING = "Sorting",
+  SET_TAB_BANK = "Bank",
+  SET_TAB_GENERAL = "General",
+  SET_TAB_CHANGED = "Changed",
+  SET_SEARCH = "Find a setting",
+  SET_PIPETTE = "What is this on the bag?",
 }

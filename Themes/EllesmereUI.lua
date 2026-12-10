@@ -40,6 +40,11 @@ local function Currencies()
   return ids
 end
 
+-- "1f1a12" -> { r, g, b } in 0..1: the settings window's colours are kept as the mock-ups give them.
+local function Hex(s)
+  return { tonumber(s:sub(1, 2), 16) / 255, tonumber(s:sub(3, 4), 16) / 255, tonumber(s:sub(5, 6), 16) / 255 }
+end
+
 ns.RegisterTheme("EllesmereUI", {
   name = "EllesmereUI",                   -- what the settings list shows
   FONT = "GameFontNormal",
@@ -62,6 +67,24 @@ ns.RegisterTheme("EllesmereUI", {
     accent = { 1, 0.82, 0 },
     text = { 0.93, 0.89, 0.8 },
     dim = { 0.6, 0.55, 0.47 },
+  },
+  -- The settings window (Settings\Kit\Look.lua reads it): flat dark surfaces, thin brown lines, gold for
+  -- what is picked or changed. One colour has one meaning in the whole window.
+  SETTINGS = {
+    bg = Hex("15120e"), header = Hex("1f1a12"), headerLine = Hex("5a4a2c"), rail = Hex("110e0b"),
+    well = Hex("0c0a07"),                 -- a field to type in, the inside of a picture
+    line = Hex("3a3226"), edge = Hex("6b5630"),
+    title = Hex("f0d890"), picked = Hex("ffd76a"), accent = Hex("e0b050"),
+    text = Hex("e6dcc8"), soft = Hex("cfc4ae"), dim = Hex("a89878"), mute = Hex("6f6656"),
+    found = Hex("3a2e12"),                -- a row the search found
+    active = Hex("2f8f46"),               -- the plate «in effect»
+    rowHover = Hex("1e1911"), tabHover = Hex("1a1610"), tabOn = Hex("2a2116"),
+    button = Hex("2a2116"), buttonHover = Hex("3a2e1a"), buttonHoverEdge = Hex("a08040"),
+    buttonOn = Hex("5a4214"), buttonOnText = Hex("fff0c0"),
+    closeEdge = Hex("4a3e2a"), fieldEdge = Hex("8a7a5a"),
+    picture = Hex("0e0c09"), cell = Hex("8c7651"), cellEdge = Hex("6b5f48"), cellLight = Hex("b09a70"),
+    plus = Hex("c8a050"), cornerFill = Hex("3a2c10"), key = Hex("2a2620"), hole = Hex("a89878"),
+    dark = Hex("1a140a"),                 -- text on a gold plate
   },
   EMPTY_SLOT = "Interface\\PaperDoll\\UI-Backpack-EmptySlot",
   ROCK = "Interface\\FrameGeneral\\UI-Background-Rock",

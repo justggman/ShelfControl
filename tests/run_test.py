@@ -17,7 +17,7 @@ FIX = Path(__file__).resolve().parent / "fixtures"
 # The files that hold rules and call the game only from functions the checks do not use.
 PURE = [r"Locales\enUS.lua", r"Locales\ruRU.lua", r"Locales\Locales.lua", r"Core\Core.lua", r"Core\DB.lua",
         r"Data\ProfessionReagents.lua", r"Data\ItemUses.lua", r"Data\ItemTypes.lua", r"Logic\Groups.lua", r"Logic\Layout.lua",
-        r"Logic\Store.lua", r"Game\Scan.lua"]
+        r"Logic\Store.lua", r"Game\Scan.lua", r"Settings\Dock.lua"]
 failures = []
 
 
@@ -975,6 +975,24 @@ check("strings: every string the code shows is written", not unknown, str(unknow
 plain = {k for k, _ in en.items() if re.fullmatch(r"[A-Z][A-Z0-9_]+", k)}
 unused = sorted(plain - used - set(built) - {"TITLE"})
 check("strings: no string is left that the code does not show", not unused, str(unused[:12]))
+
+# ---- the settings window: where it stands (Settings\Dock.lua)
+place = lua.eval("""function(bag, bank, w, h)
+  local p = addonNS.SetupDock.Place(bag, bank, w, h)
+  return p.x, p.top, p.width, p.narrow, p.over
+end""")
+T = lua.table_from
+check("dock: wide at the left of the bag when there is room, level with the bag's top",
+      place(T([830, 100, 1350, 708]), None, 1366, 768) == (122, 708, 700, False, False))
+check("dock: no room at the left - wide at the right of the bag",
+      place(T([20, 100, 540, 708]), None, 1366, 768) == (548, 708, 700, False, False))
+check("dock: the bank is open - narrow, between the bank and the bag",
+      place(T([840, 100, 1360, 708]), T([6, 100, 526, 708]), 1366, 768) == (532, 708, 302, True, False))
+check("dock: no room at either side - narrow, over the bag's far edge",
+      place(T([300, 100, 1000, 708]), None, 1200, 768) == (698, 708, 302, True, True)
+      and place(T([50, 100, 850, 708]), None, 1000, 768) == (50, 708, 302, True, True))
+check("dock: never above the screen or below it",
+      place(T([830, 0, 1350, 300]), None, 1366, 768)[1] == 640 and place(T([830, 0, 1350, 900]), None, 1366, 768)[1] == 768)
 
 print()
 if failures:

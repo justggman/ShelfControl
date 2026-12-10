@@ -389,4 +389,15 @@ ns.LOCALES.ruRU = {
   COUNT_LINE = "%s: %d (банк %d)",
   COUNT_LINE_BAGS = "%s: %d",
   COUNT_TOTAL = "Всего: %d",
+  -- the settings window
+  SET_TAB_VIEW = "Вид сумки",
+  SET_TAB_CELLS = "Ячейки",
+  SET_TAB_WINDOW = "Окно",
+  SET_TAB_GROUPS = "Группы",
+  SET_TAB_SORTING = "Сортировка",
+  SET_TAB_BANK = "Банк",
+  SET_TAB_GENERAL = "Общее",
+  SET_TAB_CHANGED = "Изменено",
+  SET_SEARCH = "Найти настройку",
+  SET_PIPETTE = "Что это на сумке?",
 }
