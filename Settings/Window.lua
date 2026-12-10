@@ -81,8 +81,11 @@ function Window:Dock()
   local at = ns.SetupDock.Place(bag, bank, UIParent:GetWidth(), UIParent:GetHeight())
   local f = self.frame
   f:ClearAllPoints()
-  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", at.x, at.top)
-  f:SetSize(at.width, at.height)
+  -- larger than its own units, so that it reads as easily as the game's own windows
+  local k = ns.SetupDock.SCALE
+  f:SetScale(k)
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", at.x / k, at.top / k)
+  f:SetSize(at.width / k, at.height / k)
   if self.narrow ~= at.narrow then
     self.narrow = at.narrow
     self.header:SetNarrow(at.narrow)

@@ -1,13 +1,14 @@
 -- Dock: where the settings window stands and how wide it is. The bag and the bank never move for it: the
 -- window takes the place that is left. Pure: rectangles in the screen's units, nothing of the game.
 --   Place(bag, bank, screenW, screenH) -> { x, top, width, height, narrow, over }
+-- The window is drawn SCALE times larger than its own units: its sizes here are what it takes on screen.
 -- bag, bank: { left, bottom, right, top } (bank: nil while it is closed).
 -- Wide beside the bag when it fits there (left of it first: the bag is usually at the right of the screen);
 -- narrow when it does not, and always while the bank is open; when even the narrow one has no room at
 -- either side, it stands over the bag's far edge (over = true). Its top is level with the bag's top.
 local _, ns = ...
 
-local Dock = { WIDE = 700, NARROW = 302, HEIGHT = 640, GAP = 8, GAP_NARROW = 6 }
+local Dock = { SCALE = 1.15, WIDE = 816, NARROW = 348, HEIGHT = 740, GAP = 8, GAP_NARROW = 6 }
 ns.SetupDock = Dock
 
 local function Overlaps(x, top, w, h, r)

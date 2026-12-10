@@ -1,7 +1,7 @@
 -- Button: a button with its name on it, lighter at its top. Its name says what it does and to what.
 --   Kit.Button:New(parent, { text, kind, onClick, size })
 -- kind: nil - an ordinary one; "main" - the main action of a page; "quiet" - «Вернуть 37» beside a
--- setting (a faint fill, grey). SetPressed(true): it is held down while its mode is on («Что это на сумке?»).
+-- setting (grey words; a button only under the pointer). SetPressed(true): it is held down while its mode is on («Что это на сумке?»).
 -- A pale button stays in its place and takes the click only to say why it does nothing (opts.onPale).
 local _, ns = ...
 local Kit = ns.UIKit
@@ -53,9 +53,9 @@ end
 function Button:Paint()
   local hot = self.over and not self.pale
   if self.kind == "quiet" then
-    self.fill:Set(C.button, hot and 1 or 0.55, hot and C.buttonHover or C.buttonTop, hot and 1 or 0.55)
-    self.border:SetColor(hot and C.buttonHoverEdge or C.line)
-    Kit.SetColor(self.label, hot and C.title or C.soft)
+    self.fill:Set(C.button, hot and 1 or 0, C.buttonHover, hot and 1 or 0)
+    self.border:SetColor(C.buttonHoverEdge, hot and 1 or 0)
+    Kit.SetColor(self.label, hot and C.title or C.dim)
   elseif self.pressed or self.kind == "main" then
     self.fill:Set(C.buttonOn, 1, C.buttonOnTop, 1)
     self.border:SetColor(hot and C.picked or C.accent)

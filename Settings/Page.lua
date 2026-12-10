@@ -15,7 +15,7 @@ local C, S = Kit.C, Kit.S
 local Page = ns.Class(Kit.Widget)
 Setup.Page = Page
 
-local TOP, TITLE_H, PHRASE_H, HEAD_GAP, BACK_H = 12, 24, 16, 6, 28
+local TOP, TITLE_H, PHRASE_H, HEAD_GAP, BACK_H = 14, 26, 16, 10, 28
 
 function Page:Init(window, tab)
   Kit.Widget.Init(self, window.host)
@@ -41,6 +41,7 @@ function Page:Phrase() return nil end
 function Page:Action() return nil end
 function Page:Back() return nil end
 function Page:Build() end
+Page.ROW_GAP = 0            -- air between two rows; a page of settings has some (Settings\Pages\Base.lua)
 
 -- The frame rows are made on.
 function Page:Body() return self.scroll.body end
@@ -117,7 +118,7 @@ function Page:Layout()
   local at = 0
   for _, row in ipairs(self.rows) do
     if row:IsShown() then
-      at = at + row.gap
+      at = at + row.gap + (at > 0 and self.ROW_GAP or 0)
       local h = row.Fit and row:Fit(width, narrow) or row:Height()
       row:ClearPoints()
       row:Point("TOPLEFT", self.scroll.body, "TOPLEFT", 0, -at)

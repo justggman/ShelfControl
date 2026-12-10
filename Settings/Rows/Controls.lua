@@ -97,7 +97,7 @@ end
 ---------------------------------------------------------------- choice of pictures
 local Tiles = ns.Class(Setting)
 Rows.Tiles = Tiles
-local TILE_GAP, NAME_H = 6, 20
+local TILE_GAP, NAME_H = 8, 24
 
 function Tiles:Control(f)
   local s = self.setting

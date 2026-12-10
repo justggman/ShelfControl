@@ -998,16 +998,16 @@ place = lua.eval("""function(bag, bank, w, h)
 end""")
 T = lua.table_from
 check("dock: wide at the left of the bag when there is room, level with the bag's top",
-      place(T([830, 100, 1350, 708]), None, 1366, 768) == (122, 708, 700, False, False))
+      place(T([830, 100, 1350, 760]), None, 1366, 768) == (6, 760, 816, False, False))
 check("dock: no room at the left - wide at the right of the bag",
-      place(T([20, 100, 540, 708]), None, 1366, 768) == (548, 708, 700, False, False))
+      place(T([20, 100, 540, 760]), None, 1366, 768) == (548, 760, 816, False, False))
 check("dock: the bank is open - narrow, between the bank and the bag",
-      place(T([840, 100, 1360, 708]), T([6, 100, 526, 708]), 1366, 768) == (532, 708, 302, True, False))
+      place(T([840, 100, 1360, 760]), T([6, 100, 480, 760]), 1366, 768) == (486, 760, 348, True, False))
 check("dock: no room at either side - narrow, over the bag's far edge",
-      place(T([300, 100, 1000, 708]), None, 1200, 768) == (698, 708, 302, True, True)
-      and place(T([50, 100, 850, 708]), None, 1000, 768) == (50, 708, 302, True, True))
+      place(T([300, 100, 1000, 760]), None, 1200, 768) == (652, 760, 348, True, True)
+      and place(T([50, 100, 850, 760]), None, 1000, 768) == (50, 760, 348, True, True))
 check("dock: never above the screen or below it",
-      place(T([830, 0, 1350, 300]), None, 1366, 768)[1] == 640 and place(T([830, 0, 1350, 900]), None, 1366, 768)[1] == 768)
+      place(T([830, 0, 1350, 300]), None, 1366, 768)[1] == 740 and place(T([830, 0, 1350, 900]), None, 1366, 768)[1] == 768)
 
 print()
 if failures:

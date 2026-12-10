@@ -6,6 +6,7 @@ local Rows = Setup.Rows
 
 local Base = ns.Class(Setup.Page)
 Setup.SettingsPage = Base
+Base.ROW_GAP = 8
 
 function Base:Action()
   local id = self.tab.id
