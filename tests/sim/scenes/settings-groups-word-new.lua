@@ -1,0 +1,11 @@
+-- «Группы», the page of a group while a word nobody has is typed: what would come is said under the box.
+local ns = SC_KIT.NS()
+ns.SetOpt("language", "ruRU")
+ns.SetLanguage("ruRU")
+ns.SetGroupWords("elixirs", "свиток")
+SC_KIT.OpenBag()
+ns.Setup.GroupsPage.Show("group", "elixirs")
+local page = ns.Setup.window:PageOf("groups")
+page.view:Ask("word")
+page.view.wordAsk.field:SetText("зелье")
+ns.Setup.Refresh()

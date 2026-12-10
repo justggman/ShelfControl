@@ -17,7 +17,8 @@ FIX = Path(__file__).resolve().parent / "fixtures"
 # The files that hold rules and call the game only from functions the checks do not use.
 PURE = [r"Locales\enUS.lua", r"Locales\ruRU.lua", r"Locales\Locales.lua", r"Core\Core.lua", r"Core\DB.lua",
         r"Data\ProfessionReagents.lua", r"Data\ItemUses.lua", r"Data\ItemTypes.lua", r"Logic\Groups.lua", r"Logic\Layout.lua",
-        r"Logic\Store.lua", r"Game\Scan.lua"]
+        r"Logic\Store.lua", r"Game\Scan.lua", r"Settings\Kit\Class.lua", r"Settings\Dock.lua", r"Settings\Tabs.lua",
+        r"Settings\Catalog.lua", r"Settings\Changes.lua"]
 failures = []
 
 
@@ -218,12 +219,23 @@ check("own groups: a group that is switched off takes nothing - its words, types
       and group_of(dict(id=2, cls=7, sub=5, q=1, name="Льняной бинт")) == "cloth"
       and G.GroupName("potions") == "Flasks" and G.DefaultGroupName("potions") == ns.LOCALES.enUS["grp.potions"])
 G.Configure(ltable(lua, dict(custom=[mine], types={"0:7": "potions", "0:8": "nope"}, filters=dict(food=dict(words=["бинт"])))))
-check("types: an item type goes to the group the player gave it; words win over the type, his own groups' words "
-      "first; a group that is gone does not count",
+check("types: an item type goes to the group the player gave it; words win over the type; of two groups with the "
+      "word the one higher in the list takes the item; a group that is gone does not count",
       group_of(BANDAGE) == "potions" and G.TypeGroup("0:7") == "potions"
-      and group_of(dict(id=2, cls=0, sub=7, q=1, name="Льняной бинт")) == "u1"
+      and group_of(dict(id=2, cls=0, sub=7, q=1, name="Льняной бинт")) == "food"
+      and G.WordOwner("бинт", "food") == "u1" and G.WordOwner("бинт", "u1") == "food" and G.WordOwner("бин") is None
+      and G.IsAbove("food", "u1") and not G.IsAbove("u1", "food")
       and group_of(dict(id=3, cls=0, sub=8, q=1, name="x")) == "consumables" and G.TypeGroup("0:8") == "consumables"
       and llist(G.WordsOf("food")) == ["бинт"])
+G.Configure(ltable(lua, dict(custom=[mine], filters=dict(food=dict(words=["бинт"])), sectionOrder=["other"])))
+check("words: the list in another order - the group that is higher now takes the item",
+      group_of(dict(id=2, cls=0, sub=7, q=1, name="Льняной бинт")) == "u1" and G.IsAbove("u1", "food")
+      and G.SectionOf(llist(G.Listed())[0]) == "other")
+G.Configure(ltable(lua, dict(custom=[mine], always={"u1": False, "food": True, "potions": True}, off={"potions": True})))
+check("even when empty: «For the vendor» and the player's own groups unless he chose otherwise; any group he "
+      "ticked; never one that is off",
+      G.IsAlways("vendor") and not G.IsAlways("u1") and G.IsAlways("food") and not G.IsAlways("potions")
+      and not G.IsAlways("cloth") and G.DefaultAlways("u1") and not G.DefaultAlways("food"))
 G.Configure(ltable(lua, dict(conditions=dict(junk="misc", open="nope"), types={"15:0": "bags"})))
 check("conditions: a condition goes to the group the player gave it, whatever the item's type; a group that is "
       "gone does not count",
@@ -966,15 +978,36 @@ used.discard("F")
 BAG_TYPES = re.search(r"St\.BAG_TYPES = \{([^}]*)\}", code["UI\\Style.lua"]).group(1)
 built = ["BAGTYPE_" + t.upper() for t in re.findall(r'"(\w+)"', BAG_TYPES)]
 built += ["OPT_ANCHOR_" + a for a in ("AUTO", "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT")]
-# the choices of a drop: Drop("key", "OPT_X", { "a", "b" }) shows OPT_X_A, OPT_X_B
-for label, keys in re.findall(r'Drop\("\w+", "(\w+)", \{([^}]*)\}', code["Settings\\LiveParts.lua"]):
-    built += [label + "_" + k.upper() for k in re.findall(r'"(\w+)"', keys)]
+# the catalog of the settings window: Choices("OPT_X_", { "a", "b" }), a colour per type of bag, «Открывать вместе с»
+for label, keys in re.findall(r'Choices\("(\w+)", \{([^}]*)\}', code["Settings\\Catalog.lua"]):
+    built += [label + k.upper() for k in re.findall(r'"(\w+)"', keys)]
+built += ["SET_BAG_" + t.upper() for t in re.findall(r'"(\w+)"', BAG_TYPES)]
+OPEN_WITH = re.search(r"ns\.OPEN_WITH = \{([^}]*)\}", (Path(addon) / "Core" / "DB.lua").read_text(encoding="utf-8")).group(1)
+built += ["OPT_OPEN_" + k[4:].upper() for k in re.findall(r'"(\w+)"', OPEN_WITH)]
 check("strings: the settings name eight types of bags", len([b for b in built if b.startswith("BAGTYPE_")]) == 8, str(built))
 unknown = sorted(k for k in list(used) + built if en[k] is None)
 check("strings: every string the code shows is written", not unknown, str(unknown[:8]))
 plain = {k for k, _ in en.items() if re.fullmatch(r"[A-Z][A-Z0-9_]+", k)}
 unused = sorted(plain - used - set(built) - {"TITLE"})
 check("strings: no string is left that the code does not show", not unused, str(unused[:12]))
+
+# ---- the settings window: where it stands (Settings\Dock.lua)
+place = lua.eval("""function(bag, bank, w, h)
+  local p = addonNS.SetupDock.Place(bag, bank, w, h)
+  return p.x, p.top, p.width, p.narrow, p.over
+end""")
+T = lua.table_from
+check("dock: wide at the left of the bag when there is room, level with the bag's top",
+      place(T([830, 100, 1350, 760]), None, 1366, 768) == (6, 760, 816, False, False))
+check("dock: no room at the left - wide at the right of the bag",
+      place(T([20, 100, 540, 760]), None, 1366, 768) == (548, 760, 816, False, False))
+check("dock: the bank is open - narrow, between the bank and the bag",
+      place(T([840, 100, 1360, 760]), T([6, 100, 480, 760]), 1366, 768) == (486, 760, 348, True, False))
+check("dock: no room at either side - narrow, over the bag's far edge",
+      place(T([300, 100, 1000, 760]), None, 1200, 768) == (652, 760, 348, True, True)
+      and place(T([50, 100, 850, 760]), None, 1000, 768) == (50, 760, 348, True, True))
+check("dock: never above the screen or below it",
+      place(T([830, 0, 1350, 300]), None, 1366, 768)[1] == 740 and place(T([830, 0, 1350, 900]), None, 1366, 768)[1] == 768)
 
 print()
 if failures:

@@ -485,6 +485,8 @@ local function RuleItem(st)
            needed = st.needed, slotless = st.slotless, name = st.name, set = st.set }
 end
 
+W.RuleItem = RuleItem
+
 -- The group a stack is shown in by the player's rules (the search of the characters' menu, Features\Alts.lua).
 function W.GroupOfStack(st)
   local it = RuleItem(st)

@@ -110,6 +110,7 @@ function ns.InitDB()
   db.unlocked = nil                                               -- 0.2.0: windows were locked unless listed here
   db.collapsed = type(db.collapsed) == "table" and db.collapsed or {}
   db.folded = type(db.folded) == "table" and db.folded or {}
+  db.ui = type(db.ui) == "table" and db.ui or {}                 -- the settings window: the tab it was left on
   db.settings = type(db.settings) == "table" and db.settings or {}
   -- until 0.10.0 the second view was the switch «compact»
   local function View(s)
@@ -185,6 +186,8 @@ function ns.UseProfile(id)
   ns.cdb.profile = p and id or nil
   ns.db = p and setmetatable({ settings = p.settings, rules = p.rules }, { __index = saved }) or saved
   ns.ApplyGroupSettings()
+  -- what this profile has changed is listed by the settings window; nobody knows when it was
+  if ns.Setup and ns.Setup.Changes then ns.Setup.Changes.Sync(true) end
 end
 
 -- What the player set up about groups and sections (his own ones, words, item types, conditions, the
@@ -193,7 +196,8 @@ function ns.ApplyGroupSettings()
   local s = ns.db.settings
   ns.Groups.Configure({ custom = s.customGroups, filters = s.groupFilters, types = s.groupTypes,
                         conditions = s.conditionGroups, off = s.groupsOff, names = s.groupNames,
-                        sections = s.customSections, groupSections = s.groupSections, sectionNames = s.sectionNames })
+                        sections = s.customSections, groupSections = s.groupSections, sectionNames = s.sectionNames,
+                        always = s.groupsAlways, sectionOrder = s.sectionOrder, groupOrder = s.groupOrder })
 end
 
 -- The window whose settings a window has: the bank has the bag's until the player gives it its own.

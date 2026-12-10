@@ -337,7 +337,7 @@ test("the window of a bank never seen is dragged by the bank snapshot's place an
   assertTrue(At(unseen, 250, 600))
 end)
 
-test("every setting back to its default: the snapshots stand beside the live windows again, unlocked", function()
+test("the bag put back in its place takes the bag of another character back beside it", function()
   Start()
   Jaina()
   K.OpenBag()
@@ -345,11 +345,9 @@ test("every setting back to its default: the snapshots stand beside the live win
   K.Run(0.1)
   local win = (Alts.Windows())
   DragTo(win.frame, 200, 1150)
-  win.footer.lock:Click()
-  ns.ResetSettings()
+  ns.ResetPosition("bag")
   K.Run(0.1)
   assertEquals(nil, ns.db.pos.altBag)
-  assertFalse(ns.IsLocked("altBag"))
   assertFalse(At(win.frame, 200, 1150))
   assertFalse(Covers(win.frame, ShelfControlBag))
 end)
@@ -436,7 +434,7 @@ test("an item of another character: no menu and nothing moved on a click, a link
   btn:Click("RightButton")
   K.Run(0.1)
   assertEquals(nil, GetCursorInfo())
-  assertEquals(nil, ns.SettingsKit.MenuOwner())
+  assertEquals(nil, ns.UIKit.Menu.Items())
   assertEquals(before, Held(Snap.Get(ALT).bags))
   local linked
   local real = HandleModifiedItemClick

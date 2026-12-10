@@ -20,8 +20,8 @@ local.
 
 Why this split: the rules in `Logic\` run without the game, so they are checked in a second and over
 every item of the game (see "Checking a change"). A window (`UI\`) knows nothing of what it is used
-for; the bag and the bank are two descriptions given to the same `W.New`. The parts of the settings
-mode are a description too: `Settings\LiveParts.lua` lists rows and draws nothing.
+for; the bag and the bank are two descriptions given to the same `W.New`. The settings are a
+description too: `Settings\Catalog.lua` lists every setting as data and draws nothing.
 
 ### Files
 
@@ -65,10 +65,18 @@ mode are a description too: `Settings\LiveParts.lua` lists rows and draws nothin
   place and lock, `pos`/`locked` "altBag" and "altBank", through `placeKey` in `W.New`),
   the counts per character in an item's tooltip and the gold list under the key, «Forget character».
 - `Settings\Actions.lua` — every function that changes a setting or a list of the player and tells the
-  open windows. `Live*.lua` — the settings mode on the bag itself (the panel, its parts, the outlines over
-  the window). `Widgets.lua` — the controls, drawn with plain textures in the theme's colours
-  (`ns.SettingsKit`). `OptionsPage.lua` — `ns.OpenSettings` (/shelf) and the page in the game's Options:
-  both open the bag in the settings mode.
+  open windows. The rest of the folder is the settings window (`ns.Setup`), beside the bag:
+  `Kit\` — the controls, drawn with plain textures (`ns.UIKit`: button, tick, slider, drop, menu,
+  field, scroll; each a class of `Kit\Widget.lua`). `Tabs.lua` — the eight tabs as data.
+  `Catalog.lua` — every setting as data (its tab, kind, name, what it changes on the bag, when it is
+  idle); `Changes.lua` — what differs from the defaults and how it is turned back; `Combat.lua` —
+  what waits for the end of a fight. `Window.lua`, `Header.lua`, `Rail.lua`, `Dock.lua` — the window,
+  its search and pipette buttons, the tabs, its place beside the bag. `Page.lua` — a page (a scroll of
+  rows); `Rows\` — the kinds of rows; `Pages\` — one file per tab, each only says which rows stand
+  on it. `Search.lua`, `Pipette.lua`, `Highlight.lua` — the search over the catalog, «What is this on
+  the bag?», the gold outline of what a setting changes. `Groups\`, `Sorting\`, `GroupRules.lua`,
+  `Picker.lua` — what the pages «Groups» and «Sorting» ask about groups and items.
+  `Entry.lua` — `ns.OpenSettings` (/shelf) and the page in the game's Options: both open the window.
 
 ### How an item gets into its cell
 

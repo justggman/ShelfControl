@@ -40,6 +40,11 @@ local function Currencies()
   return ids
 end
 
+-- "1f1a12" -> { r, g, b } in 0..1: the settings window's colours are kept as the mock-ups give them.
+local function Hex(s)
+  return { tonumber(s:sub(1, 2), 16) / 255, tonumber(s:sub(3, 4), 16) / 255, tonumber(s:sub(5, 6), 16) / 255 }
+end
+
 ns.RegisterTheme("EllesmereUI", {
   name = "EllesmereUI",                   -- what the settings list shows
   FONT = "GameFontNormal",
@@ -62,6 +67,29 @@ ns.RegisterTheme("EllesmereUI", {
     accent = { 1, 0.82, 0 },
     text = { 0.93, 0.89, 0.8 },
     dim = { 0.6, 0.55, 0.47 },
+  },
+  -- The settings window (Settings\Kit\Look.lua reads it): flat dark surfaces, thin brown lines, gold for
+  -- what is picked or changed. One colour has one meaning in the whole window.
+  SETTINGS = {
+    bg = Hex("1d1711"), bgDeep = Hex("15110c"),     -- the page: lighter at its top
+    header = Hex("1c1610"), headerTop = Hex("33281a"), headerLine = Hex("6b5630"), rail = Hex("15110c"),
+    glow = Hex("7a5a1e"),                 -- the open tab, a heading of a section: gold that fades to the right
+    well = Hex("0c0a07"),                 -- a field to type in, the inside of a picture
+    line = Hex("3a3226"), edge = Hex("6b5630"),
+    title = Hex("f0d890"), picked = Hex("ffd76a"), accent = Hex("e0b050"),
+    text = Hex("e6dcc8"), soft = Hex("cfc4ae"), dim = Hex("a89878"), mute = Hex("6f6656"),
+    found = Hex("3a2e12"),                -- a row the search found
+    active = Hex("2f8f46"),               -- the plate «in effect»
+    rowHover = Hex("2a2117"), tabHover = Hex("221b13"),
+    button = Hex("241c12"), buttonTop = Hex("3b2e1c"), buttonHover = Hex("4a3a20"), buttonHoverEdge = Hex("a08040"),
+    buttonOn = Hex("5a4214"), buttonOnTop = Hex("7a5a1e"), buttonOnText = Hex("fff0c0"),
+    closeEdge = Hex("4a3e2a"), fieldEdge = Hex("8a7a5a"),
+    picture = Hex("0e0c09"), cell = Hex("8c7651"), cellEdge = Hex("6b5f48"), cellLight = Hex("b09a70"),
+    plus = Hex("c8a050"), cornerFill = Hex("3a2c10"), key = Hex("2a2620"), hole = Hex("a89878"),
+    dark = Hex("1a140a"),                 -- text on a gold plate
+    slide = Hex("a07a30"), slideHeld = Hex("d0a040"), tick = Hex("9a8a6a"),
+    menu = Hex("080b16"), menuEdge = Hex("6b6b7a"), menuHover = Hex("24304a"),
+    tileText = Hex("b8ac94"), tileHover = Hex("17130d"), activeText = Hex("eaffea"),
   },
   EMPTY_SLOT = "Interface\\PaperDoll\\UI-Backpack-EmptySlot",
   ROCK = "Interface\\FrameGeneral\\UI-Background-Rock",

@@ -1,5 +1,5 @@
 -- Actions: everything that changes a setting or one of the player's lists (groups, sections, names,
--- words, item types, conditions, moves), and what the open windows do about it. The panel of the settings mode (Settings\Live*.lua) and the windows
+-- words, item types, conditions, moves), and what the open windows do about it. The settings window (Settings\Pages) and the windows
 -- themselves (a click on a header, a drag of a label) call these; nothing else writes those parts of the
 -- saved data.
 local _, ns = ...
@@ -25,6 +25,7 @@ end
 
 -- A setting changed (key: which one, nil: any of them). ns.SetOpt calls this.
 function ns.OnSettingChanged(key)
+  if ns.Setup and ns.Setup.Changed then ns.Setup.Changed() end   -- the settings window and its dates
   -- the texts and the look change when the interface is loaded again
   if key == "language" or key == "theme" then return end
   if ns.OPEN_WITH[key] then return end   -- read when a window opens (Features\OpenWith.lua)
@@ -86,6 +87,19 @@ function ns.SetGroupOn(id, on)
   return true
 end
 
+-- «Even when empty»: the group is drawn with nothing in it, as a place to drop things into. Kept only
+-- where it differs from what the group came with (G.DefaultAlways).
+function ns.SetGroupAlways(id, on)
+  if not G.IsGroup(id) then return false end
+  local s = ns.db.settings
+  local map = type(s.groupsAlways) == "table" and s.groupsAlways or {}
+  on = on and true or false
+  if on == G.DefaultAlways(id) then map[id] = nil else map[id] = on end
+  s.groupsAlways = next(map) and map or nil
+  ns.OnSettingChanged("groups")
+  return true
+end
+
 -- A section is shown while any of its groups is on. Switching it off switches all its groups off;
 -- the section of «Miscellaneous» stays.
 function ns.SectionOn(section)
@@ -122,14 +136,8 @@ function ns.MoveInOrder(kind, id, to)
   table.remove(order, from)
   table.insert(order, at, id)
   ns.db.settings[key] = order
-  ns.RelayoutAll()
+  ns.OnSettingChanged("groups")     -- the order also says which of two groups with a word takes an item
   return true
-end
-
-function ns.ResetOrder()
-  local s = ns.db.settings
-  s.sectionOrder, s.groupOrder, s.groupsOff = nil, nil, nil
-  ns.OnSettingChanged("groups")
 end
 
 -- Every group of the section starts a new row (off: they stand side by side while the width lasts).
@@ -396,9 +404,11 @@ function ns.DeleteGroup(id)
       if not next(map) then s[key] = nil end
     end
   end
-  if type(s.groupsOff) == "table" then
-    s.groupsOff[id] = nil
-    if not next(s.groupsOff) then s.groupsOff = nil end
+  for _, key in ipairs({ "groupsOff", "groupsAlways" }) do
+    if type(s[key]) == "table" then
+      s[key][id] = nil
+      if not next(s[key]) then s[key] = nil end
+    end
   end
   for _, folded in pairs(ns.db.folded) do folded[id] = nil end
   ns.OnSettingChanged("groups")
@@ -413,13 +423,6 @@ function ns.SetItemGroup(itemID, group)
   ns.db.rules[itemID] = group
   ns.RelayoutAll()
   return true
-end
-
--- Every move is forgotten: of single items, and of whole types and conditions.
-function ns.ResetRules()
-  Wipe(ns.db.rules)
-  ns.db.settings.groupTypes, ns.db.settings.conditionGroups = nil, nil
-  ns.OnSettingChanged("groups")
 end
 
 ---------------------------------------------------------------- profiles
@@ -578,28 +581,15 @@ end
 
 local function WindowOf(key) return key == "bank" and ns.bank or ns.bag end
 
+local function SnapshotKey(key) return key == "bank" and "altBank" or "altBag" end
+
+-- The window back where the add-on puts it, and with it the window of another character's things of the
+-- same kind (the bank seen from afar, the bag of an alt).
 function ns.ResetPosition(key)
   local w = WindowOf(key)
   if w then w:Reanchor(true) else ns.db.pos[key] = nil end
+  ns.db.pos[SnapshotKey(key)] = nil
+  if ns.Alts then ns.Alts.Place() end
 end
 
--- Every setting back to its default (the panel's Reset button): the switches and sizes, the order and
--- visibility of groups, the footer, what is folded, the places and locks of the windows. What the player
--- made stays: his groups and sections, their words, item types, conditions and names, his moves and
--- pins - and the language and the theme.
-function ns.ResetSettings()
-  local s = ns.db.settings
-  local keep = { customGroups = s.customGroups, customSeq = s.customSeq, groupFilters = s.groupFilters,
-                 groupTypes = s.groupTypes, conditionGroups = s.conditionGroups, customSections = s.customSections,
-                 sectionSeq = s.sectionSeq, groupSections = s.groupSections,
-                 groupNames = s.groupNames, sectionNames = s.sectionNames, language = s.language, theme = s.theme }
-  Wipe(s)
-  for k, v in pairs(keep) do s[k] = v end
-  Wipe(ns.db.locked)
-  Wipe(ns.db.collapsed)
-  Wipe(ns.db.folded)
-  Wipe(ns.db.pos)
-  ns.cdb.currencies = nil
-  for _, w in ipairs(ns.AllWindows()) do w:Reanchor(true) end
-  ns.OnSettingChanged()
-end
+function ns.InPlace(key) return ns.db.pos[key] == nil and ns.db.pos[SnapshotKey(key)] == nil end

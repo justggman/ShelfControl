@@ -273,7 +273,7 @@ end
 -- the settings it is taken back. An item carried from the other window is not moved to a group at all:
 -- it is put into this window (W:TakeIn).
 -- (the button texts are set at each showing: when this file loads, the player's language is not applied yet)
--- The answers, shared with the settings mode (Settings\Live.lua asks the same in its own box).
+-- The answers, shared with the settings window («Сортировка» asks the same on its page).
 function ns.MoveOne(d)
   G.SetRule(ns.db.rules, d.item, d.group, d.home)
   ns.RelayoutAll()
@@ -436,30 +436,26 @@ function W:ItemMenu(cell, anchor)
     local base = G.BaseGroup(it)
     return G.GroupOf(nil, it, base), G.GroupOf(ns.db.rules, it, base)
   end
-  ns.SettingsKit.OpenMenu(anchor, { width = 230, max = 16, search = true,
-    rows = function()
+  ns.UIKit.Menu.Open(anchor, { width = 230, maxRows = 16, search = true,
+    items = function()
       local home, now = Groups()
-      local rows = {}
-      -- an item shown inside a group of the bag: the way to that group's page in the settings mode
+      local items = {}
+      -- an item shown inside a group of the bag: the way to that group's page in the settings
       if self == ns.bag and cell.group and not self:IsPinned(id) then
-        table.insert(rows, { configure = cell.group, text = T.LIVE_G_CONFIGURE })
+        table.insert(items, { configure = cell.group, text = T.ITEM_CONFIGURE })
       end
-      if now ~= home then table.insert(rows, { key = home, text = T.F("ITEM_BACK", G.GroupName(home)) }) end
-      table.insert(rows, { header = true, text = T.ITEM_TO_GROUP })
+      if now ~= home then table.insert(items, { value = home, text = T.F("ITEM_BACK", G.GroupName(home)) }) end
+      table.insert(items, { heading = true, text = T.ITEM_TO_GROUP })
       for _, row in ipairs(ns.GroupRows(now ~= home and home or nil)) do
-        row.picked = row.key == now
-        table.insert(rows, row)
+        table.insert(items, { value = row.key, text = row.text, heading = row.header, current = row.key == now })
       end
-      return rows
+      return items
     end,
-    onPick = function(row)
-      if row.configure then
-        ns.Live.Enter()
-        return ns.Live.Pick("groups", { group = row.configure })
-      end
+    onPick = function(item)
+      if item.configure then return ns.Setup.GroupsPage.Show("group", item.configure) end
       local home = Groups()
       if self:PinsOn() then S.Unpin(self:Pins(), id) end
-      G.SetRule(ns.db.rules, id, row.key, home)
+      G.SetRule(ns.db.rules, id, item.value, home)
       ns.RelayoutAll()
     end })
 end

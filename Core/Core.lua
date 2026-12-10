@@ -146,7 +146,7 @@ SlashCmdList.SHELFCONTROL = function(arg)
   if arg == "help" or arg == "?" then ns.Print(L.CHAT_HELP); return end
   if arg == "perf" then ns.PrintPerf(); return end
   if arg == "debug" then ns.PrintDebug(); return end
-  if ns.OpenSettings then ns.OpenSettings() end
+  ns.OpenSettings()
 end
 
 -- /shelf perf: what the last layout of every window cost (UI\Window.lua measures each one), so

@@ -22,7 +22,7 @@ end
 
 local function RowOf(rows, key)
   for _, row in ipairs(rows or {}) do
-    if row.key == key then return row end
+    if row.value == key then return row end
   end
 end
 
@@ -94,19 +94,19 @@ test("Alt+right click on an item opens its menu and does not use the item: every
   assertNotNil(rows)
   assertEquals(0, #SC_SIM.used)
   assertEquals("potions", rows[1].configure)            -- «Настроить группу»: the way to its page
-  assertTrue(rows[2].header and rows[2].text == T.ITEM_TO_GROUP)
-  assertTrue(RowOf(rows, "potions").picked)
-  assertFalse(RowOf(rows, "food").picked)
+  assertTrue(rows[2].heading and rows[2].text == T.ITEM_TO_GROUP)
+  assertTrue(RowOf(rows, "potions").current)
+  assertFalse(RowOf(rows, "food").current)
   local groups = 0
   for _, row in ipairs(rows) do
-    if not row.header and not row.configure then
+    if not row.heading and not row.configure then
       groups = groups + 1
-      assertTrue(G.IsGroup(row.key) and G.IsOn(row.key))
+      assertTrue(G.IsGroup(row.value) and G.IsOn(row.value))
     end
   end
   assertEquals(#G.GROUPS, groups)
   -- without the key it is the game's own click
-  ns.SettingsKit.CloseMenu()
+  ns.UIKit.Menu.Close()
   h.button:Click("RightButton")
   assertNil(K.MenuRows())
   assertEquals(1, #SC_SIM.used)
@@ -133,13 +133,13 @@ test("a group picked in the item's menu is the move of that item alone; the menu
   assertEquals(others, left)
   -- now the menu marks «Food» and has a row that takes the item back to «Cloth»
   local rows = OpenMenu(K.Holders(bag)[b .. ":" .. s])
-  assertTrue(RowOf(rows, "food").picked)
+  assertTrue(RowOf(rows, "food").current)
   local back = RowOf(rows, "cloth")
   assertEquals(T.F("ITEM_BACK", G.GroupName("cloth")), back.text)
   K.MenuRow("cloth"):Click()
   assertNil(ShelfControlDB.rules[id])
   assertEquals("cloth", GroupAt(bag, b, s))
-  assertTrue(RowOf(OpenMenu(K.Holders(bag)[b .. ":" .. s]), "cloth").picked)
+  assertTrue(RowOf(OpenMenu(K.Holders(bag)[b .. ":" .. s]), "cloth").current)
 end)
 
 test("the item's menu takes a pinned item off the strip when it is given a group", function()
