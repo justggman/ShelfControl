@@ -406,6 +406,8 @@ function W:Draw()
   end
   if self.emptyName then
     self.emptyName:SetText(T.EMPTY)
+    local c = self:Ink(St.LABEL_SMALL)          -- a snapshot's labels are grey, as its frame
+    self.emptyName:SetTextColor(c[1], c[2], c[3])
     self.emptyName:ClearAllPoints()
     if lay.emptyName then
       self.emptyName:SetPoint("TOPLEFT", content, "TOPLEFT", lay.emptyName.x, -(lay.emptyName.y + 12))
