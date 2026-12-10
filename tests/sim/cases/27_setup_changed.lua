@@ -13,6 +13,7 @@ local function Click(widget) widget.frame:GetScript("OnClick")(widget.frame, "Le
 
 local function Open()
   K.Reset()
+  ns.SetOpt("view", ns.DEFAULTS.view)     -- nothing changed at all: the stand's «Sections» is a change too
   K.OpenBag()
   Setup.Open("changed")
   local page = Page()

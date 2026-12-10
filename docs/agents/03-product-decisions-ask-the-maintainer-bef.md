@@ -48,7 +48,7 @@
   (the bag view first), the colours of special bags are its last block. The tabs themselves stay "Bag"
   and "Appearance": moving the small things to a tab "More" was rejected on 2026-12-08.
 - The bag has two views, one setting ("Bag view", key `view`) for the bag and the bank: "Sections"
-  (`headers`, called "Standard" until 2026-12-09) and "Shelves" (`shelves`). The maintainer asked for shelves as a second view on 2026-12-08,
+  (`headers`, called "Standard" until 2026-12-09) and "Shelves" (`shelves`, the view of a new install since 0.18.0: the maintainer, 2026-12-10, "the add-on is called Shelf Control"; whoever played before keeps "Sections", `Core\DB.lua`). The maintainer asked for shelves as a second view on 2026-12-08,
   after rejecting the compact layout and a plain grid; the names of the views and the details of "Shelves"
   (the icon column, no folding of groups, names on tags only under the key) were chosen by an agent; he saw
   them in the game the same day and kept them. A collapsed section goes to the bottom row, which he is fine

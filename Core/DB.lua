@@ -42,8 +42,8 @@ ns.DEFAULTS = {
   emptyCorner = "TOPRIGHT", -- the corner of the block of free slots (ns.CORNERS): in the row of «Pinned» or of
                         -- the items there when it fits whole, else in a row of its own (Logic\Layout.lua)
   emptyInline = true,   -- false: the block always has a row of its own in its corner
-  view = "headers",     -- "headers": a header row per section, a label per group; "shelves": a section is
-                        -- a shelf behind its icon, with no rows of text (Logic\Layout.lua)
+  view = "shelves",     -- "shelves": a section is a shelf behind its icon, with no rows of text; "headers"
+                        -- («Sections»): a header row per section, a label per group (Logic\Layout.lua)
   density = "normal",   -- «Sections»: "compact" | "normal" | "spacious": every vertical distance (Logic\Layout.lua)
   shelfDensity = "normal", -- «Shelves»: the same
   groupSpacing = "aligned", -- "aligned": one cell step between two groups, on the cell columns; "free": groupGap
@@ -95,10 +95,11 @@ ns.CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
 -- The settings of the account, whatever the profile.
 local ACCOUNT = { language = true, theme = true }
 
-local DB_VERSION = 6
+local DB_VERSION = 7
 function ns.InitDB()
   local db = ShelfControlDB
-  if type(db) ~= "table" then db = {} end
+  local fresh = type(db) ~= "table"
+  if fresh then db = {} end
   local was = tonumber(db.version) or 1
   -- 0.2.0 kept a window's place as the game left it after a drag (any point, window units): not what
   -- is kept now, and those windows could hardly be moved anyway
@@ -119,6 +120,8 @@ function ns.InitDB()
     -- until 0.13.0 a collapsed shelf kept its place under the switch «shelfStays»
     if s.shelfStays and s.shelfCollapsed == nil then s.shelfCollapsed = "stay" end
     s.shelfStays = nil
+    -- until 0.18.0 a bag nobody chose a view for was «Sections»: whoever played with it keeps it
+    if not fresh and was < 7 and s.view == nil then s.view = "headers" end
   end
   View(db.settings)
   -- 0.2.0 called the tint of bags of another type «profTint»

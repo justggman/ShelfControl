@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0
+
+- A new install starts with the view «Shelves»: every section is a shelf of items behind its icon. If you already play with the add-on, your bag stays as it is: «Sections» is kept for you and listed under «Changed». Either view is one click away in the settings, «Bag view».
+
 ## 0.17.0
 
 - New settings: a window of its own beside the bag, with eight tabs — «Bag view», «Cells», «Window», «Groups», «Sorting», «Bank», «General», «Changed». A choice is a picture of what the bag will look like, and the bag changes as you click. The old settings inside the bag are gone; your saved settings keep working.

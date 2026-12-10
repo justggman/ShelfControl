@@ -211,6 +211,8 @@ function K.Reset()
   local db, cdb = ShelfControlDB, ShelfControlCharDB
   for _, t in ipairs({ db.rules, db.pos, db.locked, db.collapsed, db.folded, db.settings, db.profiles, cdb.pins }) do Wipe(t) end
   db.profileSeq, cdb.currencies = nil, nil
+  -- the cases are written on the view «Sections»; one about «Shelves», or about what a new player has, sets its own
+  db.settings.view = "headers"
   -- no other character, this one's bank never seen
   local Snap = ns.Snapshot
   for key in pairs(db.chars or {}) do Snap.Forget(key) end

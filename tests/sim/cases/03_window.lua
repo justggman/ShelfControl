@@ -20,6 +20,7 @@ local function Fresh(small)
   K.CloseBag()
   local s = ShelfControlDB.settings
   s.scale, s.anchor, s.footerMoney, s.newItems = small and 0.8 or nil, nil, nil, nil
+  s.view = "headers"     -- «Sections», the taller view: at a larger scale it is higher than the screen
   ShelfControlDB.pos.bag, ShelfControlDB.locked.bag = nil, nil
   ShelfControlCharDB.currencies = nil
   K.OpenBag()

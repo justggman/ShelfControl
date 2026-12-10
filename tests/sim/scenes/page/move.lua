@@ -3,6 +3,7 @@
 local K = SC_KIT
 local ns = K.NS()
 K.OnlyAddOn()
+ShelfControlDB.settings.view = "headers"     -- the labels of groups stand in «Sections»
 K.OpenBag()
 local bag = ns.bag
 local _, b, s = K.ItemOf(bag, "cooking")
