@@ -186,6 +186,8 @@ function ns.UseProfile(id)
   ns.cdb.profile = p and id or nil
   ns.db = p and setmetatable({ settings = p.settings, rules = p.rules }, { __index = saved }) or saved
   ns.ApplyGroupSettings()
+  -- what this profile has changed is listed by the settings window; nobody knows when it was
+  if ns.Setup and ns.Setup.Changes then ns.Setup.Changes.Sync(true) end
 end
 
 -- What the player set up about groups and sections (his own ones, words, item types, conditions, the

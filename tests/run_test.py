@@ -17,7 +17,8 @@ FIX = Path(__file__).resolve().parent / "fixtures"
 # The files that hold rules and call the game only from functions the checks do not use.
 PURE = [r"Locales\enUS.lua", r"Locales\ruRU.lua", r"Locales\Locales.lua", r"Core\Core.lua", r"Core\DB.lua",
         r"Data\ProfessionReagents.lua", r"Data\ItemUses.lua", r"Data\ItemTypes.lua", r"Logic\Groups.lua", r"Logic\Layout.lua",
-        r"Logic\Store.lua", r"Game\Scan.lua", r"Settings\Dock.lua"]
+        r"Logic\Store.lua", r"Game\Scan.lua", r"Settings\Kit\Class.lua", r"Settings\Dock.lua", r"Settings\Tabs.lua",
+        r"Settings\Catalog.lua", r"Settings\Changes.lua"]
 failures = []
 
 
@@ -969,6 +970,12 @@ built += ["OPT_ANCHOR_" + a for a in ("AUTO", "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT
 # the choices of a drop: Drop("key", "OPT_X", { "a", "b" }) shows OPT_X_A, OPT_X_B
 for label, keys in re.findall(r'Drop\("\w+", "(\w+)", \{([^}]*)\}', code["Settings\\LiveParts.lua"]):
     built += [label + "_" + k.upper() for k in re.findall(r'"(\w+)"', keys)]
+# the catalog of the settings window: Choices("OPT_X_", { "a", "b" }), a colour per type of bag, «Открывать вместе с»
+for label, keys in re.findall(r'Choices\("(\w+)", \{([^}]*)\}', code["Settings\\Catalog.lua"]):
+    built += [label + k.upper() for k in re.findall(r'"(\w+)"', keys)]
+built += ["SET_BAG_" + t.upper() for t in re.findall(r'"(\w+)"', BAG_TYPES)]
+OPEN_WITH = re.search(r"ns\.OPEN_WITH = \{([^}]*)\}", (Path(addon) / "Core" / "DB.lua").read_text(encoding="utf-8")).group(1)
+built += ["OPT_OPEN_" + k[4:].upper() for k in re.findall(r'"(\w+)"', OPEN_WITH)]
 check("strings: the settings name eight types of bags", len([b for b in built if b.startswith("BAGTYPE_")]) == 8, str(built))
 unknown = sorted(k for k in list(used) + built if en[k] is None)
 check("strings: every string the code shows is written", not unknown, str(unknown[:8]))

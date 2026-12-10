@@ -85,6 +85,9 @@ ns.RegisterTheme("EllesmereUI", {
     picture = Hex("0e0c09"), cell = Hex("8c7651"), cellEdge = Hex("6b5f48"), cellLight = Hex("b09a70"),
     plus = Hex("c8a050"), cornerFill = Hex("3a2c10"), key = Hex("2a2620"), hole = Hex("a89878"),
     dark = Hex("1a140a"),                 -- text on a gold plate
+    slide = Hex("a07a30"), slideHeld = Hex("d0a040"), tick = Hex("9a8a6a"),
+    menu = Hex("080b16"), menuEdge = Hex("6b6b7a"), menuHover = Hex("24304a"),
+    tileText = Hex("b8ac94"), tileHover = Hex("17130d"), activeText = Hex("eaffea"),
   },
   EMPTY_SLOT = "Interface\\PaperDoll\\UI-Backpack-EmptySlot",
   ROCK = "Interface\\FrameGeneral\\UI-Background-Rock",

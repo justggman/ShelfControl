@@ -25,6 +25,7 @@ end
 
 -- A setting changed (key: which one, nil: any of them). ns.SetOpt calls this.
 function ns.OnSettingChanged(key)
+  if ns.Setup and ns.Setup.Changed then ns.Setup.Changed() end   -- the settings window and its dates
   -- the texts and the look change when the interface is loaded again
   if key == "language" or key == "theme" then return end
   if ns.OPEN_WITH[key] then return end   -- read when a window opens (Features\OpenWith.lua)

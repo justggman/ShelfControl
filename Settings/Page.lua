@@ -100,7 +100,8 @@ function Page:Layout()
 
   self.scroll:ClearPoints()
   self.scroll:Point("TOPLEFT", f, "TOPLEFT", pad, -y)
-  self.scroll:Point("BOTTOMRIGHT", f, "BOTTOMRIGHT", -pad, 8)
+  -- the scroll's thumb stands in the page's margin, not on the rows
+  self.scroll:Point("BOTTOMRIGHT", f, "BOTTOMRIGHT", -pad + 8, 8)
   local at = 0
   for _, row in ipairs(self.rows) do
     if row:IsShown() then
