@@ -15,8 +15,14 @@ function Heading:Init(parent, opts)
   self.opts = opts
   local f = self.frame
   f:SetHeight(24)
-  self.text = Kit.Text(f, 13, C.title)
-  self.text:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 5)
+  local bar = Kit.Gradient(f, "HORIZONTAL")
+  bar:ClearAllPoints()
+  bar:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+  bar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  bar:SetHeight(21)
+  bar:Set(C.glow, 0.3, C.glow, 0)
+  self.text = Kit.Text(f, 13, C.picked)
+  self.text:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 8, 5)
   self.text:SetText(opts.text)
   Kit.EdgeLine(f, "BOTTOM", C.line)
   if opts.back then

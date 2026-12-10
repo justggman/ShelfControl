@@ -14,7 +14,7 @@ Kit.C = setmetatable({}, { __index = function(_, name) return St.SETTINGS[name] 
 -- The sizes of the mock-ups (docs\design\settings-rework-2\style), in the window's own units.
 Kit.S = {
   WIDE = 700, NARROW = 302, HEIGHT = 640,
-  HEADER = 32, RAIL = 156, RAIL_NARROW = 40, TAB = 40,
+  HEADER = 38, RAIL = 156, RAIL_NARROW = 40, TAB = 42,
   PAD = 16, PAD_NARROW = 10,
   CONTROL = 22,           -- the height of a button, a field, a list
   ROW = 28,               -- a row of one setting
@@ -61,6 +61,23 @@ function Kit.Fill(frame, color, layer, alpha)
   local t = frame:CreateTexture(nil, layer or "BACKGROUND")
   t:SetAllPoints(frame)
   Kit.SetColor(t, color, alpha)
+  return t
+end
+
+-- A fill that goes from one colour to another: "VERTICAL" from the bottom to the top, "HORIZONTAL" from
+-- the left to the right. A colour is { r, g, b } and its alpha. g:Set(from, fromAlpha, to, toAlpha).
+function Kit.Gradient(frame, way, layer, sub)
+  local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
+  t:SetAllPoints(frame)
+  function t:Set(from, fromAlpha, to, toAlpha)
+    fromAlpha, toAlpha = fromAlpha or 1, toAlpha or 1
+    self:SetColorTexture(1, 1, 1, 1)
+    if self.SetGradient and CreateColor then
+      self:SetGradient(way, CreateColor(from[1], from[2], from[3], fromAlpha), CreateColor(to[1], to[2], to[3], toAlpha))
+    else
+      self:SetColorTexture((from[1] + to[1]) / 2, (from[2] + to[2]) / 2, (from[3] + to[3]) / 2, (fromAlpha + toAlpha) / 2)
+    end
+  end
   return t
 end
 

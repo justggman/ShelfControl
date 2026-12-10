@@ -14,7 +14,8 @@ local SEARCH_W, SEARCH_NARROW = 200, 122
 -- The cross: a small square with «×», gold under the pointer.
 local function Cross(parent, onClick)
   local b = Kit.Widget:New(parent, "Button")
-  b:Size(20, 20)
+  b:Size(22, 22)
+  Kit.Gradient(b.frame, "VERTICAL"):Set(C.button, 1, C.buttonTop, 1)
   local border = Kit.Border(b.frame, C.closeEdge)
   local x = Kit.Text(b.frame, 16, C.dim)
   x:SetPoint("CENTER", 0, 1)
@@ -31,9 +32,9 @@ function Header:Init(parent, on)
   Kit.Widget.Init(self, parent)
   local f = self.frame
   f:SetHeight(S.HEADER)
-  Kit.Fill(f, C.header)
+  Kit.Gradient(f, "VERTICAL"):Set(C.header, 1, C.headerTop, 1)
   Kit.EdgeLine(f, "BOTTOM", C.headerLine)
-  self.title = Kit.Text(f, 14, C.title)
+  self.title = Kit.Text(f, 17, C.picked)
   self.title:SetText(T.NAME)
   self.close = Cross(f, function() on.onClose() end)
   self.pipette = Kit.Button:New(f, { text = T.SET_PIPETTE, onClick = function() on.onPipette() end })
@@ -44,10 +45,10 @@ end
 
 function Header:SetNarrow(narrow)
   local f = self.frame
-  local pad, gap = narrow and 5 or 6, narrow and 6 or 8
+  local pad, gap = narrow and 5 or 8, narrow and 6 or 8
   self.title:SetShown(not narrow)
   self.title:ClearAllPoints()
-  self.title:SetPoint("LEFT", f, "LEFT", 10, 0)
+  self.title:SetPoint("LEFT", f, "LEFT", 14, 0)
   self.close:ClearPoints():Point("RIGHT", f, "RIGHT", -pad, 0)
   self.pipette:ClearPoints():Point("RIGHT", self.close.frame, "LEFT", -gap, 0)
   self.search:ClearPoints()

@@ -31,7 +31,7 @@ function Window:Init()
   f:SetMovable(true)
   f:SetClampedToScreen(true)
   if UISpecialFrames then table.insert(UISpecialFrames, NAME) end
-  Kit.Fill(f, C.bg)
+  Kit.Gradient(f, "VERTICAL"):Set(C.bgDeep, 1, C.bg, 1)
   Kit.Border(f, C.edge)
 
   self.header = Setup.Header:New(f, {
