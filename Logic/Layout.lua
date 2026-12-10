@@ -486,10 +486,11 @@ local function Stack(lay)
   if each then
     at = { at = "each" }
   elseif n > 0 then
-    -- folded, the row of «Pinned» holds the number of its items and the arrow (W:Draw), nothing else
-    local strip = lay.pinsOn and not lay.pinsFolded and not (lay.pinsMayHide and lay.pinsHeld == 0)
+    -- folded, the row of «Pinned» keeps the block: its first column holds the number of its items and the
+    -- arrow (W:Draw), the way the «+» does when it is open
+    local strip = lay.pinsOn and not (lay.pinsMayHide and lay.pinsHeld == 0)
     if inline and strip and top == pinsTop then
-      local m = #lay.pins - (lay.pinRows - 1) * g.pinCols
+      local m = lay.pinsFolded and 1 or #lay.pins - (lay.pinRows - 1) * g.pinCols
       local col = FitCol(g, m * g.step - L.GAP, 0, g.pinCols, n, right)
       if col then at = { at = "pins", col = col } end
     end

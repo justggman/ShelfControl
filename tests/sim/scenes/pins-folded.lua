@@ -1,4 +1,4 @@
--- «Pinned» folded, «Sections»: its name, the number of its items and the arrow; the row holds nothing else.
+-- «Pinned» folded, «Sections»: its name, the number of its items and the arrow; the free slots stay at the right of its row.
 local ns = SC_KIT.NS()
 ns.SetLanguage("ruRU")
 ShelfControlDB.settings.view = "headers"
