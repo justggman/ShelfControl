@@ -288,3 +288,23 @@ test("an item saved in an equipment set is in «Sets»; with that group off it i
   assertEquals("sets", saved)
   assertEquals("gear", off)
 end)
+
+-- He asked for it: each equipment set is a heap of its own in «Sets», named after the set; an item saved in
+-- two sets goes with the first of them by name.
+test("each equipment set is a heap of its own; an item in two sets goes with the first by name", function()
+  local pole, belt = SC_SIM_BAGDATA.items[6256], SC_SIM_BAGDATA.items[9801]
+  pole.set, belt.set = "Рыбалка", "Танк, ДД"
+  local bag = K.Reset()
+  local heapOf = {}
+  for _, h in pairs(K.Holders(bag)) do
+    local c = h.cell
+    if c.itemID == 6256 or c.itemID == 9801 then heapOf[c.itemID] = c.block end
+  end
+  pole.set, belt.set = nil, nil
+  K.Reset()
+  assertEquals("sets", heapOf[6256].group)
+  assertEquals("sets", heapOf[9801].group)
+  assertEquals("Рыбалка", heapOf[6256].part)
+  assertEquals("ДД", heapOf[9801].part)
+  assertEquals(true, heapOf[6256] ~= heapOf[9801])
+end)

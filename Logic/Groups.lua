@@ -37,7 +37,7 @@ G.SECTION_OF = {
   auction = "sell", vendor = "sell",
   tools = "other", camp = "other", chests = "other", sets = "other", gear = "other", bags = "other", misc = "other",
 }
-G.VENDOR, G.AUCTION, G.QUEST, G.TOOLS, G.MISC = "vendor", "auction", "quest", "tools", "misc"
+G.VENDOR, G.AUCTION, G.QUEST, G.TOOLS, G.MISC, G.SETS = "vendor", "auction", "quest", "tools", "misc", "sets"
 -- «Pinned», the strip on top of a window, is a group too: it has a name, words, conditions and types like
 -- any other, and the items the player pinned by hand (per character and window, Logic\Store.lua). It
 -- stands in no section and is not in the list of groups (G.AllGroups): the windows draw it as their strip.

@@ -198,7 +198,9 @@ function L.Build(units, ctx)
   if ctx.hideEmptyPins and #held == 0 then lay.pinsOn = false end
 
   -- Small groups: everything that is not pinned.
-  local by = {}
+  -- «Sets» holds a heap of its own for each equipment set (u.set: the set's name), sorted by name, then
+  -- one for the items of sets the game gave no name of.
+  local by, setHeaps = {}, {}
   local function Add(group, entry)
     by[group] = by[group] or {}
     table.insert(by[group], entry)
@@ -207,10 +209,21 @@ function L.Build(units, ctx)
     local group = u.group or G.MISC
     if group == G.PINNED and not lay.pinsOn then group = u.offPin or G.MISC end
     if not pinIndex[u.itemID] and group ~= G.PINNED then
-      Add(group, { stack = u, name = u.name, ilvl = u.ilvl, itemID = u.itemID, count = Count(u), order = u.order })
+      local entry = { stack = u, name = u.name, ilvl = u.ilvl, itemID = u.itemID, count = Count(u), order = u.order }
+      if group == G.SETS and type(u.set) == "string" then
+        if not setHeaps[u.set] then
+          setHeaps[u.set] = {}
+          table.insert(setHeaps, u.set)
+        end
+        table.insert(setHeaps[u.set], entry)
+      else
+        Add(group, entry)
+      end
     end
   end
   for _, list in pairs(by) do table.sort(list, G.Less) end
+  for _, name in ipairs(setHeaps) do table.sort(setHeaps[name], G.Less) end
+  table.sort(setHeaps)
 
   local groupOrder = G.Order(ctx.groupOrder, G.AllGroups())
   local sectionOrder = G.Order(ctx.sectionOrder, G.AllSections())
@@ -221,18 +234,22 @@ function L.Build(units, ctx)
   end
 
   for _, sid in ipairs(sectionOrder) do
-    local groups, total = {}, 0
+    local groups, heaps, total = {}, {}, 0
     for _, gid in ipairs(groupOrder) do
       if G.SectionOf(gid) == sid then
         if G.IsOn(gid) then total = total + 1 end
         local always = not ctx.onlyHeld and G.IsAlways(gid)
-        if by[gid] or always then table.insert(groups, gid) end
+        if gid == G.SETS then
+          for _, name in ipairs(setHeaps) do table.insert(heaps, { gid = gid, part = name, entries = setHeaps[name] }) end
+        end
+        if by[gid] or always then table.insert(heaps, { gid = gid, entries = by[gid] or {} }) end
+        if heaps[#heaps] and heaps[#heaps].gid == gid then table.insert(groups, gid) end
       end
     end
     if #groups > 0 then
       -- a section that can hold one group only: its header names it, the group needs no label
       local single = total <= 1
-      local labelled = shelves and (q.names == "always" or (q.names == "need" and #groups > 1))
+      local labelled = shelves and (q.names == "always" or (q.names == "need" and #heaps > 1))
       -- room: while the key is held the rows of an unlabelled shelf open, so each tag stands above its cells
       local roomGap = (lay.roomable and not labelled) and math.max(rowGap, q.tagH + 2) or rowGap
       -- The body is laid out from its own top, also when the section is collapsed: L.Reflow puts it into
@@ -241,10 +258,11 @@ function L.Build(units, ctx)
                     roomD = roomGap - rowGap, bodyY = 0 }
       local rowX, ry, row, rowH, prev = nil, 0, 0, 0, nil
       local ownRows = ctx.sectionRows ~= nil and ctx.sectionRows[sid] == true
-      for _, gid in ipairs(groups) do
-        local entries = by[gid] or {}
+      for _, heap in ipairs(heaps) do
+        local gid, part, entries = heap.gid, heap.part, heap.entries
         local label
-        if shelves then label = labelled and G.GroupName(gid) or nil
+        if shelves then label = labelled and (part or G.GroupName(gid)) or nil
+        elseif part then label = part
         elseif not single or G.IsCustom(gid) then label = G.GroupName(gid) end
         -- a folded group is its label alone; its cells exist (new items still find their places) but are not drawn
         local folded = not shelves and label ~= nil and ctx.folded ~= nil and ctx.folded[gid] == true
@@ -268,7 +286,7 @@ function L.Build(units, ctx)
         local labelH = label and q.labelH or 0
         local rows = folded and 1 or math.ceil(n / k)
         local bh = folded and labelH or (labelH + rows * g.step - L.GAP)
-        local blk = { group = gid, section = sec, label = label, folded = folded, x = rowX, ry = ry, row = row,
+        local blk = { group = gid, part = part, section = sec, label = label, folded = folded, x = rowX, ry = ry, row = row,
                       w = bw, h0 = bh, h = bh, cols = k, rows = rows, labelH = labelH, rects = {} }
         for i = 0, rows - 1 do
           blk.rects[#blk.rects + 1] = { x = rowX, ry = ry + labelH + i * g.step, row = row + i, h = g.cell,

@@ -160,10 +160,8 @@ function Scan.Read(bags)
           quest = qi and (qi.isQuestItem or (qi.questID ~= nil)) or false
           start = qi and qi.questID ~= nil and not qi.isActive or false   -- it starts a quest not taken yet
         end
-        -- Is this very slot's item saved in an equipment set? Asked per slot: C_EquipmentSet.GetItemLocations
-        -- crashes WoW Forever for some sets and is never called.
-        local set = C_Container.GetContainerItemEquipmentSetInfo
-                    and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) or false
+        -- the set this slot's item is saved in: false, its name, or true (Game\EquipSets.lua)
+        local set = ns.EquipSets.Of(bag, slot, info.itemID)
         table.insert(stacks, {
           key = bag .. ":" .. slot, bag = bag, slot = slot, order = order,
           itemID = info.itemID, count = info.stackCount or 1, icon = info.iconFileID, link = info.hyperlink,

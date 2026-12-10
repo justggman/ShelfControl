@@ -20,6 +20,7 @@ Data\ItemTypes.lua
 Logic\Groups.lua
 Logic\Layout.lua
 Logic\Store.lua
+Game\EquipSets.lua
 Game\Scan.lua
 Game\Snapshot.lua
 UI\Style.lua

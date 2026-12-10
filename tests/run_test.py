@@ -17,7 +17,7 @@ FIX = Path(__file__).resolve().parent / "fixtures"
 # The files that hold rules and call the game only from functions the checks do not use.
 PURE = [r"Locales\enUS.lua", r"Locales\ruRU.lua", r"Locales\Locales.lua", r"Core\Core.lua", r"Core\DB.lua",
         r"Data\ProfessionReagents.lua", r"Data\ItemUses.lua", r"Data\ItemTypes.lua", r"Logic\Groups.lua", r"Logic\Layout.lua",
-        r"Logic\Store.lua", r"Game\Scan.lua", r"Settings\Kit\Class.lua", r"Settings\Dock.lua", r"Settings\Tabs.lua",
+        r"Logic\Store.lua", r"Game\EquipSets.lua", r"Game\Scan.lua", r"Settings\Kit\Class.lua", r"Settings\Dock.lua", r"Settings\Tabs.lua",
         r"Settings\Catalog.lua", r"Settings\Changes.lua"]
 failures = []
 
