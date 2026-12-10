@@ -34,6 +34,27 @@ local function Items(win)
 end
 local function Text(fs) return fs and fs:GetText() or "" end
 
+-- A window's rectangle on screen (screen units) and whether two windows cover each other.
+local function Box(f)
+  local s = f:GetScale()
+  return { l = f:GetLeft() * s, t = f:GetTop() * s, r = f:GetRight() * s, b = f:GetBottom() * s }
+end
+local function Covers(a, b)
+  local x, y = Box(a), Box(b)
+  return x.l < y.r - 0.5 and y.l < x.r - 0.5 and x.b < y.t - 0.5 and y.b < x.t - 0.5
+end
+-- Where the live bag stands when nothing is saved (Features\Bag.lua): the live bank kept there.
+local BAG_PLACE = { point = "BOTTOMRIGHT", x = -80, y = 110 }
+
+-- The add-on's own errors written to the chat (ns.Safe) since the n-th line.
+local function ChatErrors(n)
+  local head, out = T.CHAT_ERROR:match("^(.-)%%s"), {}
+  for i = n + 1, #SC_SIM.chat do
+    if SC_SIM.chat[i]:find(head, 1, true) then out[#out + 1] = SC_SIM.chat[i] end
+  end
+  return table.concat(out, " | ")
+end
+
 -- A stand-in of the game's menu description: what Alts.FillMenu puts into it.
 local function Recorder()
   local function Node(text)
@@ -78,14 +99,15 @@ test("the bank is written at the banker and kept when he is gone", function()
 end)
 
 ---------------------------------------------------------------- another character's bags
-test("another character's bags: a muted window of its own, not live, the live bag closed", function()
+test("another character's bags: a muted window of its own beside the live bag, which stays open", function()
   Start()
   Jaina()
   Alts.Show(ALT, "bags")
   K.Run(0.1)
   local win = (Alts.Windows())
   assertTrue(Shown(win.frame))
-  assertFalse(Shown(ShelfControlBag))
+  assertTrue(Shown(ShelfControlBag))
+  assertFalse(Covers(win.frame, ShelfControlBag))
   local f = win.frame
   assertTrue(Text(f.title):find("Jaina", 1, true) ~= nil)
   assertTrue(Text(f.title):find(T.F("ALT_BAG_TITLE", ""), 1, true) ~= nil)
@@ -96,7 +118,7 @@ test("another character's bags: a muted window of its own, not live, the live ba
   local buttons = Items(win)
   assertTrue(#buttons > 0)
   for _, b in ipairs(buttons) do
-    if b:IsVisible() and b.icon then assertTrue(math.abs(b.icon:GetAlpha() - 0.6) < 0.01) end
+    if b:IsVisible() and b.icon then assertTrue(math.abs(b.icon:GetAlpha() - ns.SNAPSHOT_ALPHA) < 0.01) end
   end
   -- nothing to put things into: no «+», no swap cell, no spare
   local bad = {}
@@ -114,28 +136,146 @@ test("another character's bags: a muted window of its own, not live, the live ba
   assertFalse(win:PinsOn())
 end)
 
-test("the live bag takes the place of another character's bags", function()
+test("a snapshot never lies on the live bag: kept where the bag stands, it moves off when the bag opens", function()
   Start()
+  ns.db.pos.bank = BAG_PLACE          -- the live bank kept where the bag stands
   Jaina()
+  K.CloseBag()
   Alts.Show(ALT, "bags")
   K.Run(0.1)
   local win = (Alts.Windows())
   K.OpenBag()
   K.Run(0.1)
   assertTrue(Shown(ShelfControlBag))
-  assertFalse(Shown(win.frame))
+  assertTrue(Shown(win.frame))
+  assertFalse(Covers(win.frame, ShelfControlBag))
+  -- opened with the bag already there, the same
+  win:Close()
+  Alts.Show(ALT, "bags")
+  K.Run(0.1)
+  assertFalse(Covers(win.frame, ShelfControlBag))
 end)
 
-test("another character's bags open in a fight", function()
+test("with the live bank open, a snapshot of a bank stands left of it", function()
+  Start()
+  ns.db.pos.bank = { point = "TOPRIGHT", x = -500, y = -60 }
+  Jaina()
+  A_Admin.FireEvent("BANKFRAME_OPENED")
+  K.Run(0.1)
+  Alts.Show(ALT, "bank")
+  K.Run(0.1)
+  local _, bank = Alts.Windows()
+  assertTrue(Shown(ns.bank.frame))
+  assertTrue(Shown(bank.frame))
+  assertFalse(Covers(bank.frame, ns.bank.frame))
+  assertFalse(Covers(bank.frame, ShelfControlBag))
+  assertTrue(Box(bank.frame).r <= Box(ns.bank.frame).l + 0.5)
+end)
+
+test("one snapshot at a time: the one asked for takes the place of the one shown", function()
   Start()
   Jaina()
+  K.AltBrann()
+  Alts.Show(ALT, "bags")
+  K.Run(0.1)
+  local bags = (Alts.Windows())
+  Alts.Show(ALT, "bank")
+  K.Run(0.1)
+  local _, bank = Alts.Windows()
+  assertFalse(Shown(bags.frame))
+  assertTrue(Shown(bank.frame))
+  Alts.Show(K.BRANN, "bank")            -- his bank never seen
+  K.Run(0.1)
+  local _, _, unseen = Alts.Windows()
+  assertFalse(Shown(bank.frame))
+  assertTrue(Shown(unseen))
+  assertFalse(Covers(unseen, ShelfControlBag))
+  Alts.Show(ALT, "bags")
+  K.Run(0.1)
+  assertFalse(Shown(unseen))
+  assertTrue(Shown(bags.frame))
+end)
+
+test("where a snapshot goes: the live bank's place, else beside the live windows", function()
+  local bag = { l = 700, t = 300, r = 980, b = 50 }
+  local l, t = Alts.PlaceOf(300, 200, 1000, 700, bag, nil, { point = "TOPLEFT", x = 40, y = -100 })
+  assertEquals("40 600", l .. " " .. t)
+  -- the bank's place is on the bag: left of the bag
+  l, t = Alts.PlaceOf(300, 200, 1000, 700, bag, nil, { point = "BOTTOMRIGHT", x = -20, y = 50 })
+  assertEquals("392 300", l .. " " .. t)
+  -- the live bank open: left of it
+  l, t = Alts.PlaceOf(300, 200, 1000, 700, bag, { l = 400, t = 650, r = 690, b = 300 }, { point = "TOPLEFT", x = 400, y = -50 })
+  assertEquals("92 650", l .. " " .. t)
+end)
+
+test("asked in a fight, another character's bags open when it ends (cells are made out of combat)", function()
+  Start()
+  Jaina()
+  local win = (Alts.Windows())
   A_Admin.SetInCombat(true)
   Alts.Show(ALT, "bags")
   K.Run(0.1)
-  local win = (Alts.Windows())
+  assertFalse(win ~= nil and Shown(win.frame))
+  A_Admin.SetInCombat(false)
+  A_Admin.FireEvent("PLAYER_REGEN_ENABLED")
+  K.Run(0.1)
+  win = (Alts.Windows())
   assertTrue(Shown(win.frame))
   assertTrue(#Items(win) > 0)
-  A_Admin.SetInCombat(false)
+end)
+
+test("the cells of a snapshot are made of what the game has: bags, keys and bank filled, no error", function()
+  -- the stand fails a template the game lacks, as the game does
+  local ok, err = pcall(CreateFrame, "Button", nil, UIParent, "ItemButtonTemplate")
+  assertFalse(ok)
+  assertTrue(tostring(err):find("Couldn't find inherited node", 1, true) ~= nil)
+  Start()
+  Jaina()
+  local n = #SC_SIM.chat
+  Alts.Show(ALT, "bags")
+  K.Run(0.1)
+  local win = (Alts.Windows())
+  assertTrue(#Items(win) > 0)
+  if win.keysButton then
+    win.keysButton:Click()
+    K.Run(0.1)
+    local _, _, _, keys = Alts.Windows()
+    assertTrue(Shown(keys))
+    local shown = 0
+    for _, h in ipairs(keys.buttons) do
+      if h:IsVisible() and h.button:IsVisible() then
+        shown = shown + 1
+        assertTrue(math.abs(h.button.icon:GetAlpha() - ns.SNAPSHOT_ALPHA) < 0.01)
+      end
+    end
+    assertEquals(#Snap.Read(ALT, "keys"), shown)
+    -- a key says what it is (its own link, not a slot of the live bag)
+    local first = keys.buttons[1] and keys.buttons[1].button
+    if first and first:IsVisible() then
+      first:GetScript("OnEnter")(first)
+      assertTrue(GameTooltip:IsShown())
+      assertEquals(first, GameTooltip:GetOwner())
+      first:UpdateTooltip()
+      assertTrue(GameTooltip:IsShown())
+      first:GetScript("OnLeave")(first)
+    end
+  end
+  Alts.Show(ALT, "bank")
+  K.Run(0.1)
+  local _, bank = Alts.Windows()
+  assertTrue(#Items(bank) > 0)
+  assertEquals("", ChatErrors(n))
+end)
+
+test("a bank written with no tab in it is a bank never seen", function()
+  Start()
+  local c = Jaina()
+  c.bank = {}
+  Alts.Show(ALT, "bank")
+  K.Run(0.1)
+  local _, bank, unseen = Alts.Windows()
+  assertFalse(bank ~= nil and Shown(bank.frame))
+  assertTrue(Shown(unseen))
 end)
 
 test("an item of another character: no menu and nothing moved on a click, a link with Shift", function()

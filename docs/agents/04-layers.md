@@ -60,7 +60,8 @@ mode are a description too: `Settings\LiveParts.lua` lists rows and draws nothin
   group's «+» becomes under the key) while the bank is open moves a group between bags
   and bank (one stack per tick; what cannot go is skipped and told in one chat line).
   `Alts.lua` — the characters' menu on the portrait, the windows of a snapshot (another character's
-  bags and bank, this one's bank away from the banker: `W.New` with `snapshot`, cells that only show),
+  bags and bank, this one's bank away from the banker: `W.New` with `snapshot`, cells that only show,
+  one at a time, put beside the live windows by `Alts.Place`, never dragged),
   the counts per character in an item's tooltip and the gold list under the key, «Forget character».
 - `Settings\Actions.lua` — every function that changes a setting or a list of the player and tells the
   open windows. `Live*.lua` — the settings mode on the bag itself (the panel, its parts, the outlines over
