@@ -357,7 +357,7 @@ function W:Draw()
           cap = blk.y - above - 1
         end
         local rise = lay.room and math.min(q.tagH + 1, cap) or math.min(q.tagH, cap)
-        local name = G.GroupName(blk.group)
+        local name = blk.part or G.GroupName(blk.group)
         local need = math.ceil(self:Measure(name)) + 8 + (badged[blk.group] and BADGE_W or 0)
         tags[#tags + 1] = { blk = blk, name = name, x = blk.x, top = blk.y - rise, need = need }
       end
@@ -541,7 +541,7 @@ end
 function W:Matches(st, group)
   if self.query == "" then return true end
   if not st then return false end
-  local hay = ns.Lower(table.concat({ st.name or "", st.typeName or "", st.subName or "",
+  local hay = ns.Lower(table.concat({ st.name or "", st.typeName or "", st.subName or "", type(st.set) == "string" and st.set or "",
                                       group and G.GroupName(group) or "", group and G.SectionName(G.SectionOf(group)) or "" }, " "))
   return hay:find(self.query, 1, true) ~= nil
 end
@@ -641,14 +641,14 @@ function W:Paint()
   self:PaintSpare()
   -- headers and folded labels: how many items they hold now, and whether the search finds any of them
   local searching = self.query ~= ""
-  local nGroup, nSection, hitGroup, hitSection = {}, {}, {}, {}
+  local nBlock, nSection, hitBlock, hitSection = {}, {}, {}, {}
   for _, cell in ipairs(self.lay.cells) do
     if cell.state == "item" then
       local sec = cell.block.section
-      nGroup[cell.group] = (nGroup[cell.group] or 0) + 1
+      nBlock[cell.block] = (nBlock[cell.block] or 0) + 1
       nSection[sec] = (nSection[sec] or 0) + 1
       if searching and cell.stack and self:Matches(self.byKey[cell.stack.key], cell.group) then
-        hitGroup[cell.group], hitSection[sec] = true, true
+        hitBlock[cell.block], hitSection[sec] = true, true
       end
     end
   end
@@ -663,9 +663,9 @@ function W:Paint()
   for _, b in ipairs(self.labels) do
     local blk = b:IsShown() and b.block
     if blk and blk.folded then
-      b.text:SetText(blk.label .. " (" .. (nGroup[blk.group] or 0) .. ")")
+      b.text:SetText(blk.label .. " (" .. (nBlock[blk] or 0) .. ")")
       if not (self.orderDrag and self.orderDrag.frame == b) then
-        b:SetAlpha((not searching or hitGroup[blk.group]) and 1 or 0.35)
+        b:SetAlpha((not searching or hitBlock[blk]) and 1 or 0.35)
       end
     end
   end

@@ -37,7 +37,7 @@ G.SECTION_OF = {
   auction = "sell", vendor = "sell",
   tools = "other", camp = "other", chests = "other", sets = "other", gear = "other", bags = "other", misc = "other",
 }
-G.VENDOR, G.AUCTION, G.QUEST, G.TOOLS, G.MISC = "vendor", "auction", "quest", "tools", "misc"
+G.VENDOR, G.AUCTION, G.QUEST, G.TOOLS, G.MISC, G.SETS = "vendor", "auction", "quest", "tools", "misc", "sets"
 -- A group that is switched off shows its items in a broader one. Every chain ends in «Miscellaneous»,
 -- the one group that is never off: nothing ever disappears from the bag.
 G.FALLBACK = {
