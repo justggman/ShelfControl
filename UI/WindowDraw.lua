@@ -167,7 +167,7 @@ function W:Draw()
     self.pinLabel:SetShown(not shelves)
     self.pinFold:SetShown(not shelves)
     local folded = lay.pinsFolded
-    self.pinCount:SetText(folded and ("(" .. lay.pinsHeld .. ")") or "")
+    self.pinCount:SetText(folded and lay.pinsFoldText or "")
     self.pinCount:SetShown(folded)
     self.pinArrow:SetShown(folded)
     self.pinLine:SetShown(lay.pinLine)

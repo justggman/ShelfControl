@@ -21,6 +21,7 @@ L.LABEL_H = 18        -- small group label above its cells (the «normal» densi
 L.HEADER_H = 20       -- section header of the «full» style
 L.LABEL_PAD = 2       -- a label ends this far before the edge of its group
 L.PIN_LABEL_W = 78    -- «Pinned» label left of the strip
+L.PIN_ARROW_W = 13    -- the arrow after the number of a folded «Pinned», with its gap
 L.FOLD_W = 14         -- the arrow after the label of a folded group
 L.SLIM_H = 22         -- «Shelves»: a collapsed shelf that keeps its place as a slim bar
 
@@ -337,6 +338,13 @@ function L.Build(units, ctx)
   lay.emptyCorner, lay.emptyInline, lay.pinsMayHide = ctx.emptyCorner or "TOPRIGHT", ctx.emptyInline ~= false, ctx.pinsMayHide
   -- the label of «Empty» when it joins a row of labelled groups
   lay.emptyLabelW = math.ceil(ctx.measure and ctx.measure(ctx.emptyName or "Empty") or 0) + L.LABEL_PAD
+  -- folded «Pinned»: what its row says before the free slots (W:Draw); «Sections» has its name on the label
+  -- already, «Shelves» says it here, like a collapsed shelf
+  if lay.pinsFolded then
+    local count = "(" .. lay.pinsHeld .. ")"
+    lay.pinsFoldText = shelves and (G.GroupName(G.PINNED) .. " " .. count) or count
+    lay.pinsFoldW = math.ceil(ctx.measure and ctx.measure(lay.pinsFoldText) or 0) + L.PIN_ARROW_W
+  end
   L.Reflow(lay, ctx.collapsed)
   return lay
 end
@@ -490,7 +498,8 @@ local function Stack(lay)
     -- arrow (W:Draw), the way the «+» does when it is open
     local strip = lay.pinsOn and not (lay.pinsMayHide and lay.pinsHeld == 0)
     if inline and strip and top == pinsTop then
-      local m = lay.pinsFolded and 1 or #lay.pins - (lay.pinRows - 1) * g.pinCols
+      local m = lay.pinsFolded and math.max(1, math.ceil((lay.pinsFoldW + L.GAP) / g.step - 1e-6))
+        or #lay.pins - (lay.pinRows - 1) * g.pinCols
       local col = FitCol(g, m * g.step - L.GAP, 0, g.pinCols, n, right)
       if col then at = { at = "pins", col = col } end
     end
