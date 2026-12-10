@@ -16,7 +16,7 @@ end
 
 function Cells:Build()
   self:Set("cell")
-  self:Fold({ "countSize" })
+  self:Set("countSize")
 
   self:Head("SET_SAME_ITEMS")
   self:Set("merge", 4, { noName = true })

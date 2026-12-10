@@ -200,7 +200,7 @@ Add({ key = "shelfCollapsed", tab = "view", kind = "drop", name = "OPT_COLLAPSED
 
 ---------------------------------------------------------------- «Ячейки»
 Add({ key = "cell", tab = "cells", kind = "slider", name = "OPT_CELL", unit = "px", part = "cells" })
-Add({ key = "countSize", tab = "cells", kind = "slider", name = "SET_COUNT_SIZE", part = "cells", fold = true })
+Add({ key = "countSize", tab = "cells", kind = "slider", name = "SET_COUNT_SIZE", part = "cells" })
 
 -- While things are handed over the stacks lie apart whatever is chosen (Features\Stacks.lua).
 Add({ key = "merge", tab = "cells", kind = "tiles", name = "SET_SAME_ITEMS", part = "cells", choices = {
