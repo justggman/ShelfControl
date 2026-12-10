@@ -7,8 +7,8 @@
 -- (BattlepayItemTexture) is visible until hidden, and its slot is (bag = the parent's ID, slot = its own
 -- ID). The game's bag shows the button and hides the highlight itself; a window of our own has to do both.
 --
--- Combat: these buttons are created before a fight and are moved, bound to another slot, shown or hidden
--- only out of combat. What they show (icon, number, border) may change at any time.
+-- Combat: these buttons are created before a fight (one made in a fight could not use an item). Made ones
+-- are moved, bound to another slot, shown or hidden at any time, in a fight too, as in every bag add-on.
 local _, ns = ...
 local St = ns.Style
 
@@ -53,7 +53,7 @@ end
 -- another character's bags, the bank away from the banker): the game's template, since the game has no
 -- other item button (it has no "ItemButtonTemplate"), with its own handlers taken off, so that a click
 -- uses, picks up or sells nothing. The window sets the few it needs (tooltip, a link into the chat).
--- Made, moved and shown only out of combat, as the other cells.
+-- It uses no item, so it may be made, moved and shown at any time.
 local DISPLAY_OFF = { "OnClick", "PreClick", "PostClick", "OnDragStart", "OnDragStop", "OnReceiveDrag",
   "OnEnter", "OnLeave", "OnUpdate", "OnEvent", "OnShow", "OnHide", "OnMouseDown", "OnMouseUp" }
 function ns.DisplayItemButton(holder)

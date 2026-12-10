@@ -60,14 +60,13 @@ function List:Build()
       Closed()[entry.id] = not Closed()[entry.id] or nil
       Setup.Refresh()
     end })
-  self.more = Rows.Action:New(body, { text = T.OPT_SECTION_ADD, onClick = function() self:NewSection() end,
-    why = function() return Setup.Combat.On() and "SET_WHY_COMBAT" or nil end })
+  self.more = Rows.Action:New(body, { text = T.OPT_SECTION_ADD, onClick = function() self:NewSection() end })
 end
 
 function List:Phrase() return T.SET_GROUPS_PHRASE end
 
 function List:Action()
-  return { text = T.OPT_GROUP_ADD, pale = Setup.Combat.On(), onClick = function() self:NewGroup() end }
+  return { text = T.OPT_GROUP_ADD, onClick = function() self:NewGroup() end }
 end
 
 -- A new group is made at once, with a name nobody typed, and its page opens with the name selected: on

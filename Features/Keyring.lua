@@ -20,7 +20,8 @@ function ns.KeyringShownSlots()
   return math.min(math.ceil(last / KEY_COLS) * KEY_COLS, total)
 end
 
--- Places the key slots (out of combat, like every item button of the bag).
+-- Places the key slots. Their buttons are made out of combat only (WarmKeyring), like every item button
+-- of the bag: in a fight the ones already made are placed, and the rest when it ends.
 local function Layout(f)
   local KEY = Scan.KEYRING
   local cell, countSize = ns.Opt("cell"), ns.Opt("countSize")
@@ -28,6 +29,7 @@ local function Layout(f)
   local n = ns.KeyringShownSlots()
   for i = 1, n do
     local h = f.holders[i]
+    if not h and InCombatLockdown() then n = i - 1; ns.AfterCombat("keys", ns.RefreshKeyring); break end
     if not h then
       h = CreateFrame("Frame", nil, f)
       h:SetID(KEY)
@@ -60,11 +62,11 @@ local function Paint(f)
   end
 end
 
--- The keys or a setting changed: the slots are placed again (after a fight, if one is on) and painted.
+-- The keys or a setting changed: the slots are placed again and painted.
 function ns.RefreshKeyring()
   local f = keyring
   if not f then return end
-  if InCombatLockdown() then ns.AfterCombat("keys", ns.RefreshKeyring) else Layout(f) end
+  Layout(f)
   Paint(f)
 end
 

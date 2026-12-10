@@ -14,7 +14,6 @@ end
 
 function W:StartMove()
   if ns.IsLocked(self.placeKey) or self:CursorItem() then return end
-  if InCombatLockdown() then ns.Fail(T.ST_COMBAT_MOVE); return end
   self.moving = true
   self.frame:StartMoving()
 end
@@ -23,7 +22,7 @@ function W:StopMove()
   if not self.moving then return end
   self.moving = nil
   self.frame:StopMovingOrSizing()
-  ns.AfterCombat("position", function() self:SavePosition(true) end)
+  self:SavePosition(true)
 end
 
 -- The live bank's lock is the bag's while it shares the bag's settings (ns.SettingsOf), so every window
@@ -110,5 +109,5 @@ function W:Reanchor(reset)
   if reset then ns.db.pos[self.placeKey] = nil end
   self:RestorePosition()
   if self:Opt("anchor") == "auto" and reset then self.reanchor = nil; return end
-  if self:IsShown() and not InCombatLockdown() then self:SavePosition() else self.reanchor = true end
+  if self:IsShown() then self:SavePosition() else self.reanchor = true end
 end

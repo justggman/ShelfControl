@@ -43,7 +43,6 @@ function ns.OnSettingChanged(key)
     for _, w in ipairs(ns.AllWindows()) do w:Reanchor() end
   end
   ApplyToWindows()
-  if InCombatLockdown() then ns.AfterCombat("settings", ApplyToWindows) end
 end
 
 ---------------------------------------------------------------- groups: visibility and order
@@ -124,7 +123,7 @@ end
 -- Moves id to the place of «to» in the saved order (after it when moving down, before it when moving
 -- up): a section header or a group label dragged onto another one in a window.
 function ns.MoveInOrder(kind, id, to)
-  if InCombatLockdown() or id == to then return false end
+  if id == to then return false end
   local key = kind == "section" and "sectionOrder" or "groupOrder"
   local order = G.Order(ns.db.settings[key], kind == "section" and G.AllSections() or G.AllGroups())
   local from, at
@@ -569,7 +568,7 @@ end
 function ns.SetCollapsed(win, section, collapsed)
   ns.Collapsed(win)[section] = collapsed and true or nil
   for _, w in ipairs(ns.AllWindows()) do
-    if w:IsShown() and not InCombatLockdown() then w:Reflow() end
+    if w:IsShown() then w:Reflow() end
   end
 end
 

@@ -190,7 +190,6 @@ end
 
 ---------------------------------------------------------------- dragging a row
 function List:DragStart(row)
-  if Setup.Combat.On() then return end
   self.drag, self.onto = row, nil
   row.frame:SetAlpha(0.5)
   Setup.Highlight.Clear()
