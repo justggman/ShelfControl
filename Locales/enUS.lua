@@ -68,6 +68,7 @@ ns.LOCALES.enUS = {
   BTN_BANK_BAGS = "Bank bags",
   BTN_SETTINGS = "Bag settings",
   FREE_NORMAL = "Ordinary bags",
+  PIN_UNPIN = "Unpin: it goes back to its shelf",
   FREE_SPECIAL = "Special bag",
   FREE_N = "Free slots: %d",
   STACKS = "Stacks: %d",

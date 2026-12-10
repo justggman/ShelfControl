@@ -65,6 +65,7 @@ ns.LOCALES.ruRU = {
   BTN_BANK_BAGS = "Сумки банка",
   BTN_SETTINGS = "Настроить сумку",
   FREE_NORMAL = "Обычные сумки",
+  PIN_UNPIN = "Открепить: вернётся на свою полку",
   FREE_SPECIAL = "Специальная сумка",
   FREE_N = "Свободно ячеек: %d",
   STACKS = "Стопок: %d",

@@ -768,7 +768,7 @@ end
 function W:PaintCell(c, d)
   local o = c.overlay
   c.bg:SetVertexColor(1, 1, 1)
-  c.text:Hide(); c.plus:Hide(); c.swap:Hide(); c.swap:SetAlpha(1)
+  c.text:Hide(); c.plus:Hide(); c.plus:SetText("+"); c.swap:Hide(); c.swap:SetAlpha(1)
   c.shade:Hide()
   c:SetAlpha(1)
   o.ghost:Hide(); o.ghostText:Hide(); o.dim:Hide()
@@ -782,8 +782,10 @@ function W:PaintCell(c, d)
       c.bg:SetVertexColor(St.BagColor(d.btype))
     end
     if self.query ~= "" then c:SetAlpha(0.45) end
-  elseif d.kind == "addpin" then
-    c.plus:Show(); c.plus:SetAlpha(0.45)
+  elseif d.kind == "addpin" then     -- «×» while an item pinned by hand is on the cursor (W:Unpinning)
+    local unpin = self:Unpinning()
+    c.plus:SetText(unpin and "×" or "+")
+    c.plus:Show(); c.plus:SetAlpha(unpin and 0.9 or 0.45)
     c.shade:Show()
   elseif d.kind == "reserve" then
     if self:MovesGroup(d) then

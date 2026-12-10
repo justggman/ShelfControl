@@ -5,10 +5,11 @@ local ns = K.NS()
 local G = ns.Groups
 
 local function Pin(bag, group)
-  local _, b, s = K.ItemOf(bag, group)
+  local _, b, s, id = K.ItemOf(bag, group)
   C_Container.PickupContainerItem(b, s)
   bag.pinsFrame:GetScript("OnReceiveDrag")(bag.pinsFrame)
   K.Run()
+  return b, s, id
 end
 
 local function PinnedCells(bag)
@@ -88,4 +89,38 @@ test("the settings of «Pinned» are on its page in «Группы», not on «�
   local row = ns.Setup.ShowSetting(ns.Setup.Catalog.Get("pinsAt"))
   assertNotNil(row)
   ns.Setup.Close()
+end)
+
+local function AddPin(bag)
+  for _, c in ipairs(bag.cells) do
+    if c:IsShown() and c.data and c.data.kind == "addpin" then return c end
+  end
+end
+
+test("with an item pinned by hand on the cursor the «+» of «Pinned» is «×» and a drop on it unpins the item", function()
+  local bag = K.Reset()
+  local b, s, id = Pin(bag, "potions")
+  assertEquals("+", AddPin(bag).plus:GetText())
+  C_Container.PickupContainerItem(b, s)
+  A_Admin.FireEvent("CURSOR_CHANGED")
+  local add = AddPin(bag)
+  assertEquals("×", add.plus:GetText())
+  add:GetScript("OnReceiveDrag")(add)
+  K.Run()
+  assertNil(GetCursorInfo())
+  assertNil(ns.Store.IndexOf(ns.Store.Pins(ns.cdb, "bag"), id))
+  assertEquals("potions", K.Holders(bag)[b .. ":" .. s].cell.group)
+  assertEquals("+", AddPin(bag).plus:GetText())
+end)
+
+test("with an item not pinned on the cursor the «+» stays «+» and pins it", function()
+  local bag = K.Reset()
+  local _, b, s, id = K.ItemOf(bag, "herbs")
+  C_Container.PickupContainerItem(b, s)
+  A_Admin.FireEvent("CURSOR_CHANGED")
+  local add = AddPin(bag)
+  assertEquals("+", add.plus:GetText())
+  add:GetScript("OnReceiveDrag")(add)
+  K.Run()
+  assertNotNil(ns.Store.IndexOf(ns.Store.Pins(ns.cdb, "bag"), id))
 end)

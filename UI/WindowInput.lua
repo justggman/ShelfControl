@@ -78,6 +78,11 @@ function W:CellTooltip(c)
   if GameTooltip:IsOwned(c) then GameTooltip:Hide() end
   if not d then return end
   if self:MovesGroup(d) then return GroupTooltip(self, c, d.group) end
+  if d.kind == "addpin" and self:Unpinning() then
+    GameTooltip:SetOwner(c, "ANCHOR_RIGHT")
+    GameTooltip:SetText(T.PIN_UNPIN, 1, 0.82, 0)
+    return GameTooltip:Show()
+  end
   if d.kind == "empty" and ns.ModDown() then
     local free = d.free
     for _, e in ipairs(self.empties or {}) do if e.kind == d.emptyKind then free = e.free end end
@@ -148,15 +153,32 @@ ns.On("MODIFIER_STATE_CHANGED", function()
 end)
 
 -- The bank's empty «Pinned» strip stands while an item is on the cursor (W:HidesEmptyPins). Nothing is sorted
--- again: the sections only move down or up by the strip.
+-- again: the sections only move down or up by the strip. The «+» of the strip turns to «×» while an item
+-- pinned by hand is on the cursor (W:Unpinning).
 function W:CursorChanged()
   local lay = self.lay
-  if not lay or not self:PinsMayHide() or not self:PinsOn() then return end
-  local on = not (self:HidesEmptyPins() and lay.pinsHeld == 0)
-  if on == lay.pinsOn then return end
-  lay.pinsOn = on
-  L.Reflow(lay, self:Collapsed())
-  self:Draw()
+  if not lay or not self:PinsOn() then return end
+  if self:PinsMayHide() then
+    local on = not (self:HidesEmptyPins() and lay.pinsHeld == 0)
+    if on ~= lay.pinsOn then
+      lay.pinsOn = on
+      L.Reflow(lay, self:Collapsed())
+      return self:Draw()
+    end
+  end
+  for _, c in ipairs(self.cells) do
+    if c:IsShown() and c.data and c.data.kind == "addpin" then
+      self:PaintCell(c, c.data)
+      if self.over and self.over.frame == c then self:CellTooltip(c) end
+    end
+  end
+end
+
+-- The item on the cursor is pinned by hand: the «+» of «Pinned» unpins it (W:DropOnCell). An item that
+-- stands in the strip by the words, conditions or types of «Pinned» is not, and the «+» stays.
+function W:Unpinning()
+  local id = self:CursorItem()
+  return id ~= nil and self:IsPinned(id)
 end
 
 ns.On("CURSOR_CHANGED", function()
@@ -366,6 +388,7 @@ end
 function W:DropOnCell(c)
   local d = c.data
   if not d then return end
+  if d.kind == "addpin" and self:Unpinning() then return self:DropOnContent() end
   if d.kind == "addpin" or d.pinned then return self:DropOnPins() end
   if d.kind == "empty" then return self:DropOnEmpty(d) end
   local id = self:CursorItem()
