@@ -51,6 +51,8 @@ Live.Box = Box
 -- A zone: what lies under a point of the bag. { part (the page it opens), name (its tag), frames (what
 -- the outline goes round), strong (the one frame drawn brighter than the rest) }.
 local function SpecialCell(c) return c.data and c.data.btype ~= nil and ns.Opt("bagTint") end
+-- «Empty» may stand in the row of «Pinned» (Logic\Layout.lua, L.PlaceEmpties): it is still the free slots
+local function EmptyCell(c) return c.data and c.data.kind == "empty" end
 
 -- The frames a part covers on the bag now. sub: one bag type («special»), one group or section («groups»);
 -- «cells» is every item whatever the one that was clicked.
@@ -70,9 +72,10 @@ function Live.PartFrames(part, sub, win)
     for _, h in ipairs(win.pool) do if h.cell then Add(h) end end
   elseif part == "free" then
     for _, c in ipairs(win.cells) do
-      if c.data and c:GetParent() ~= win.pinsFrame and not SpecialCell(c) then Add(c) end
+      if c.data and (c:GetParent() ~= win.pinsFrame or EmptyCell(c)) and not SpecialCell(c) then Add(c) end
     end
     for _, l in ipairs(win.labels) do if not l.group and not l.tag then Add(l) end end
+    Add(win.emptyName)
   elseif part == "special" then
     for _, c in ipairs(win.cells) do
       if SpecialCell(c) and (sub == nil or c.data.btype == sub) then Add(c) end
@@ -180,8 +183,8 @@ function Live.ZoneAt(x, y, win)
   end
   for _, c in ipairs(win.cells) do
     if c:IsShown() and c.data and In(c, x, y) then
-      if c:GetParent() == win.pinsFrame then return Zone("pins") end
-      if inScroll then return Zone(SpecialCell(c) and "special" or "free") end
+      if c:GetParent() == win.pinsFrame and not EmptyCell(c) then return Zone("pins") end
+      if inScroll or EmptyCell(c) then return Zone(SpecialCell(c) and "special" or "free") end
     end
   end
   for _, h in ipairs(win.pool) do

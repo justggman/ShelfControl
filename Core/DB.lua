@@ -34,6 +34,9 @@ ns.DEFAULTS = {
   footerMoney = true,   -- money in the footer
   merge = true,         -- stacks of one item are one cell (never while things are handed over: Features\Stacks.lua)
   emptyEach = false,    -- every free slot is a cell of its own instead of one cell with their number
+  emptyCorner = "TOPRIGHT", -- the corner of the block of free slots (ns.CORNERS): in the row of «Pinned» or of
+                        -- the items there when it fits whole, else in a row of its own (Logic\Layout.lua)
+  emptyInline = true,   -- false: the block always has a row of its own in its corner
   view = "headers",     -- "headers": a header row per section, a label per group; "shelves": a section is
                         -- a shelf behind its icon, with no rows of text (Logic\Layout.lua)
   density = "normal",   -- «Sections»: "compact" | "normal" | "spacious": every vertical distance (Logic\Layout.lua)

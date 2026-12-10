@@ -1,5 +1,6 @@
 -- The view «Shelves»: every section is a shelf of items behind its icon, with no rows of text. A collapsed
--- section («Quests») is its icon with the number of its items in the bottom row, next to the free slots.
+-- section («Quests») is its icon with the number of its items in the bottom row; the free slots stand at the
+-- right end of «Pinned».
 local ns = SC_KIT.NS()
 ns.SetLanguage("ruRU")
 ShelfControlDB.settings.view = "shelves"

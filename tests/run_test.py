@@ -282,9 +282,10 @@ PINS = [6948, 6256, 211527]
 
 
 def build(extra=None, st=None):
-    c = ltable(lua, dict(pins=PINS, empties=[dict(kind="normal", free=23),
-                                             dict(kind="family32r", free=2, special=True, btype="herb", name="Herb Pouch")],
-                         **(extra or {})))
+    base = dict(pins=PINS, empties=[dict(kind="normal", free=23),
+                                    dict(kind="family32r", free=2, special=True, btype="herb", name="Herb Pouch")])
+    base.update(extra or {})
+    c = ltable(lua, base)
     c.measure = MEASURE
     return Lay.Build(ltable(lua, st or stacks), c)
 
@@ -421,14 +422,22 @@ check("collapse: opening it again restores every cell", below == [(c.key, c.kind
 
 def drawn_boxes(layout):
     """What a window draws, as boxes: the open groups of the usual view, or in «Shelves» every drawn cell and
-    every section's icon; and the cells of the free slots."""
+    every section's icon; and the cells of the free slots (unless they stand in «Pinned», another frame) with
+    the label of their row."""
     cell = layout.g.cell
     if layout.shelves:
         out = [(c.x, c.y, cell, cell, c.group) for c in llist(layout.cells) if Lay.IsDrawn(c)]
-        out += [(s.x, s.y, cell, cell, s.id) for s in llist(layout.sections)]
+        # a collapsed shelf that keeps its place as a slim bar is a bar as wide as the window
+        out += [(s.x, s.y, layout.g.width, Lay.SLIM_H, s.id) if s.collapsed and layout.slim else (s.x, s.y, cell, cell, s.id)
+                for s in llist(layout.sections)]
     else:
         out = [(b.x, b.y, b.w, b.h, b.group) for b in llist(layout.blocks) if not b.section.collapsed]
-    out += [(e.x, e.y, cell, cell, "empty") for e in llist(layout.empties)]
+    if layout.emptyIn != "pins":
+        lb = layout.emptyLabel
+        if lb:
+            out.append((lb.x, lb.y, lb.w, lb.h, "empty"))
+        else:
+            out += [(e.x, e.y, cell, cell, "empty") for e in llist(layout.empties)]
     return out
 
 
@@ -459,28 +468,27 @@ check("shelves: no group has a label; the window is one column wider than the us
 before = positions(shv)
 Lay.Reflow(shv, ltable(lua, {ssecs[1].id: True, ssecs[2].id: True}))
 ok, clash = boxes_ok(shv)
-last = llist(shv.empties)[-1]
-check("shelves: collapsed sections are icons in the bottom row from the left edge, the free slots end that row, "
+iy = ssecs[1].y
+check("shelves: collapsed sections are icons in the bottom row from the left edge, under the open shelves; "
       "nothing overlaps",
-      ok and (ssecs[1].x, ssecs[1].y, ssecs[2].x, ssecs[2].y) == (0, shv.emptyY, shv.g.step, shv.emptyY)
-      and (last.x + shv.g.cell, last.y) == (shv.g.width, shv.emptyY)
-      and all(s.y + s.bodyH + shv.q.shelfGap <= shv.emptyY for s in ssecs if not s.collapsed), str(clash))
+      ok and (ssecs[1].x, ssecs[2].x, ssecs[2].y) == (0, shv.g.step, iy) and shv.height == iy + shv.g.cell
+      and all(s.y + s.bodyH + shv.q.shelfGap <= iy for s in ssecs if not s.collapsed), str(clash))
 Lay.Reflow(shv, ltable(lua, {}))
 check("shelves: opening them again restores every cell", positions(shv) == before)
 Lay.Reflow(shv, ltable(lua, {s.id: True for s in ssecs}))
 ok, clash = boxes_ok(shv)
 check("shelves: with every section collapsed the window is its bottom row, under the line of «Pinned»",
-      ok and shv.emptyY == shv.top == shv.q.shelfGap and shv.height == shv.top + shv.g.cell,
+      ok and min(s.y for s in ssecs) == shv.top == shv.q.shelfGap and shv.height == max(s.y for s in ssecs) + shv.g.cell,
       f"{shv.height} {clash}")
 stay = build(dict(view="shelves", shelfCollapsed="stay"))
 tsecs, before = llist(stay.sections), positions(stay)
 Lay.Reflow(stay, ltable(lua, {tsecs[1].id: True}))
 ok, clash = boxes_ok(stay)
 check("shelves: with «Collapsed shelf: stays in place» a collapsed section keeps its place as a row of one cell, "
-      "the shelves below move up to it, the bottom row holds only the free slots",
+      "the shelves below move up to it, the window ends with the last shelf",
       ok and (tsecs[1].x, tsecs[1].y) == (0, tsecs[0].y + tsecs[0].bodyH + stay.q.shelfGap)
       and tsecs[2].y == tsecs[1].y + stay.g.cell + stay.q.shelfGap
-      and all(e.y == stay.emptyY for e in llist(stay.empties)) and stay.emptyY > tsecs[-1].y, str(clash))
+      and stay.height == tsecs[-1].y + tsecs[-1].bodyH, str(clash))
 Lay.Reflow(stay, ltable(lua, {}))
 check("shelves: opening it again restores every cell there too", positions(stay) == before)
 
@@ -498,12 +506,186 @@ for view, key in (("headers", "density"), ("shelves", "shelfDensity")):
 check("shelves: the strip «Pinned» starts after the rail and has the columns of a shelf; in the usual view after its "
       "label, on the first cell column past it",
       (shv.g.pinX, shv.g.pinCols) == (shv.g.rail, shv.g.cols) and usual.g.pinX == 2 * usual.g.step >= Lay.PIN_LABEL_W)
-each = build(dict(view="shelves", emptyEach=True, collapsed={ssecs[0].id: True}))
-ok, clash = boxes_ok(each)
-check("shelves: every free slot drawn: they stand in the item columns on a shelf of their own, under the icons "
-      "of the collapsed sections",
-      ok and min((e.y, e.x) for e in llist(each.empties)) == (each.emptyY + each.g.cell + each.q.shelfGap, each.g.rail)
-      and all(e.x >= each.g.rail for e in llist(each.empties)), str(clash))
+for corner in ("TOPRIGHT", "TOPLEFT"):
+    each = build(dict(view="shelves", emptyEach=True, emptyCorner=corner, collapsed={ssecs[0].id: True}))
+    ok, clash = boxes_ok(each)
+    icon = next(s for s in llist(each.sections) if s.collapsed)
+    below = icon.y + each.g.cell + each.q.shelfGap
+    check(f"shelves ({corner}): every free slot drawn: they stand in the item columns on a shelf of their own, "
+          "with the bag's icon, under the icons of the collapsed sections, whatever the corner",
+          ok and each.emptyAt == "each" and min((e.y, e.x) for e in llist(each.empties)) == (below, each.g.rail)
+          and each.emptyShelf and each.emptyShelf.y == below and all(e.x >= each.g.rail for e in llist(each.empties))
+          and each.height == below + each.emptyShelf.rows * each.g.step - 7, str(clash))
+
+
+# «Empty», the block: the corner the player chose, in a row with the items when it fits whole there
+def bag_kinds(k):
+    return [dict(kind=f"bag{i}", free=1, special=True, btype="herb", name=f"Bag {i}") for i in range(k)]
+
+
+def in_row(layout, x0):
+    """The cells of the block stand side by side in one row from x0."""
+    emp = llist(layout.empties)
+    return bool(emp) and all((e.x, e.y) == (x0 + i * layout.g.step, emp[0].y) for i, e in enumerate(emp))
+
+
+def start_after(layout, used, first_col):
+    """The first column of something put one empty column after a row whose last thing ends at «used» px."""
+    step = layout.g.step
+    return -(-(used + 7) // step) + 1 if used > first_col * step else first_col
+
+
+def shelf_rows(layout, sec):
+    """The rows of cells of a shelf, top first: (y, where its last cell ends)."""
+    rows = {}
+    for c in llist(layout.cells):
+        if same(c.block.section, sec):
+            rows[c.y] = max(rows.get(c.y, 0), c.x + layout.g.cell)
+    return sorted(rows.items())
+
+
+def pin_ok(layout, left):
+    """The block in the last row of «Pinned» (the strip's own coordinates): at its right end, or one empty
+    column after the «+»; the window is as tall as with no free slot at all."""
+    g, m = layout.g, len(llist(layout.pins)) - (layout.pinRows - 1) * layout.g.pinCols
+    n = len(llist(layout.empties))
+    x0 = (m + 1) * g.step if left else (g.pinCols - n) * g.step
+    bare = build(dict(view="shelves" if layout.shelves else "headers", empties=[]))
+    return ((layout.emptyAt, layout.emptyIn) == ("pins", "pins") and in_row(layout, x0)
+            and llist(layout.empties)[0].y == (layout.pinRows - 1) * g.step and x0 >= (m + 1) * g.step
+            and layout.height == bare.height and boxes_ok(layout)[0])
+
+
+for view in ("headers", "shelves"):
+    check(f"free slots ({view}): by default the block stands at the right end of the last row of «Pinned», "
+          "past its «+»; the window does not grow", pin_ok(build(dict(view=view)), False))
+    check(f"free slots ({view}): top left: in «Pinned» one empty column after the «+»",
+          pin_ok(build(dict(view=view, emptyCorner="TOPLEFT")), True))
+
+# «Pinned» full in its last row: a row of its own right under it. A pin row fits iff its free columns
+# after the «+» and one empty column hold the block.
+ids = []
+for s in stacks:
+    if s["itemID"] not in ids:
+        ids.append(s["itemID"])
+seen, wrong, jam = set(), [], None
+for k in range(len(ids)):
+    pl = build(dict(view="shelves", pins=ids[:k]))
+    m = len(llist(pl.pins)) - (pl.pinRows - 1) * pl.g.pinCols
+    if m in seen:
+        continue
+    seen.add(m)
+    fits = m + 1 + 2 <= pl.g.pinCols
+    jam = jam if fits or jam is not None else k
+    if (pl.emptyAt == ("pins" if fits else "top")) is False or not boxes_ok(pl)[0]:
+        wrong.append((m, pl.emptyAt))
+    if len(seen) > pl.g.pinCols + 1:
+        break
+check("free slots: the block joins «Pinned» only when it fits whole in its last row after the «+»; else a row "
+      "of its own right under it", not wrong and any(m + 3 > 11 for m in seen), f"{wrong} {sorted(seen)}")
+full = build(dict(view="shelves", pins=ids[:jam]))
+fsec = llist(full.sections)[0]
+check("free slots (shelves): under a full «Pinned» the own row stands under its line, at the right end, with no "
+      "icon in the rail; the shelves move down under a line of their own",
+      full.emptyAt == "top" and llist(full.empties)[0].y == full.top == full.q.shelfGap and not full.emptyShelf
+      and llist(full.empties)[-1].x + full.g.cell == full.g.width
+      and llist(full.lines)[:2] == [(full.top - 1) / 2, full.top + full.g.cell + (full.q.shelfGap - 1) / 2]
+      and fsec.y == full.top + full.g.cell + full.q.shelfGap and boxes_ok(full)[0], f"{full.emptyAt} {jam}")
+
+# no «Pinned»: the top row stays, with the block alone in it, at the right end. «Shelves»: no icon in the rail;
+# «Sections»: «Empty» at its left as «Pinned» has
+for view in ("shelves", "headers"):
+    nop = build(dict(view=view, pins=[], pinsOn=False))
+    emp, s0 = llist(nop.empties), llist(nop.sections)[0]
+    check(f"free slots ({view}): with no «Pinned» the block is the top row alone, at the right end",
+          nop.emptyAt == "top" and all(e.y == 0 for e in emp) and emp[-1].x + nop.g.cell == nop.g.width
+          and s0.y >= nop.g.cell and boxes_ok(nop)[0]
+          and (not nop.emptyShelf if view == "shelves" else
+               nop.emptyName and (nop.emptyName.x, nop.emptyName.y) == (nop.g.pinX - Lay.PIN_LABEL_W, 0)),
+          f"{nop.emptyAt} {[(e.x, e.y) for e in emp]}")
+    tl = build(dict(view=view, pins=[], pinsOn=False, emptyCorner="TOPLEFT"))
+    check(f"free slots ({view}): with no «Pinned», top left - the top row from the first item column",
+          tl.emptyAt == "top" and in_row(tl, tl.g.pinX) and llist(tl.empties)[0].y == 0)
+
+# never among the items of a shelf, collapsed or not
+sec0 = llist(build(dict(view="shelves")).sections)[0]
+never = [build(dict(view="shelves", pins=[], pinsOn=False, shelfCollapsed=c, collapsed={sec0.id: True}))
+         for c in ("stay", "slim", "bottom")]
+check("free slots (shelves): a collapsed first shelf (in its place, a slim bar, or in the bottom row) does not "
+      "take the block: it stays the top row alone",
+      all(x.emptyAt == "top" and llist(x.empties)[0].y == 0 and boxes_ok(x)[0] for x in never),
+      str([x.emptyAt for x in never]))
+
+# the bank: its «Pinned» with nothing pinned stands only while an item is dragged; the block never goes
+# into it, it stays a row of its own over the shelves when the strip comes and goes
+bank = [build(dict(view=v, pins=[], pinsMayHide=True, hideEmptyPins=h)) for v in ("shelves", "headers") for h in (True, False)]
+rel = lambda l: [(e.x, e.y - llist(l.sections)[0].bodyY) for e in llist(l.empties)]
+check("free slots: the bank's empty «Pinned» never takes the block; it stays a row of its own over the shelves "
+      "whether the strip is drawn or not",
+      all(b.emptyAt == "top" and boxes_ok(b)[0] for b in bank) and rel(bank[0]) == rel(bank[1])
+      and rel(bank[2]) == rel(bank[3]), str([b.emptyAt for b in bank]))
+
+# «Sections», bottom: in the last row of labelled groups the block gets a label «Empty» of its own above it;
+# with no room there, a row of its own at the bottom with «Empty» at its left
+seen, wrong = set(), []
+for cols in range(8, 17):
+    hb = build(dict(view="headers", cols=cols, emptyCorner="BOTTOMRIGHT"))
+    lb, emp = hb.emptyLabel, llist(hb.empties)
+    if hb.emptyAt == "line" and lb:
+        good = (lb.x + lb.w == hb.g.width and lb.w >= len("Empty") * 3 + Lay.LABEL_PAD and in_row(hb, lb.x)
+                and emp[0].y == lb.y + lb.h - hb.g.cell)
+    elif hb.emptyAt == "line":
+        good = emp[-1].x + hb.g.cell == hb.g.width
+    else:
+        good = (hb.emptyAt == "bottom" and hb.emptyName and hb.emptyLineY and emp[0].y + hb.g.cell == hb.height
+                and emp[-1].x + hb.g.cell == hb.g.width)
+    seen.add("label" if lb else hb.emptyAt)
+    if not (good and boxes_ok(hb)[0]):
+        wrong.append((cols, hb.emptyAt))
+check("free slots (sections, BOTTOMRIGHT): the last row of groups takes the block with a label of its own, as "
+      "wide as a group, at the right end; else a row of its own at the bottom; nothing overlaps",
+      not wrong and "label" in seen, f"{wrong} {sorted(seen)}")
+
+# «In a row with items» off: always a row of its own in the chosen corner
+for view in ("headers", "shelves"):
+    own = build(dict(view=view, emptyInline=False))
+    bare = build(dict(view=view, empties=[]))
+    o0 = llist(own.empties)
+    check(f"free slots ({view}): not in a row with items - a row of its own on top, at the right end; "
+          "the window grows by that row",
+          own.emptyAt == "top" and o0[-1].x + own.g.cell == own.g.width and o0[0].y == own.top
+          and own.height > bare.height and boxes_ok(own)[0] and (view == "shelves" or own.emptyName))
+    ob = build(dict(view=view, emptyInline=False, emptyCorner="BOTTOMLEFT"))
+    b0 = llist(ob.empties)
+    check(f"free slots ({view}): not in a row with items, bottom left - a row of its own under everything",
+          ob.emptyAt == "bottom" and b0[0].y + ob.g.cell == ob.height and b0[0].x == ob.g.pinX
+          and boxes_ok(ob)[0] and (view == "shelves" or (ob.emptyName and ob.emptyLineY)))
+
+# bottom corners: the row of icons of collapsed shelves, or the last row of the last shelf
+two = {ssecs[1].id: True, ssecs[2].id: True}
+for corner, x0 in (("BOTTOMRIGHT", None), ("BOTTOMLEFT", 3)):
+    bi = build(dict(view="shelves", emptyCorner=corner, collapsed=two))
+    icon = next(s for s in llist(bi.sections) if s.collapsed)
+    x = (x0 or (bi.g.cols + 1 - 2)) * bi.g.step
+    check(f"free slots (shelves, {corner}): the block ends the bottom row of icons"
+          + (" one empty column after them" if x0 else ", at the right end"),
+          bi.emptyAt == "icons" and in_row(bi, x) and llist(bi.empties)[0].y == icon.y
+          and bi.height == icon.y + bi.g.cell and boxes_ok(bi)[0], f"{bi.emptyAt}")
+bl = build(dict(view="shelves", emptyCorner="BOTTOMRIGHT"))
+lsec = llist(bl.sections)[-1]
+ly, lused = shelf_rows(bl, lsec)[-1]
+fits = start_after(bl, lused, 1) + 2 <= bl.g.cols + 1
+check("free slots (shelves, BOTTOMRIGHT): with nothing collapsed the block ends the last row of the last shelf "
+      "if it fits whole there, else a row of its own under it",
+      (bl.emptyAt == "line" and llist(bl.empties)[0].y == ly) if fits else
+      (bl.emptyAt == "bottom" and llist(bl.empties)[0].y == ly + bl.g.cell + bl.q.shelfGap), f"{fits} {bl.emptyAt}")
+
+# the free slots change while the window is open: the block stays in its row, nothing else moves
+pe = build(dict(view="shelves"))
+before, h = positions(pe), pe.height
+Lay.PlaceEmpties(pe, ltable(lua, [dict(kind="normal", free=5)] + bag_kinds(2)), False)
+check("free slots: a new kind of bag with free slots - the block grows to the left in «Pinned», nothing else moves",
+      pin_ok(pe, False) and len(llist(pe.empties)) == 3 and positions(pe) == before and pe.height == h)
 
 
 def spares_ok(layout):

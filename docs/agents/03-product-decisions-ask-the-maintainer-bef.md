@@ -91,3 +91,15 @@
   its rows gets it on a row of its own: the window may grow a row or two while the bank is open. An
   empty group has none. The setting `swapCell` (next to the «+» cells, on by default) turns it off;
   then the key turns the «+» into the button and badges the names, as before. The «+» does not change.
+- **Where the free slots stand** (2026-12-10, the maintainer's choice; mockup and report in
+  `EllesmereUI_Bags\docs\design\empty-slots-placement\`). The block of «Empty» cells (one per kind of
+  bag) never breaks over two rows. «Where» (`emptyCorner`, 4 corners, default top right) moves only
+  the block. Top: at the end of the last row of «Pinned» when it fits whole after the «+» and one empty
+  column; with «Pinned» off, or the bank's empty strip that shows only while an item is dragged, the
+  top row stays with the block alone in it («Sections»: «Empty» at its left, like «Pinned»); with the
+  row of «Pinned» full, a row of its own right under it. The block never goes into a shelf (the
+  player: «Pinned» must not take away the place of the free slots). Bottom: the last row (the icons of
+  collapsed shelves, else the last row of the last shelf; «Sections» with a label «Empty» of its own),
+  else a row of its own at the bottom. «In a row with items» (`emptyInline`) off: always a row of its
+  own in the corner. «Show every free slot» (`emptyEach`): always a shelf of their own at the bottom,
+  the corner and the row switch are greyed.

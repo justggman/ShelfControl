@@ -176,8 +176,6 @@ function W:Draw()
       icon.icon:SetSize(pin, pin)
       icon.icon:SetShown(atlas ~= nil)
       icon.letters:SetText(atlas and "" or ns.Letters(T.PINNED, 2))
-      -- the line under the strip: the strip is a shelf too
-      PlaceLine((lay.top - 1) / 2)
     end
   else
     self.pinsFrame:Hide()
@@ -194,7 +192,6 @@ function W:Draw()
     hdr.icon:ClearAllPoints(); hdr.letters:ClearAllPoints(); hdr.ring:ClearAllPoints(); hdr.fill:ClearAllPoints()
     hdr.text:ClearAllPoints(); hdr.arrow:ClearAllPoints()
     if shelves then
-      local drawn = not sec.collapsed or lay.stays
       slim = sec.collapsed and lay.slim
       local atlas = SHELF_ICONS[sec.id]
       art = atlas ~= nil and St.HasAtlas(atlas)
@@ -227,7 +224,6 @@ function W:Draw()
         hdr.arrow:SetSize(10, 10)
         hdr.arrow:SetRotation(0)
       end
-      if drawn then PlaceLine(sec.y + sec.h + (q.shelfGap - 1) / 2) end
     else
       hdr:SetSize(g.width, head.h)
       hdr:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -sec.y)
@@ -373,28 +369,41 @@ function W:Draw()
     if L.IsDrawn(cell) then Place(cell, content) end
   end
 
-  -- «Empty»: in «Shelves» the counters need no name, they end the bottom row; every free slot one by one is
-  -- a shelf of its own, with the bag's icon in the rail
-  local free = self.freeIcon
+  -- «Shelves»: the lines between the shelves (the strip «Pinned» is a shelf too), where Logic\Layout.lua put them
   if shelves then
-    if lay.emptyLine then PlaceLine(lay.emptyLine) end
-    if lay.emptyShelf then
-      free = free or self:MakeFreeIcon()
-      local size = g.cell - 3
-      free:SetSize(g.cell, g.cell)
-      free:ClearAllPoints()
-      free:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -lay.emptyShelf.y)
-      Ring(free, size, ringOK)
-      free.icon:SetSize(size * 0.7, size * 0.7)
-      local h = lay.emptyShelf.rows * g.step - L.GAP
-      free.rail:SetHeight(math.max(1, h - g.cell - 3))
-      free.rail:SetShown(h > g.cell)
-    end
-  else
-    PlaceLabel(nil, T.EMPTY, lay.emptyX, lay.emptyY, 120)
+    for _, y in ipairs(lay.lines) do PlaceLine(y) end
+  end
+  -- «Empty» (Logic\Layout.lua, L.PlaceEmpties): in «Shelves» the counters need no name, and every free slot one
+  -- by one is a shelf of its own, with the bag's icon in the rail. In «Sections» a row of its own has «Empty» at
+  -- its left, as «Pinned» has, and the block among labelled groups has a label of its own above it.
+  local free = self.freeIcon
+  if shelves and lay.emptyShelf then
+    free = free or self:MakeFreeIcon()
+    local size = g.cell - 3
+    free:SetSize(g.cell, g.cell)
+    free:ClearAllPoints()
+    free:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -lay.emptyShelf.y)
+    Ring(free, size, ringOK)
+    free.icon:SetSize(size * 0.7, size * 0.7)
+    local h = lay.emptyShelf.rows * g.step - L.GAP
+    free.rail:SetHeight(math.max(1, h - g.cell - 3))
+    free.rail:SetShown(h > g.cell)
   end
   if free then free:SetShown(shelves and lay.emptyShelf ~= nil) end
-  for _, e in ipairs(lay.empties) do PlaceCell(e, content, e.x, e.y) end
+  if lay.emptyLabel then PlaceLabel(nil, T.EMPTY, lay.emptyLabel.x, lay.emptyLabel.y, lay.emptyLabel.w) end
+  if lay.emptyName and not self.emptyName then
+    self.emptyName = St.Text(content, St.FONT_SMALL, St.LABEL_SMALL)
+  end
+  if self.emptyName then
+    self.emptyName:SetText(T.EMPTY)
+    self.emptyName:ClearAllPoints()
+    if lay.emptyName then
+      self.emptyName:SetPoint("TOPLEFT", content, "TOPLEFT", lay.emptyName.x, -(lay.emptyName.y + 12))
+    end
+    self.emptyName:SetShown(lay.emptyName ~= nil)
+  end
+  local into = lay.emptyIn == "pins" and self.pinsFrame or content
+  for _, e in ipairs(lay.empties) do PlaceCell(e, into, e.x, e.y) end
   -- the «+» after a group that has no reserve cell, shown by W:PaintSpare: under the player's key when the
   -- reserve cells are off, and always while a click on it can move the group (the bank is open)
   self.spareKey = not ns.Opt("reserve")
@@ -409,7 +418,7 @@ function W:Draw()
   self.emptyLine:ClearAllPoints()
   self.emptyLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(lay.emptyLineY or 0))
   self.emptyLine:SetWidth(g.width)
-  self.emptyLine:SetShown(not shelves)
+  self.emptyLine:SetShown(lay.emptyLineY ~= nil)
 
   for i = nPool + 1, #self.pool do self.pool[i]:Hide() end
   for i = nCell + 1, #self.cells do self.cells[i]:Hide() end

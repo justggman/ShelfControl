@@ -26,9 +26,9 @@ L.SLIM_H = 22         -- «Shelves»: a collapsed shelf that keeps its place as 
 
 -- «Sections» (saved key "headers"): every vertical distance of a section, by density.
 L.DENSITY = {
-  compact  = { sectionGap = 6,  bodyTop = 3, labelH = 15, rowGap = 6,  emptyTop = 12, pinAfter = 5 },
-  normal   = { sectionGap = 10, bodyTop = 6, labelH = 18, rowGap = 8,  emptyTop = 19, pinAfter = 8 },
-  spacious = { sectionGap = 16, bodyTop = 8, labelH = 20, rowGap = 12, emptyTop = 26, pinAfter = 10 },
+  compact  = { sectionGap = 6,  bodyTop = 3, labelH = 15, rowGap = 6,  pinAfter = 5 },
+  normal   = { sectionGap = 10, bodyTop = 6, labelH = 18, rowGap = 8,  pinAfter = 8 },
+  spacious = { sectionGap = 16, bodyTop = 8, labelH = 20, rowGap = 12, pinAfter = 10 },
 }
 -- «Shelves»: rows of a shelf, between shelves (a line in the middle), a name row, an Alt tag.
 L.SHELF_DENSITY = {
@@ -64,7 +64,7 @@ function L.Profile(ctx, shelves)
   else
     local d = L.DENSITY[ctx.density] or L.DENSITY.normal
     q.sectionGap = ctx.sectionGap or d.sectionGap
-    q.bodyTop, q.labelH, q.emptyTop, q.pinAfter = d.bodyTop, d.labelH, d.emptyTop, d.pinAfter
+    q.bodyTop, q.labelH, q.pinAfter = d.bodyTop, d.labelH, d.pinAfter
     q.rowGap = math.max(L.ROW_GAP_MIN, ctx.rowGap or d.rowGap)
     q.head = L.HEADER[ctx.headerStyle] or L.HEADER.slim
     q.headerH = q.head.h
@@ -116,7 +116,11 @@ local function Count(u) return u.total or u.count or 0 end
 --   collapsed     { [section] = true }
 --   folded        { [group] = true } groups shown as their label only («Sections»)
 --   empties       { { kind, free, special, btype, name } } free slots, one record per bag type
---   emptyEach     true: every free slot is a cell of its own
+--   emptyEach     true: every free slot is a cell of its own, under everything
+--   emptyCorner   where the block of free slots stands: "TOPRIGHT" (default), "TOPLEFT", "BOTTOMRIGHT",
+--                 "BOTTOMLEFT"; emptyInline false: always in a row of its own (L.PlaceEmpties)
+--   emptyName     the label «Empty», measured when the block joins a row of labelled groups
+--   pinsMayHide   the bank: «Pinned» with nothing pinned is drawn only while an item is dragged
 --   measure       function(text) -> width in px of a small group label
 --   cell, cols    cell size and columns
 --   groupSpacing  "aligned" (default): one cell step between groups; "free": groupGap px (10..36)
@@ -133,8 +137,8 @@ local function Count(u) return u.total or u.count or 0 end
 --                 shelfNames "hold" (default; names are tags while the key is held), "need" (a name row
 --                 above each group in a shelf of 2+ groups), "always". altTags "room" (default; while the
 --                 key is held the rows open so the tags cover nothing, L.Reflow) or "overlay".
---                 shelfCollapsed "bottom" (default; the icon goes to the bottom row, next to the free
---                 slots, L.PlaceEmpties), "stay" (a row of one cell with its icon), "slim" (a 22 px bar).
+--                 shelfCollapsed "bottom" (default; the icon goes to the bottom row), "stay" (a row of one
+--                 cell with its icon), "slim" (a 22 px bar).
 --                 Anything else: «Sections», with headers (headerStyle full | slim | thin) and labels.
 --   sectionOrder, groupOrder   orders of ids (default: G.AllSections(), G.AllGroups())
 -- Returns lay = { g, q, pins, sections, blocks, cells, seps, empties, height, unplaced, shelves, stays, ... }.
@@ -294,6 +298,9 @@ function L.Build(units, ctx)
   end
 
   lay.emptySrc, lay.emptyEach = ctx.empties, ctx.emptyEach
+  lay.emptyCorner, lay.emptyInline, lay.pinsMayHide = ctx.emptyCorner or "TOPRIGHT", ctx.emptyInline ~= false, ctx.pinsMayHide
+  -- the label of «Empty» when it joins a row of labelled groups
+  lay.emptyLabelW = math.ceil(ctx.measure and ctx.measure(ctx.emptyName or "Empty") or 0) + L.LABEL_PAD
   L.Reflow(lay, ctx.collapsed)
   return lay
 end
@@ -309,17 +316,10 @@ function L.PlacePins(lay)
   lay.pinsHeight = lay.pinRows * g.step - L.GAP
 end
 
--- «Empty», under everything else: one cell per kind of bag with the number of its free slots, or
--- (each) a cell for every free slot. It is not part of the frozen grid: called again whenever the free
--- slots change, it only makes the window taller or shorter. With no free slot at all there is nothing to
--- draw one by one, so the cells with the number «0» stay.
--- «Shelves»: the bottom row has no label. The icons of the collapsed sections stand in it from the left
--- edge (sec.x, sec.y), unless they keep their places (lay.stays), and the free slots at its right end;
--- when both do not fit one row, the free slots start under the icons, from the left. Every free slot one by
--- one: they keep the item columns, on a shelf of their own under the icons (lay.emptyShelf, lay.emptyLine).
-function L.PlaceEmpties(lay, empties, each)
-  local g, q = lay.g, lay.q
-  lay.emptySrc, lay.emptyEach = empties, each
+-- «Empty»: the free slots. One cell per kind of bag with the number of its free slots (the block), or (each)
+-- a cell for every free slot. With no free slot at all there is nothing to draw one by one, so the cells
+-- with the number «0» stay.
+local function EmptyCells(empties, each)
   local any = false
   for _, e in ipairs(empties or {}) do
     if (e.free or 0) > 0 then any = true end
@@ -332,82 +332,254 @@ function L.PlaceEmpties(lay, empties, each)
                           name = e.name, each = each }
     end
   end
-  local n, k = #list, g.cols
-  lay.emptyX, lay.emptyShelf, lay.emptyLine = 0, nil, nil
-  local y0 = lay.emptyY + q.labelH
-  if lay.shelves then
-    k = g.cols + 1
-    local icons = 0
-    for _, sec in ipairs(lay.sections) do
-      if sec.collapsed and not lay.stays then
-        sec.x, sec.y = (icons % k) * g.step, lay.emptyY + math.floor(icons / k) * g.step
-        icons = icons + 1
-      end
-    end
-    lay.bottomIcons = icons
-    y0 = lay.emptyY
-    if each then
-      local iconRows = math.ceil(icons / k)
-      if iconRows > 0 then
-        y0 = lay.emptyY + iconRows * g.step - L.GAP + q.shelfGap
-        lay.emptyLine = y0 - q.shelfGap + (q.shelfGap - 1) / 2
-      end
-      k, lay.emptyX = g.cols, g.rail
-      lay.emptyShelf = { y = y0, rows = math.max(1, math.ceil(n / k)) }
-    elseif icons + n <= k then
-      lay.emptyX = (k - n) * g.step
-    else
-      y0 = y0 + math.ceil(icons / k) * g.step
-    end
-  end
-  for i, c in ipairs(list) do
-    c.x = lay.emptyX + ((i - 1) % k) * g.step
-    c.y = y0 + math.floor((i - 1) / k) * g.step
-  end
-  lay.empties = list
-  lay.height = y0 + math.max(1, math.ceil(n / k)) * g.step - L.GAP
+  return list, each
 end
 
--- Puts the sections into the window one under another, open or collapsed, without touching anything
--- inside them: each body moves as a whole. Sets sec.y (the header; in «Shelves» the icon, with sec.x),
--- every y of the body, and the place of «Empty». room (nil: as it was): the player's key is held and the
--- rows of the unlabelled shelves open for the tags (lay.roomable); nothing changes its column.
-function L.Reflow(lay, collapsed, room)
-  if room ~= nil then lay.room = room and lay.roomable or false end
+-- The column where something «need» columns wide starts in a row of the columns firstCol..T-1 whose last
+-- thing ends at «used» px (nil: nothing is in it): one column stays empty after that thing; right: at the
+-- right end of the row. nil: it does not fit.
+local function FitCol(g, used, firstCol, T, need, right)
+  local start = firstCol
+  if used and used > firstCol * g.step then start = math.ceil((used + L.GAP) / g.step - 1e-6) + 1 end
+  if start + need > T then return nil end
+  return right and T - need or start
+end
+
+-- The last row of a section, the one the block may end: { ry (the top of its cells, from the top of the
+-- body), row, used (px, where its last thing ends), labelled }. Labelled groups: the last row of them (its
+-- first row of cells), and the block gets a label of its own in their label row; when the last group wraps,
+-- its last row of cells, with no label. Otherwise the last row of cells. A collapsed shelf that keeps its
+-- place is a row of its icon alone.
+local function LastLine(lay, sec)
+  if sec.collapsed then return { ry = 0, row = 0 } end
+  local labelled, l, last = false, nil, nil
+  for _, b in ipairs(lay.blocks) do
+    if b.section == sec and b.label then labelled = true end
+  end
+  if labelled then
+    -- the groups go row by row: a new row of groups starts a new line
+    for _, b in ipairs(lay.blocks) do
+      if b.section == sec then
+        if not l or l.row ~= b.row then
+          l = { ry = b.ry + b.labelH, row = b.row, used = 0, bottom = 0, labelled = true, labelH = b.labelH }
+        end
+        l.used = math.max(l.used, b.x + b.w)
+        l.bottom = math.max(l.bottom, b.ry + b.h0)
+        last = b
+      end
+    end
+    if last and not last.folded and last.rows > 1 then
+      local r = last.rects[#last.rects]
+      return { ry = r.ry, row = r.row, used = r.x + r.w }
+    end
+    return l
+  end
+  for _, c in ipairs(lay.cells) do
+    if c.block.section == sec then
+      if not l or c.row > l.row then
+        l = { ry = c.ry, row = c.row, used = 0 }
+      end
+      if c.row == l.row then l.used = math.max(l.used, c.x + lay.g.cell) end
+    end
+  end
+  return l
+end
+
+-- Where the block of n cells starts in the row l (FitCol), and how many columns it takes with its label.
+local function FitLine(lay, l, n, firstCol, T, right)
+  if not l then return nil end
+  local g, need = lay.g, n
+  if l.labelled then
+    -- a row of folded groups only is a row of labels: no cells fit under them
+    if l.bottom < l.ry + g.cell - 0.5 then return nil end
+    need = math.max(n, math.ceil((lay.emptyLabelW + L.GAP) / g.step - 1e-6))
+  end
+  local col = FitCol(g, l.used, firstCol, T, need, right)
+  return col, need
+end
+
+-- Puts the sections into the window one under another, open or collapsed, without touching anything inside
+-- them: each body moves as a whole. Sets sec.y (the header; in «Shelves» the icon, with sec.x), every y of
+-- the body, the lines between shelves (lay.lines), «Empty» and lay.height.
+--
+-- «Empty», the block (one cell per kind of bag), stands in the corner the player chose (lay.emptyCorner):
+--   top     in the last row of «Pinned» if it fits there whole; else (no «Pinned», or its last row is full)
+--           in a row of its own on top, under «Pinned». Never in a shelf among the items: there it looks like
+--           a part of that shelf.
+--   bottom  in the last row: the bottom row of icons, or the last row of the last shelf (section); a shelf
+--           that keeps its place collapsed is a row of its icon alone, a slim bar has no room. Else in a row
+--           of its own at the bottom.
+--   left: one column after the last thing of the row; right: at the right end. Never split in two rows.
+-- lay.emptyInline false: always a row of its own. The bank's «Pinned» with nothing pinned stands only while
+-- an item is dragged (lay.pinsMayHide): the block never goes into it, so it does not jump.
+-- Every free slot one by one (each) is always under everything, whatever the corner: as items come and go
+-- their rows change, and nothing under them moves. In «Shelves» they are a shelf of their own, with the
+-- bag's icon in the rail (lay.emptyShelf); in «Sections» a row of their own.
+-- «Shelves»: the icons of the collapsed sections stand in the bottom row from the left edge, unless they keep
+-- their places (lay.stays). «Sections»: a row of its own has «Empty» at its left, as «Pinned» has
+-- (lay.emptyName); the block in a row of labelled groups has its label above it (lay.emptyLabel).
+-- lay.emptyAt says where it went: "pins" (its x, y are the strip's: lay.emptyIn), "line", "icons", "top",
+-- "bottom", "each".
+local function Stack(lay)
   local g, q = lay.g, lay.q
-  -- «Shelves» under «Pinned»: the gap with its line is the top of the body, so a tag may rise into it
-  lay.top = (lay.shelves and lay.pinsOn) and q.shelfGap or 0
-  local y, first = lay.top, true
+  local shelves = lay.shelves
+  local list, each = EmptyCells(lay.emptySrc, lay.emptyEach)
+  local n = #list
+  local corner = lay.emptyCorner or "TOPRIGHT"
+  local top, right = corner:find("^TOP") ~= nil, corner:find("RIGHT$") ~= nil
+  local inline = lay.emptyInline ~= false
+  local T, firstCol = shelves and g.cols + 1 or g.cols, shelves and 1 or 0
   local function Open(sec) return lay.room and sec.roomD or 0 end
-  for i, sec in ipairs(lay.sections) do
-    sec.collapsed = collapsed and collapsed[sec.id] or false
-    local d = Open(sec)
-    sec.rowGap = sec.rowGap0 + d
-    sec.bodyH = sec.bodyH0 + (sec.rows - 1) * d
-    if lay.shelves then
-      local drawn = not sec.collapsed or lay.stays
+  local function Drawn(sec) return not shelves or not sec.collapsed or lay.stays end
+
+  local icons = 0
+  if shelves and not lay.stays then
+    for _, sec in ipairs(lay.sections) do
+      if sec.collapsed then icons = icons + 1 end
+    end
+  end
+
+  -- where the block goes
+  local at
+  if each then
+    at = { at = "each" }
+  elseif n > 0 then
+    if inline and top then
+      if lay.pinsOn and not (lay.pinsMayHide and #lay.pins == 1) then
+        local m = #lay.pins - (lay.pinRows - 1) * g.pinCols
+        local col = FitCol(g, m * g.step - L.GAP, 0, g.pinCols, n, right)
+        if col then at = { at = "pins", col = col } end
+      end
+    elseif inline then
+      if icons > 0 then
+        local m = icons - (math.ceil(icons / T) - 1) * T
+        local col = FitCol(g, m * g.step - L.GAP, 0, T, n, right)
+        if col then at = { at = "icons", col = col } end
+      else
+        local last
+        for _, sec in ipairs(lay.sections) do
+          if Drawn(sec) then last = sec end
+        end
+        if last and not (last.collapsed and (lay.slim or not shelves)) then
+          local l = LastLine(lay, last)
+          local col, need = FitLine(lay, l, n, firstCol, T, right)
+          if col then at = { at = "line", sec = last, line = l, col = col, need = need } end
+        end
+      end
+    end
+    at = at or { at = top and "top" or "bottom" }
+  end
+  lay.emptyAt = at and at.at or nil
+  lay.lines, lay.emptyShelf, lay.emptyName, lay.emptyLabel, lay.emptyLineY, lay.emptyIn = {}, nil, nil, nil, nil, nil
+  local own = at ~= nil and at.at == "top"
+  -- a row of its own: the block (k: the cells of a row, from x0) or every free slot
+  local function Rows(x0, y0, k)
+    for i, c in ipairs(list) do
+      c.x, c.y = x0 + ((i - 1) % k) * g.step, y0 + math.floor((i - 1) / k) * g.step
+    end
+    return math.max(1, math.ceil(n / k))
+  end
+
+  local y, ownY, iconsY = 0, nil, nil
+  if shelves then
+    -- under «Pinned» the gap with its line is the top of the body, so a tag may rise into it
+    lay.top = lay.pinsOn and q.shelfGap or 0
+    if lay.pinsOn then lay.lines[1] = (lay.top - 1) / 2 end
+    y = lay.top
+    -- a shelf ends: the next thing starts after the gap, and the line in its middle is drawn once something
+    -- comes under it
+    local line
+    local function Gap(bottom) line, y = bottom + (q.shelfGap - 1) / 2, bottom + q.shelfGap end
+    local function Under()
+      if line then lay.lines[#lay.lines + 1] = line; line = nil end
+    end
+    local ownRows = 1
+    if own then
+      ownY = y
+      ownRows = math.max(1, math.ceil(n / g.cols))
+      Gap(y + ownRows * g.step - L.GAP)
+    end
+    local first = true
+    for _, sec in ipairs(lay.sections) do
+      local d = Open(sec)
+      sec.rowGap = sec.rowGap0 + d
+      sec.bodyH = sec.bodyH0 + (sec.rows - 1) * d
+      local drawn = Drawn(sec)
       -- how far a tag may rise above the shelf without crossing the line (or «Pinned») above it
       local half = math.floor((q.shelfGap - 1) / 2)
-      sec.cap = (first and not lay.pinsOn) and 0 or half
+      sec.cap = (first and not (lay.pinsOn or own)) and 0 or half
       sec.extra = (lay.room and drawn and not sec.collapsed and not sec.labelled) and math.max(0, q.tagH + 1 - sec.cap) or 0
-      if drawn then first = false end
+      if drawn then first = false; Under() end
       y = y + sec.extra
       sec.bodyY = y
-      -- a collapsed shelf leaves the stack: L.PlaceEmpties puts its icon into the bottom row. Or, where the
-      -- player chose so (lay.stays), it keeps its place as a row of one cell or a slim bar
+      -- a collapsed shelf leaves the stack: its icon goes into the bottom row. Or, where the player chose so
+      -- (lay.stays), it keeps its place as a row of one cell or a slim bar
       if drawn then
         sec.x, sec.y = 0, y
         sec.h = sec.collapsed and (lay.slim and L.SLIM_H or g.cell) or sec.bodyH
-        y = y + sec.h + q.shelfGap
+        Gap(y + sec.h)
       end
+    end
+    if icons > 0 then
+      Under()
+      iconsY = y
+      local i = 0
+      for _, sec in ipairs(lay.sections) do
+        if sec.collapsed then
+          sec.x, sec.y = (i % T) * g.step, y + math.floor(i / T) * g.step
+          i = i + 1
+        end
+      end
+      Gap(y + math.ceil(icons / T) * g.step - L.GAP)
+    end
+    if each or (at and at.at == "bottom") then
+      Under()
+      local rows
+      if each then
+        rows = Rows(g.rail, y, g.cols)
+        lay.emptyShelf = { y = y, rows = rows }
+      else
+        rows = Rows((right and n <= g.cols) and (T - n) * g.step or g.rail, y, g.cols)
+      end
+      lay.height = y + rows * g.step - L.GAP
     else
+      lay.height = line and y - q.shelfGap or y
+      if own then Rows((right and n <= g.cols) and (T - n) * g.step or g.rail, ownY, g.cols) end
+      if at and at.at == "icons" then Rows(at.col * g.step, iconsY + (math.ceil(icons / T) - 1) * g.step, n) end
+    end
+  else
+    lay.top = 0
+    local ownRows = 1
+    if own then
+      ownY = 0
+      ownRows = math.max(1, math.ceil(n / g.pinCols))
+      y = ownRows * g.step - L.GAP + q.pinAfter
+    end
+    for i, sec in ipairs(lay.sections) do
+      sec.rowGap, sec.bodyH = sec.rowGap0, sec.bodyH0
       y = y + (i == 1 and 0 or q.sectionGap)
       sec.y = y
       y = y + q.headerH
       sec.bodyY = y + q.bodyTop
       if not sec.collapsed then y = sec.bodyY + sec.bodyH end
     end
+    -- a row of its own: «Empty» at its left as «Pinned» has, the cells from the first column after it, or the
+    -- block at the right end
+    local function OwnRow(y0)
+      lay.emptyName = { x = g.pinX - L.PIN_LABEL_W, y = y0 }
+      local x0 = (right and not each and n <= g.pinCols) and (g.cols - n) * g.step or g.pinX
+      return Rows(x0, y0, g.pinCols)
+    end
+    if own then OwnRow(ownY) end
+    if each or (at and at.at == "bottom") then
+      lay.emptyLineY = y + math.floor(q.sectionGap / 2)
+      y = y + q.sectionGap
+      lay.height = y + OwnRow(y) * g.step - L.GAP
+    else
+      lay.height = y
+    end
   end
+
   for _, blk in ipairs(lay.blocks) do
     local sec = blk.section
     local d = Open(sec)
@@ -420,13 +592,35 @@ function L.Reflow(lay, collapsed, room)
     c.y = sec.bodyY + c.ry + c.row * Open(sec)
   end
   for _, s in ipairs(lay.seps) do s.y = s.section.bodyY + s.ry + s.row * Open(s.section) end
-  if lay.shelves then
-    lay.emptyY = y
-  else
-    lay.emptyY = y + q.emptyTop
-    lay.emptyLineY = y + math.floor(q.emptyTop * 8 / 19 + 0.5) + 3
+
+  if at and at.at == "pins" then
+    lay.emptyIn = "pins"
+    Rows(at.col * g.step, (lay.pinRows - 1) * g.step, n)
+  elseif at and at.at == "line" then
+    local sec, l = at.sec, at.line
+    local y0 = sec.bodyY + l.ry + l.row * Open(sec)
+    Rows(at.col * g.step, y0, n)
+    if l.labelled then
+      lay.emptyLabel = { x = at.col * g.step, y = y0 - l.labelH, w = at.need * g.step - L.GAP, h = l.labelH + g.cell }
+    end
   end
-  L.PlaceEmpties(lay, lay.emptySrc, lay.emptyEach)
+  lay.empties = list
+end
+
+-- «Empty» again: called whenever the free slots change. Nothing inside a section moves; the block may go to
+-- another row, and the window may get taller or lower.
+function L.PlaceEmpties(lay, empties, each)
+  lay.emptySrc, lay.emptyEach = empties, each
+  Stack(lay)
+end
+
+-- The sections open or collapsed (collapsed: { [section] = true }), and «Empty» with them (Stack). room (nil:
+-- as it was): the player's key is held and the rows of the unlabelled shelves open for the tags
+-- (lay.roomable); nothing changes its column.
+function L.Reflow(lay, collapsed, room)
+  if room ~= nil then lay.room = room and lay.roomable or false end
+  for _, sec in ipairs(lay.sections) do sec.collapsed = collapsed and collapsed[sec.id] or false end
+  Stack(lay)
 end
 
 -- «Shelves»: the shade of the faint tint behind every group, 0 (none) to 3. A group never shares its shade
@@ -531,9 +725,11 @@ function L.Spares(lay)
       if not b.section.collapsed then taken[#taken + 1] = b end
     end
   end
-  local right = lay.emptyX
-  for _, e in ipairs(lay.empties) do right = math.max(right, e.x + g.cell) end
-  taken[#taken + 1] = { x = lay.emptyX, y = lay.emptyY, w = right - lay.emptyX, h = lay.height - lay.emptyY }
+  -- «Empty» where it stands among the groups (in «Pinned» it is not), with its label
+  if lay.emptyIn ~= "pins" then
+    for _, e in ipairs(lay.empties) do taken[#taken + 1] = { x = e.x, y = e.y, w = g.cell, h = g.cell } end
+  end
+  if lay.emptyLabel then taken[#taken + 1] = lay.emptyLabel end
   local spares = {}
   for _, blk in ipairs(lay.blocks) do
     local c = last[blk]

@@ -5,11 +5,12 @@
 -- A part:  id, name (key of its text), list ("bag" or "other": which heading of the list it stands under),
 --          rows, badge() -> text beside its name in the list, reset { label, state(), restore(state),
 --          defaults() } for its «Сбросить ...» button.
--- A row:   kind "switch" | "slider" | "drop" | "color" | "button" | "heading" | "note" | "reset",
+-- A row:   kind "switch" | "slider" | "drop" | "corner" | "color" | "button" | "heading" | "note" | "reset",
 --          label (key), tip (key: the body of its tooltip), indent (stands under the row above it),
 --          shown() -> false hides it, off() -> why it cannot be used now (text of its tooltip) or nil,
 --          get(), set(value), default (the value «по умолчанию»), text(value) -> how a value is written,
---          slider: min, max, step;  drop: choices() -> { { key, text } };  color: get() -> r, g, b,
+--          slider: min, max, step;  drop: choices() -> { { key, text } };  corner: one of ns.CORNERS;
+--          color: get() -> r, g, b,
 --          set(r, g, b), default { r, g, b }, show (what its hover outlines on the bag);
 --          switch: sample(frame) draws a small picture beside it and gives the frame Set(on);
 --          button: click(), text() -> its text when that changes;
@@ -275,10 +276,16 @@ local cells = {
 }
 
 ---------------------------------------------------------------- «Свободные ячейки»
+local function EachShown() return ns.Opt("emptyEach") and T.OPT_EMPTY_EACH_ON or nil end
+
 local free = {
   id = "free", name = "LIVE_PART_FREE", list = "bag",
-  reset = Reset("LIVE_RESET_FREE", { "emptyEach", "reserve", "swapCell" }),
+  reset = Reset("LIVE_RESET_FREE", { "emptyCorner", "emptyInline", "emptyEach", "reserve", "swapCell" }),
   rows = {
+    -- where the block stands; every free slot one by one is always under everything
+    Opt("corner", "emptyCorner", { label = "OPT_EMPTY_CORNER", off = EachShown,
+      text = function(v) return T["OPT_ANCHOR_" .. tostring(v)] or tostring(v) end }),
+    Opt("switch", "emptyInline", { label = "OPT_EMPTY_INLINE", off = EachShown }),
     Opt("switch", "emptyEach", { label = "OPT_EMPTY_EACH", tip = "OPT_EMPTY_EACH_TIP" }),
     Opt("switch", "reserve", { label = "OPT_RESERVE", tip = "OPT_RESERVE_TIP" }),
     Opt("switch", "swapCell", { label = "OPT_SWAP_CELL", tip = "OPT_SWAP_CELL_TIP" }),

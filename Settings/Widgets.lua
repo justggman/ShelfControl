@@ -251,6 +251,45 @@ function Kit.Swatch(parent)
   return b
 end
 
+---------------------------------------------------------------- corner
+-- A small box with a square in each corner; a click on one picks that corner (ns.CORNERS). onPick(corner),
+-- f.squares[corner] for the hover, f:Set(corner) marks the picked one.
+function Kit.Corners(parent, onPick)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(64, 44)
+  Kit.Fill(f, St.UI.menu)
+  Kit.Edge(f)
+  f.squares = {}
+  for _, c in ipairs(ns.CORNERS) do
+    local b = CreateFrame("Button", nil, f)
+    b:SetSize(18, 12)
+    b:SetPoint(c, c:find("LEFT") and 3 or -3, c:find("TOP") and -3 or 3)
+    b.bg = Kit.Fill(b, St.UI.field, "ARTWORK")
+    b.edge = {}
+    for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" },
+                            { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+      local t = b:CreateTexture(nil, "OVERLAY")
+      t:SetPoint(side[1])
+      t:SetPoint(side[2])
+      if i <= 2 then t:SetHeight(1) else t:SetWidth(1) end
+      b.edge[i] = t
+    end
+    Hover(b)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(_, mouse) if mouse == "LeftButton" then onPick(c) end end)
+    f.squares[c] = b
+  end
+  function f:Set(picked)
+    for c, b in pairs(self.squares) do
+      local fill, edge = St.UI.field, St.UI.edge
+      if c == picked then fill, edge = St.UI.on, St.UI.accent end
+      b.bg:SetColorTexture(fill[1], fill[2], fill[3], 1)
+      for _, t in ipairs(b.edge) do t:SetColorTexture(edge[1], edge[2], edge[3], 1) end
+    end
+  end
+  return f
+end
+
 -- The game's own colour picker; onChange(r, g, b) at every change, and with the old colour on Cancel.
 function Kit.PickColor(r, g, b, onChange)
   local picker = ColorPickerFrame

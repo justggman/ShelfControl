@@ -9,7 +9,7 @@ local LOOK = {
   indent = 16,         -- a row that depends on the row above it
   head = 94,           -- the title, the switch «Сумка | Банк», the path
   foot = 48,           -- the two buttons
-  listRow = 25, switch = 28, switchTall = 42, slider = 48, drop = 50, color = 28, button = 30, heading = 26,
+  listRow = 25, switch = 28, switchTall = 42, slider = 48, drop = 50, color = 28, button = 30, heading = 26, corner = 50,
   buttonH = 24, number = { 44, 20 },
   sample = 20,         -- the picture beside a switch
   idle = 0.4,          -- how faint a row that cannot be used is
@@ -262,6 +262,32 @@ function Rows.color(page, d)
   sw:SetScript("OnLeave", function() RowLeave(row) end)
   function row:Refresh()
     self.swatch:Set(self.d.get())
+    self:SetAlpha(self:Off() and LOOK.idle or 1)
+  end
+  return row
+end
+
+-- A corner: four squares in a small box at the right; the hover on a square names its corner.
+function Rows.corner(page, d)
+  local row = SettingRow(page, d, LOOK.corner)
+  row.label:ClearAllPoints()
+  row.label:SetPoint("LEFT", d.indent and LOOK.indent or 0, 0)
+  row.box = Kit.Corners(row, function(c) if not row:Off() then row:Set(c) end end)
+  row.box:SetPoint("RIGHT", 0, 0)
+  for c, sq in pairs(row.box.squares) do
+    sq:SetScript("OnEnter", function()
+      GameTooltip:SetOwner(sq, "ANCHOR_RIGHT")
+      GameTooltip:SetText(d.text(c), 1, 0.82, 0)
+      local why = d.off and d.off() or nil
+      if why then GameTooltip:AddLine(why, 0.85, 0.85, 0.85, true) end
+      GameTooltip:Show()
+    end)
+    sq:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    sq:HookScript("OnMouseUp", function(_, mouse) if mouse == "RightButton" then RowMenu(row) end end)
+  end
+  row:SetScript("OnClick", function(self, mouse) if mouse == "RightButton" then RowMenu(self) end end)
+  function row:Refresh()
+    self.box:Set(self.d.get())
     self:SetAlpha(self:Off() and LOOK.idle or 1)
   end
   return row

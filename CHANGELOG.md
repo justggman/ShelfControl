@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The free slots stand at the top right by default, at the end of «Pinned»; with «Pinned» off, a row of their own at the top. They never go in among the items of a shelf and never break over two rows.
+- «Free slots» → «Where»: a click on one of the four corners. «In a row with items if it fits» (on at first): off, the block is always a row of its own in that corner. «Show every free slot» keeps them at the bottom, as before.
+
 ## 0.14.0
 
 - «Open with» (settings, «Window»): the bag opens with the bank, a vendor, the mailbox, the auction house, a trade, the character's equipment tab and a profession window, and closes with it. Each is a switch; all are on except professions. A bag you opened yourself stays when the window closes.

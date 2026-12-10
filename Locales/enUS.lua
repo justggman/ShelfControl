@@ -120,6 +120,9 @@ ns.LOCALES.enUS = {
   -- settings: page «Bag»
   OPT_MERGE = "Merge identical items",
   OPT_MERGE_TIP = "At the bank, the mailbox, the auction house or in a trade, stacks stay separate so you can hand over part of them.",
+  OPT_EMPTY_CORNER = "Where",
+  OPT_EMPTY_INLINE = "In a row with items if it fits",
+  OPT_EMPTY_EACH_ON = "Every free slot is shown: they always stand at the bottom.",
   OPT_EMPTY_EACH = "Show every free slot",
   OPT_EMPTY_EACH_TIP = "Off: one cell with the number of free slots.",
   OPT_NEW = "New item highlight",

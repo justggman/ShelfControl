@@ -511,6 +511,40 @@ test("«Свободные ячейки»: every free slot as a cell, the «+» 
   assertFalse(ns.Opt("reserve"))
 end)
 
+-- A cell of the block «Empty» and the frame it stands in: the strip «Pinned» or the bag's body.
+local function EmptyCell()
+  for _, f in ipairs(Live.PartFrames("free")) do
+    if f.data and f.data.kind == "empty" then return f end
+  end
+end
+
+test("«Свободные ячейки»: «Где» puts the block into «Pinned» or the body; with every slot shown it is off", function()
+  Enter()
+  Live.Pick("free")
+  local where = Row("OPT_EMPTY_CORNER")
+  assertEquals("TOPRIGHT", ns.Opt("emptyCorner"))
+  local cell = EmptyCell()
+  assertEquals(ns.bag.pinsFrame, cell:GetParent())
+  assertEquals("free", Live.ZoneAt(Mid(cell)).part)
+  Click(where.box.squares.BOTTOMLEFT)
+  assertEquals("BOTTOMLEFT", ns.Opt("emptyCorner"))
+  cell = EmptyCell()
+  assertTrue(cell:GetParent() ~= ns.bag.pinsFrame)
+  assertEquals("free", Live.ZoneAt(Mid(cell)).part)
+  Click(Row("OPT_EMPTY_INLINE"))
+  assertFalse(ns.Opt("emptyInline"))
+  Click(Row("OPT_EMPTY_EACH"))
+  assertTrue(where:Off())
+  assertTrue(Row("OPT_EMPTY_INLINE"):Off())
+  Click(where.box.squares.TOPLEFT)
+  assertEquals("BOTTOMLEFT", ns.Opt("emptyCorner"))
+  Click(ResetButton())
+  assertEquals("TOPRIGHT", ns.Opt("emptyCorner"))
+  assertTrue(ns.Opt("emptyInline"))
+  assertFalse(ns.Opt("emptyEach"))
+  assertEquals(ns.bag.pinsFrame, EmptyCell():GetParent())
+end)
+
 test("a full bag keeps the cell of the free slots, and it still leads to «Свободные ячейки»", function()
   K.Reset()
   local id = SC_SIM_BAGDATA.slots[1].id

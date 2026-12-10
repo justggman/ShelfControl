@@ -25,7 +25,7 @@ _Screenshots will be added here._
 - **Your own order, names and spacing.** Drag a section header or a group label onto another one to change the order. In the settings: rename any section or group, switch off the groups you do not want (their items go to a broader group), let the groups of a section each start a new row, set the space between groups.
 - **Pinned.** A strip above the groups for the items you want at hand, in your order. Drag an item onto the strip to pin it, drag it from the strip onto the grid to unpin it. Only the hearthstone is pinned at first. In "Shelves" a pin icon stands for the strip's name.
 - **New items** glow in their place until you point at them or close the bag.
-- **Free slots.** One "Empty" cell per kind of bag with the number of free slots, or a cell for every free slot if you prefer to see them all. Drop an item on it to put the item into a free slot.
+- **Free slots.** One "Empty" cell per kind of bag with the number of free slots, or a cell for every free slot if you prefer to see them all. The cells stand at the top right by default; "Where" puts them in any corner. Drop an item on it to put the item into a free slot.
 - **Special bags.** Free slots of herb bags, quivers and other bags that take only some things are tinted in the bag's color (a color per bag type in the settings).
 - **Search** dims what does not match and moves nothing.
 - **Right click works as in the game**: use, equip, sell at a vendor, put into the bank. At a vendor a cell that stands for several stacks is sold whole. The item cells are the game's own secure item buttons, so this works in combat.
