@@ -523,7 +523,8 @@ function K.Lint(root, allow)
       frames[#frames + 1] = f
       -- a veil (a frame over the whole window that takes the mouse, as behind a question) shuts the window on purpose
       local r = Rect(f)
-      local veil = f ~= root and f:IsMouseEnabled() and r and whole and not Sticks(whole, r)
+      -- so does a sheet over a part of it that says so itself (Settings\Picker.lua: a click picks, not uses)
+      local veil = f ~= root and f:IsMouseEnabled() and r and whole and (f.veil or not Sticks(whole, r))
       if veil then veils[#veils + 1] = f end
       if f:IsObjectType("Button") and not veil then buttons[#buttons + 1] = f end
       if f:IsMouseEnabled() and not veil then mice[#mice + 1] = f end

@@ -353,6 +353,16 @@ function G.WordsFor(it)
   return id and G.Resolve(id)
 end
 
+-- The group that takes the item by a word, as it is in the list (shown or not), and that word.
+function G.WordHit(it)
+  local id = WordGroup(it)
+  if not id then return nil end
+  for _, w in ipairs(G.WordsOf(id)) do
+    if G.Takes({ words = { w } }, it) then return id, w end
+  end
+  return id
+end
+
 -- Does a group above «group» in the list take the item by a word?
 function G.TakenAbove(group, it) return WordGroup(it, group) ~= nil end
 

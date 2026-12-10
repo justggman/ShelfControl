@@ -64,6 +64,7 @@ Settings\Page.lua
 Settings\Window.lua
 Settings\Highlight.lua
 Settings\Combat.lua
+Settings\Picker.lua
 Settings\Rows\Setting.lua
 Settings\Rows\Controls.lua
 Settings\Rows\Blocks.lua
@@ -72,7 +73,10 @@ Settings\Rows\Catch.lua
 Settings\Groups\Model.lua
 Settings\Groups\Edits.lua
 Settings\Groups\Deleted.lua
+Settings\Sorting\Model.lua
 Settings\Rows\GroupList.lua
+Settings\Rows\Sorting.lua
+Settings\Rows\MovePanel.lua
 Settings\Pages\Base.lua
 Settings\Pages\View.lua
 Settings\Pages\Cells.lua
@@ -83,6 +87,7 @@ Settings\Pages\Views.lua
 Settings\Pages\Groups.lua
 Settings\Pages\GroupPage.lua
 Settings\Pages\SectionPage.lua
+Settings\Pages\Sorting.lua
 Settings\Live.lua
 Settings\LiveParts.lua
 Settings\LivePanel.lua

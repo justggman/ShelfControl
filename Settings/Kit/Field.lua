@@ -1,8 +1,8 @@
 -- Field: a box to type in.
---   Kit.Field:New(parent, { hint, search, onTyped, onCommit, max })
+--   Kit.Field:New(parent, { hint, search, onTyped, onCommit, onEnter, max })
 -- hint: the pale words shown while it is empty; search: a magnifier at the left and a «×» that clears it;
 -- onTyped(text) at every letter; onCommit(text) at Enter or when the box is left (Escape puts the old text
--- back and tells nobody).
+-- back and tells nobody). onEnter(text): at Enter only, before onCommit.
 local _, ns = ...
 local Kit = ns.UIKit
 local C, S = Kit.C, Kit.S
@@ -61,7 +61,11 @@ function Field:Init(parent, opts)
     end)
   end
 
-  f:SetScript("OnEnterPressed", function() self:Commit(); f:ClearFocus() end)
+  f:SetScript("OnEnterPressed", function()
+    if opts.onEnter then ns.Safe("settings", opts.onEnter, self:Text()) end
+    self:Commit()
+    f:ClearFocus()
+  end)
   f:SetScript("OnEscapePressed", function()
     f:SetText(self.kept)
     f:ClearFocus()
