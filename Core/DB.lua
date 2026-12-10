@@ -3,8 +3,9 @@
 --
 -- ShelfControlDB (the account):
 --   rules            itemID -> group id the player moved the item to
---   pos              window -> { point (a corner), x, y } in screen units
---   locked           window -> true while it may not be dragged
+--   pos              window -> { point (a corner), x, y } in screen units; the windows of snapshots
+--                    (Features\Alts.lua) as "altBag" and "altBank", absent while they stand by the live ones
+--   locked           window -> true while it may not be dragged ("bag", "bank", "altBag", "altBank")
 --   collapsed        window -> { section id -> true }
 --   folded           window -> { group id -> true } groups shown as their label only
 --   settings         the values below that differ from ns.DEFAULTS, plus: bank (the bank's own values),
@@ -246,5 +247,11 @@ function ns.Folded(win)
   return ns.db.folded[key]
 end
 
-function ns.IsLocked(win) return ns.db.locked[ns.SettingsOf(win)] and true or false end
-function ns.SetLockedState(win, locked) ns.db.locked[ns.SettingsOf(win)] = locked and true or nil end
+-- The lock of the live bank is the bag's while the bank shares its settings; a snapshot has its own.
+local function LockKey(win)
+  if win == "bag" or win == "bank" then return ns.SettingsOf(win) end
+  return win
+end
+
+function ns.IsLocked(win) return ns.db.locked[LockKey(win)] and true or false end
+function ns.SetLockedState(win, locked) ns.db.locked[LockKey(win)] = locked and true or nil end

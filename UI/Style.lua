@@ -90,7 +90,7 @@ end
 function St.ApplyBackground(f)
   local o = ns.Opt("bgOpacity") / 100
   f.bg:SetAlpha(o)
-  f.bgTint:SetColorTexture(0, 0, 0, 0.25)
+  f.bgTint:SetColorTexture(0, 0, 0, f.muted and St.MUTE.tint or 0.25)
   f.bgTint:SetAlpha(o)
 end
 
@@ -339,6 +339,52 @@ function St.Footer(f)
   cur:SetJustifyH("LEFT")
   footer.currencies = cur
   return footer
+end
+
+-- A window that is not live (a snapshot) is darker and colder than a live one: the rock grey and dim,
+-- the frame and the coin box grey, the portrait as it is; its item icons dimmed (St.ShadeIcon). By colour,
+-- not by transparency, so the world does not show through it.
+St.MUTE = { rock = { 0.45, 0.48, 0.53 }, tint = 0.35, frame = { 0.55, 0.57, 0.6 }, icon = 0.6, quest = 0.75 }
+
+-- The colour of a mark or a word in a window that is not live: as light as c, grey and a little cold.
+local greyed = {}
+function St.Grey(c)
+  local g = greyed[c]
+  if not g then
+    local l = 0.3 * c[1] + 0.59 * c[2] + 0.11 * c[3]
+    g = { l * 0.94, l * 0.98, l * 1.06, c[4] }
+    greyed[c] = g
+  end
+  return g
+end
+
+local function Grey(regions, c, skip)
+  for _, r in ipairs(regions) do
+    if r ~= skip and r:GetObjectType() == "Texture" then
+      r:SetDesaturated(true)
+      r:SetVertexColor(c[1], c[2], c[3])
+    end
+  end
+end
+
+function St.Mute(f, footer)
+  f.muted = true
+  f.bg:SetDesaturated(true)
+  f.bg:SetVertexColor(St.MUTE.rock[1], St.MUTE.rock[2], St.MUTE.rock[3])
+  Grey({ f.border:GetRegions() }, St.MUTE.frame, f.portrait)
+  if footer then Grey({ footer:GetRegions() }, St.MUTE.frame) end
+  St.ApplyBackground(f)
+end
+
+-- The icon of an item in a window that is not live: darker, its colours kept, so it is still easy to tell;
+-- the gold border of a quest item dimmed with it.
+function St.ShadeIcon(btn)
+  local icon = btn and btn.icon
+  if not icon then return end
+  local s, q = St.MUTE.icon, St.MUTE.quest
+  icon:SetAlpha(1)
+  icon:SetVertexColor(s, s, s)
+  if btn.IconQuestTexture then btn.IconQuestTexture:SetVertexColor(q, q, q) end
 end
 
 function St.SetLock(lock, locked)
