@@ -46,10 +46,11 @@ does → what it prints.
 ## Parts
 
 - [Rules that do not bend](docs/agents/01-rules-that-do-not-bend.md) - 4 KB
-- [Texts and what the windows show](docs/agents/02-texts-and-what-the-windows-show.md) - 2 KB
+- [Texts and what the windows show](docs/agents/02-texts-and-what-the-windows-show.md) - 3 KB
 - [Product decisions (ask the maintainer before changing)](docs/agents/03-product-decisions-ask-the-maintainer-bef.md) - 5 KB
 - [Layers](docs/agents/04-layers.md) - 5 KB
 - [Where to change what](docs/agents/05-where-to-change-what.md) - 4 KB
 - [Checking a change](docs/agents/06-checking-a-change.md) - 3 KB
 - [Code style](docs/agents/07-code-style.md) - 1 KB
 - [Releases](docs/agents/08-releases.md) - 2 KB
+- [Known problems of texts and settings (open, input for the settings rework)](docs/agents/09-known-text-problems.md) - 3 KB

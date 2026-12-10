@@ -32,7 +32,20 @@ What is on screen
 13. An empty list says in one sentence what will be here and how to put it here.
 14. An icon, a dot, a number or a mark is there only when it reports something real.
 15. One main action per page; the rest are quiet (the reset buttons at the bottom of the settings).
-16. Nothing moves or animates unless the movement explains an action.
+16. Nothing moves or animates unless it answers the player's action or marks an event he has to notice
+    (a new item, the group he has just changed).
 17. A setting is in one place of the window, not two.
 18. Parts are told apart by space and a heading, not by a box around everything. One accent colour; no
     glow, no coloured shadows, no emoji instead of icons.
+
+The window is in a game
+
+19. The window covers the game: a border, a padding or a caption stays only if the window reads worse
+    without it.
+20. The game's colours are taken (item quality, red "cannot", gold money, yellow quest, the glow of a
+    ready button): they get no meaning of ours and are not used as decoration.
+21. The usual state is silent: a mark, a colour, a highlight or a chat line appears when something
+    changed or is wrong, never to say that all is well.
+22. The add-on never speaks first: no chat line at login, no window on the first run, no "what's new".
+23. A mockup is drawn with the game's frames, font and sizes; what the game will not draw (rounded
+    corners, shadows, a tooltip on hover where the game has none) is not in the mockup.
