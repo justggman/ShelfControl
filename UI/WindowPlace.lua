@@ -13,8 +13,7 @@ function W:Draggable(frame)
 end
 
 function W:StartMove()
-  if self.snapshot then return end     -- a snapshot is put beside the live windows (opts.place), not dragged
-  if ns.IsLocked(self.key) or self:CursorItem() then return end
+  if ns.IsLocked(self.placeKey) or self:CursorItem() then return end
   if InCombatLockdown() then ns.Fail(T.ST_COMBAT_MOVE); return end
   self.moving = true
   self.frame:StartMoving()
@@ -24,14 +23,15 @@ function W:StopMove()
   if not self.moving then return end
   self.moving = nil
   self.frame:StopMovingOrSizing()
-  ns.AfterCombat("position", function() self:SavePosition() end)
+  ns.AfterCombat("position", function() self:SavePosition(true) end)
 end
 
--- The lock is one of the settings the bank shares with the bag (ns.SettingsOf), so every window shows it.
+-- The live bank's lock is the bag's while it shares the bag's settings (ns.SettingsOf), so every window
+-- shows its own lock again. A snapshot's lock is its own (placeKey).
 function W:SetLocked(locked)
-  ns.SetLockedState(self.key, locked)
+  ns.SetLockedState(self.placeKey, locked)
   for _, w in ipairs(ns.AllWindows()) do
-    local on = ns.IsLocked(w.key)
+    local on = ns.IsLocked(w.placeKey)
     if on then w:StopMove() end
     St.SetLock(w.footer.lock, on)
   end
@@ -57,37 +57,57 @@ function ns.CornerOf(left, top, w, h, screenW, screenH, want)
   return corner, x, y
 end
 
--- Where the window is now -> saved, and the window is held by that corner from now on.
-function W:SavePosition()
-  if self.opts.place then self.reanchor = nil; return self:RestorePosition() end   -- nothing of it is kept
-  local f = self.frame
+-- A frame's place kept under key: where it is now, by the corner want names (or the nearest one).
+function ns.KeepPlace(f, key, want)
   local left, top = f:GetLeft(), f:GetTop()
-  if not (left and top and UIParent) then return end
+  if not (left and top and UIParent) then return false end
   local s = f:GetScale() or 1
   local corner, x, y = ns.CornerOf(left * s, top * s, f:GetWidth() * s, f:GetHeight() * s,
-                                   UIParent:GetWidth(), UIParent:GetHeight(), self:Opt("anchor"))
-  ns.db.pos[self.key] = { point = corner, x = x, y = y }
-  self.reanchor = nil
-  self:RestorePosition()
+                                   UIParent:GetWidth(), UIParent:GetHeight(), want)
+  ns.db.pos[key] = { point = corner, x = x, y = y }
+  return true
 end
 
--- opts.place(win): a window that has no place of its own (a snapshot) is put by it.
-function W:RestorePosition()
-  if self.opts.place then return self.opts.place(self) end
-  local f = self.frame
-  local p = ns.db.pos[self.key]
-  if not (type(p) == "table" and IS_CORNER[p.point]) then p = self.opts.defaultPosition end
-  if not p then return end
+-- The place kept under key, nil when there is none.
+function ns.KeptPlace(key)
+  local p = ns.db.pos[key]
+  return type(p) == "table" and IS_CORNER[p.point] and p or nil
+end
+
+-- Puts a frame by a kept place ({ point, x, y }).
+function ns.PutAt(f, p)
   local s = f:GetScale() or 1
   if s <= 0 then s = 1 end
   f:ClearAllPoints()
   f:SetPoint(p.point, UIParent, p.point, (p.x or 0) / s, (p.y or 0) / s)
 end
 
+-- Where the window is now -> saved, and the window is held by that corner from now on. A window put by
+-- opts.place (a snapshot) keeps a place only once the player has dragged it (dropped).
+function W:SavePosition(dropped)
+  if self.opts.place and not (dropped or ns.KeptPlace(self.placeKey)) then
+    self.reanchor = nil
+    return self:RestorePosition()
+  end
+  if not ns.KeepPlace(self.frame, self.placeKey, self:Opt("anchor")) then return end
+  self.reanchor = nil
+  self:RestorePosition()
+end
+
+-- The kept place; without one, opts.place(win) puts the window (a snapshot: beside the live windows),
+-- else opts.defaultPosition.
+function W:RestorePosition()
+  local p = ns.KeptPlace(self.placeKey)
+  if not p and self.opts.place then return self.opts.place(self) end
+  p = p or self.opts.defaultPosition
+  if not p then return end
+  ns.PutAt(self.frame, p)
+end
+
 -- The corner named in the settings changed, or the place was reset: an open window takes the corner at
 -- once, a closed one when it opens next (its size is not known before).
 function W:Reanchor(reset)
-  if reset then ns.db.pos[self.key] = nil end
+  if reset then ns.db.pos[self.placeKey] = nil end
   self:RestorePosition()
   if self:Opt("anchor") == "auto" and reset then self.reanchor = nil; return end
   if self:IsShown() and not InCombatLockdown() then self:SavePosition() else self.reanchor = true end

@@ -32,6 +32,9 @@ end
 local SEP = { 0.54, 0.44, 0.28 }            -- «Shelves»: divider and the mark of a wrapped row
 local VSEP = { 0.42, 0.32, 0.2, 0.85 }      -- «Sections»: hairline in the gap
 local TINT = { 0.91, 0.78, 0.55 }           -- «Shelves»: the faint tint behind a group
+local PLATE = { 1, 0.92, 0.75 }             -- «Sections»: the faint plate behind a group
+local EMPTY_LINE = { 0.23, 0.18, 0.11 }     -- the line over the free slots
+local FREE_FILL = { 0.14, 0.11, 0.055 }     -- the dark round ground of the free slots' icon
 local SHADES = { 0, 1, 1.8, 2.6 }
 -- the exchange badge on a group's name (W:PaintSpare): 14 px and a gap of 2
 local BADGE_W = 16
@@ -128,7 +131,8 @@ function W:Draw()
     local t = self.shelfLines[nLine]
     if not t then
       t = content:CreateTexture(nil, "ARTWORK")
-      t:SetColorTexture(St.LINE[1], St.LINE[2], St.LINE[3], 0.55)
+      local c = self:Ink(St.LINE)
+      t:SetColorTexture(c[1], c[2], c[3], 0.55)
       t:SetHeight(1)
       self.shelfLines[nLine] = t
     end
@@ -214,7 +218,10 @@ function W:Draw()
       -- a collapsed shelf is dimmer, its number in the labels' gold (the free slots' number stays white)
       local dim = sec.collapsed and not slim
       hdr.icon:SetAlpha(dim and 0.78 or 1)
-      hdr.count:SetTextColor(St.LABEL[1], St.LABEL[2], St.LABEL[3])
+      hdr.icon:SetDesaturated(self.snapshot)     -- a snapshot's shelves: grey icons, as its frame
+      hdr.ring:SetDesaturated(self.snapshot)
+      local label = self:Ink(St.LABEL)
+      hdr.count:SetTextColor(label[1], label[2], label[3])
       hdr.rail:SetHeight(math.max(1, sec.bodyH - g.cell - 3))
       if slim then
         hdr.text:SetPoint("LEFT", hdr, "LEFT", g.rail, 0)
@@ -229,7 +236,8 @@ function W:Draw()
       hdr:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -sec.y)
       hdr.text:SetPoint("LEFT", hdr, "LEFT", 0, 0)
       ScaleFont(hdr.text, St.FONT, head.font / 14)
-      hdr.text:SetTextColor(St.LABEL[1], St.LABEL[2], St.LABEL[3])
+      local label = self:Ink(St.LABEL)
+      hdr.text:SetTextColor(label[1], label[2], label[3])
       hdr.arrow:SetPoint("RIGHT", hdr, "RIGHT", 0, 0)
       hdr.arrow:SetSize(head.arrow, head.arrow)
       hdr.arrow:SetRotation(sec.collapsed and 0 or -math.pi / 2)
@@ -248,6 +256,7 @@ function W:Draw()
 
   -- the marks between groups (no room of their own: inside the gaps)
   local shades = L.Shades(lay)
+  local tintC, sepC, vsepC, plateC = self:Ink(TINT), self:Ink(SEP), self:Ink(VSEP), self:Ink(PLATE)
   if shelves then
     local marks = ns.Opt("shelfMarks", self.key)
     local tint = marks == "tint" or marks == "both"
@@ -259,12 +268,12 @@ function W:Draw()
         local a = 0.07 * SHADES[s + 1]
         local padY = Clamp(math.floor(blk.section.rowGap / 2) - 1, 2, 5)
         if blk.label then
-          Mark(blk.x - padX, blk.y - padY, blk.w + 2 * padX, blk.h + 2 * padY, TINT[1], TINT[2], TINT[3], a)
+          Mark(blk.x - padX, blk.y - padY, blk.w + 2 * padX, blk.h + 2 * padY, tintC[1], tintC[2], tintC[3], a)
         else
           for i, r in ipairs(blk.rects) do
             local top = i == 1 and padY or 0
             local bottom = i < #blk.rects and blk.rects[i + 1].y - r.y - r.h or padY
-            Mark(r.x - padX, r.y - top, r.w + 2 * padX, r.h + top + bottom, TINT[1], TINT[2], TINT[3], a)
+            Mark(r.x - padX, r.y - top, r.w + 2 * padX, r.h + top + bottom, tintC[1], tintC[2], tintC[3], a)
           end
         end
       end
@@ -273,7 +282,7 @@ function W:Draw()
         for i, r in ipairs(blk.rects) do
           if i > 1 then
             local th = math.min(26, r.h)
-            Mark(r.x - 4, r.y + (r.h - th) / 2, 2, th, SEP[1], SEP[2], SEP[3], 1)
+            Mark(r.x - 4, r.y + (r.h - th) / 2, 2, th, sepC[1], sepC[2], sepC[3], 1)
           end
         end
       end
@@ -282,7 +291,7 @@ function W:Draw()
       for _, s in ipairs(lay.seps) do
         if not s.section.collapsed then
           local wd = s.gapW >= 10 and 2 or 1
-          Mark(math.floor(s.x - wd / 2 + 0.5), s.y, wd, s.h, SEP[1], SEP[2], SEP[3], 1)
+          Mark(math.floor(s.x - wd / 2 + 0.5), s.y, wd, s.h, sepC[1], sepC[2], sepC[3], 1)
         end
       end
     end
@@ -304,13 +313,14 @@ function W:Draw()
         if marks == "tint" then
           -- a faint plate behind each group, with a fainter edge
           local x, y, w, h = b.x - pad, b.y - 2, b.w + 2 * pad, b.h + 4
-          Mark(x, y, w, 1, 1, 0.92, 0.75, 0.07)
-          Mark(x, y + h - 1, w, 1, 1, 0.92, 0.75, 0.07)
-          Mark(x, y + 1, 1, h - 2, 1, 0.92, 0.75, 0.07)
-          Mark(x + w - 1, y + 1, 1, h - 2, 1, 0.92, 0.75, 0.07)
-          Mark(x + 1, y + 1, w - 2, h - 2, 1, 0.92, 0.75, 0.055)
+          local r, gr, bl = plateC[1], plateC[2], plateC[3]
+          Mark(x, y, w, 1, r, gr, bl, 0.07)
+          Mark(x, y + h - 1, w, 1, r, gr, bl, 0.07)
+          Mark(x, y + 1, 1, h - 2, r, gr, bl, 0.07)
+          Mark(x + w - 1, y + 1, 1, h - 2, r, gr, bl, 0.07)
+          Mark(x + 1, y + 1, w - 2, h - 2, r, gr, bl, 0.055)
         elseif marks == "line" and i < #row then
-          Mark(b.x + b.w + q.gap / 2 - 0.5, b.y - 1, 1, rh + 2, VSEP[1], VSEP[2], VSEP[3], VSEP[4])
+          Mark(b.x + b.w + q.gap / 2 - 0.5, b.y - 1, 1, rh + 2, vsepC[1], vsepC[2], vsepC[3], vsepC[4])
         end
       end
     end
@@ -414,7 +424,8 @@ function W:Draw()
   for _, h in ipairs(self.headers) do h.nameColor = { h.text:GetTextColor() } end
   if not self.emptyLine then
     self.emptyLine = content:CreateTexture(nil, "ARTWORK")
-    self.emptyLine:SetColorTexture(0.23, 0.18, 0.11, 1)
+    local c = self:Ink(EMPTY_LINE)
+    self.emptyLine:SetColorTexture(c[1], c[2], c[3], 1)
     self.emptyLine:SetHeight(1.5)
   end
   self.emptyLine:ClearAllPoints()
@@ -440,7 +451,8 @@ function W:MakeFreeIcon()
   local b = CreateFrame("Button", nil, self.content)
   b.fill = b:CreateTexture(nil, "BACKGROUND", nil, 1)
   b.fill:SetPoint("CENTER")
-  b.fill:SetColorTexture(0.14, 0.11, 0.055, 1)
+  local fill = self:Ink(FREE_FILL)
+  b.fill:SetColorTexture(fill[1], fill[2], fill[3], 1)
   b.ring = b:CreateTexture(nil, "BORDER")
   b.ring:SetPoint("CENTER")
   b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -453,7 +465,8 @@ function W:MakeFreeIcon()
     t:AddMaskTexture(mask)
   end
   b.rail = b:CreateTexture(nil, "ARTWORK")
-  b.rail:SetColorTexture(St.LINE[1], St.LINE[2], St.LINE[3], 1)
+  local line = self:Ink(St.LINE)
+  b.rail:SetColorTexture(line[1], line[2], line[3], 1)
   b.rail:SetWidth(2)
   b.rail:SetPoint("TOP", b, "BOTTOM", 0, -3)
   b:SetScript("OnEnter", function(icon)
@@ -487,7 +500,8 @@ function W:Resize()
   f:SetHeight(y + contentH + below)
   self:PlaceThumb()
   self:PlaceButtons()
-  if self.opts.place then self.opts.place(self) end    -- a window that is put beside others (a snapshot)
+  -- a window put beside others (a snapshot) follows them, unless the player gave it a place
+  if self.opts.place and not self.moving then self:RestorePosition() end
 end
 
 -- The scroll thumb: shown only while the groups do not fit; its place follows the scroll.
@@ -497,7 +511,8 @@ function W:PlaceThumb()
   local t = self.thumb
   if not t then
     t = self.frame:CreateTexture(nil, "OVERLAY")
-    t:SetColorTexture(St.LINE[1] * 1.6, St.LINE[2] * 1.6, St.LINE[3] * 1.6, 0.9)
+    local c = self:Ink(St.LINE)
+    t:SetColorTexture(c[1] * 1.6, c[2] * 1.6, c[3] * 1.6, 0.9)
     t:SetWidth(3)
     self.thumb = t
   end
@@ -568,8 +583,7 @@ function W:Paint()
     self.hoverKind, self.hoverCell = nil, nil
   end
   local glow = self.opts.newItems and ns.Opt("newItems") and true or false
-  -- a snapshot is not live: its icons are pale, with no cooldown (the slot is not the player's)
-  local alpha = self.snapshot and ns.SNAPSHOT_ALPHA or 1
+  -- a snapshot is not live: its icons are dimmed (St.ShadeIcon), with no cooldown (the slot is not the player's)
   local countSize = ns.Opt("countSize")
   -- item buttons: show what their slot holds now
   for _, h in ipairs(self.pool) do
@@ -580,7 +594,7 @@ function W:Paint()
       local btn, o = h.button, h.overlay
       if st then
         ns.FillItemButton(btn, st.icon, st.count, st.q, st.link, st.locked, st.total)
-        if btn.icon then btn.icon:SetAlpha(alpha) end
+        if self.snapshot then St.ShadeIcon(btn) end
         if btn.Cooldown and C_Container.GetContainerItemCooldown and not self.snapshot then
           local s, d, e = C_Container.GetContainerItemCooldown(bag, slot)
           if CooldownFrame_Set then CooldownFrame_Set(btn.Cooldown, s, d, e) end
@@ -679,7 +693,7 @@ function W:PaintFooter()
   if money then
     footer.money:SetText(St.Money(self.opts.money and self.opts.money(self) or (GetMoney and GetMoney() or 0)))
   end
-  St.SetLock(footer.lock, ns.IsLocked(self.key))
+  St.SetLock(footer.lock, ns.IsLocked(self.placeKey))
 end
 
 -- Where a dropped item moves to a group, shown while the player's key is held: the name on every group label
@@ -712,7 +726,7 @@ function W:PaintSpare()
   local gold = on and not self.snapshot      -- nothing can be dropped into a snapshot
   for _, b in ipairs(self.labels) do
     if b.tag then b:SetShown(on) end
-    local c = gold and b.group and St.GOLD or St.LABEL_SMALL
+    local c = gold and b.group and St.GOLD or self:Ink(St.LABEL_SMALL)
     b.text:SetTextColor(c[1], c[2], c[3])
     local show = badge and b.group ~= nil and full[b.group] == true and b:IsShown()
     if show then

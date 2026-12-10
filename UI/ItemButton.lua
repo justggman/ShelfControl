@@ -13,7 +13,6 @@ local _, ns = ...
 local St = ns.Style
 
 ns.BUTTON = 37       -- the size the game draws its item button for; a cell of another size scales the button
-ns.SNAPSHOT_ALPHA = 0.85   -- the icons of a snapshot: readable, only a little paler than live ones
 
 local function SetTex(btn, tex)
   if SetItemButtonTexture then SetItemButtonTexture(btn, tex) elseif btn.SetItemButtonTexture then btn:SetItemButtonTexture(tex) end

@@ -1,9 +1,10 @@
 -- Alts: what the account's other characters have - their bags and their bank - and this character's bank
 -- away from the banker, as they were when last seen (Game\Snapshot.lua). They are shown in windows of
 -- their own (W.New with «snapshot»): laid out by the player's own groups, but nothing in them moves; an item
--- there only says what it is and goes into the chat with Shift. Such a window looks muted (a grey frame,
--- icons a little paler) and says how old what it shows is, so it is never taken for the live bag. It
--- stands beside the live windows, where the live bank opens, never on them; one snapshot at a time.
+-- there only says what it is and goes into the chat with Shift. Such a window looks muted (darker and
+-- grey, icons dimmed, St.Mute) and says how old what it shows is, so it is never taken for the live bag.
+-- It stands beside the live windows, where the live bank opens, never on them; one snapshot at a time.
+-- Dragged, it keeps its own place and has its own lock ("altBag", "altBank"), apart from the live ones.
 -- Ways in: the portrait of the bag (the menu of characters) and the round chest button «Bank».
 -- With the key held: an item's tooltip says how many each character has, the money of a window's footer
 -- lists every character's gold.
@@ -69,16 +70,6 @@ local function SetClassIcon(tex, class)
     tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
   else
     SetIcon(tex, "Interface\\Icons\\INV_Misc_QuestionMark")
-  end
-end
-
--- The frame of a window that is not live: its border grey, the portrait as it is.
-local function Mute(f)
-  for _, r in ipairs({ f.border:GetRegions() }) do
-    if r ~= f.portrait and r:GetObjectType() == "Texture" then
-      r:SetDesaturated(true)
-      r:SetVertexColor(0.7, 0.7, 0.7)
-    end
   end
 end
 
@@ -192,7 +183,7 @@ local function FillKeys()
     holder:SetPoint("TOPLEFT", f, "TOPLEFT", KEY_PAD + ((i - 1) % KEY_COLS) * step, -KEY_PAD - math.floor((i - 1) / KEY_COLS) * step)
     ns.SizeItemButton(b, cell, countSize)
     ns.FillItemButton(b, st.icon, st.count, st.q, st.link, false)
-    if b.icon then b.icon:SetAlpha(ns.SNAPSHOT_ALPHA) end
+    St.ShadeIcon(b)
     holder:Show()
   end
   for i = #stacks + 1, #f.buttons do f.buttons[i]:Hide() end
@@ -234,8 +225,9 @@ local PortraitButton
 ---------------------------------------------------------------- where a snapshot stands
 -- A snapshot stands beside the live windows, never on them: where the live bank opens (left of the bag);
 -- with the live bank open, left of it; when that place is taken, left of the leftmost live window, then
--- right of the rightmost. Only one snapshot shows at a time, so they all take that one place. It is not
--- dragged and nothing of its place is kept: it follows the live windows.
+-- right of the rightmost. Only one snapshot shows at a time, so they all take that one place, and follow
+-- the live windows. Once the player drags one, it keeps that place (ns.db.pos: "altBag" for the bags,
+-- "altBank" for a bank and the window of a bank never seen) until the window's place is reset.
 local GAP = 8
 
 -- A shown frame's rectangle in screen units (left, top, right, bottom); nil when it is not on screen.
@@ -298,11 +290,18 @@ local function PlaceFrame(f)
   f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l / s, t / s)
 end
 
+-- The window of a bank never seen: at the bank snapshot's own place, else beside the live windows.
+local function PlaceUnseen(f)
+  local p = ns.KeptPlace("altBank")
+  if p then ns.PutAt(f, p) else PlaceFrame(f) end
+end
+
 -- The snapshot on screen is put beside the live windows again: one of them opened, closed, moved or grew.
 function Alts.Place()
-  if altBag and altBag:IsShown() then PlaceFrame(altBag.frame) end
-  if altBank and altBank:IsShown() then PlaceFrame(altBank.frame) end
-  if unseen and unseen:IsShown() then PlaceFrame(unseen) end
+  for _, w in ipairs({ altBag or false, altBank or false }) do
+    if w and w:IsShown() and not w.moving then w:RestorePosition() end
+  end
+  if unseen and unseen:IsShown() and not unseen.moving then PlaceUnseen(unseen) end
 end
 
 -- A window of snapshots: the settings of the live window of its kind (scale, groups), its own place.
@@ -311,6 +310,7 @@ local function MakeSnapshot(key, name, buttons)
   local win
   win = W.New({
     key = key,
+    placeKey = key == "bank" and "altBank" or "altBag",
     name = ns.PREFIX .. name,
     title = "",
     snapshot = true,
@@ -323,7 +323,7 @@ local function MakeSnapshot(key, name, buttons)
     place = function(w) PlaceFrame(w.frame) end,
     onClose = function() if key == "bag" and altKeys then altKeys:Hide() end end,
   })
-  Mute(win.frame)
+  St.Mute(win.frame, win.footer)
   GoldList(win)
   table.insert(ns.snapshots, win)
   return win
@@ -375,8 +375,23 @@ local function MakeUnseen()
   f:Hide()
   if UISpecialFrames then table.insert(UISpecialFrames, name) end
   St.Window(f, "", BANK_PORTRAIT)
-  Mute(f)
+  St.Mute(f)
   f.closeButton:SetScript("OnClick", function() f:Hide() end)
+  -- dragged like the bank snapshot, by its place and lock ("altBank")
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function()
+    if ns.IsLocked("altBank") then return end
+    f.moving = true
+    f:StartMoving()
+  end)
+  f:SetScript("OnDragStop", function()
+    if not f.moving then return end
+    f.moving = nil
+    f:StopMovingOrSizing()
+    ns.KeepPlace(f, "altBank", ns.Opt("anchor", "bank"))
+    PlaceUnseen(f)
+  end)
   f.text = St.Text(f, "GameFontHighlight", St.FAINT)
   f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 24, -40)
   f.text:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -24, 12)
@@ -404,7 +419,7 @@ local function ShowUnseen(key, c, me)
   f:SetScale(s > 0 and s or 1)
   f:Show()
   St.FitTitle(f)
-  PlaceFrame(f)
+  PlaceUnseen(f)
 end
 
 -- Shows a part ("bags", "bank") of a character's snapshot in its window.

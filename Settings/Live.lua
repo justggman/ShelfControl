@@ -306,7 +306,7 @@ local function Build(win)
       return Paint()
     end
     if zone.part ~= "window" then return end
-    if ns.IsLocked(win.key) then Live.Say(T.LIVE_LOCKED); return end
+    if ns.IsLocked(win.placeKey) then Live.Say(T.LIVE_LOCKED); return end
     win:StartMove()
   end)
   o:SetScript("OnDragStop", function()
@@ -521,7 +521,7 @@ function Live.Revert()
   Refill(ns.db.pos, s.pos)
   Refill(ns.db.rules, s.rules)
   ns.cdb.currencies = Copy(s.currencies)
-  for _, w in ipairs(ns.AllWindows()) do St.SetLock(w.footer.lock, ns.IsLocked(w.key)) end
+  for _, w in ipairs(ns.AllWindows()) do St.SetLock(w.footer.lock, ns.IsLocked(w.placeKey)) end
   ns.OnSettingChanged()
   Live.Dock()
   Live.Refresh()

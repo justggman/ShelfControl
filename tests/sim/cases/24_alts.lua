@@ -46,6 +46,28 @@ end
 -- Where the live bag stands when nothing is saved (Features\Bag.lua): the live bank kept there.
 local BAG_PLACE = { point = "BOTTOMRIGHT", x = -80, y = 110 }
 
+-- A drag of a window by the mouse to a spot (left and top edge, screen units): the game moves the frame
+-- only when the add-on started the move.
+local function DragTo(f, l, t)
+  f:GetScript("OnDragStart")(f, "LeftButton")
+  if (f.window and f.window.moving) or f.moving then
+    local s = f:GetScale()
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l / s, t / s)
+  end
+  f:GetScript("OnDragStop")(f)
+end
+local function At(f, l, t)
+  local b = Box(f)
+  return math.abs(b.l - l) < 1 and math.abs(b.t - t) < 1
+end
+
+-- The icon of an item in a snapshot: as solid as a live one, darker (St.ShadeIcon).
+local function Shaded(icon)
+  local r, g, b = icon:GetVertexColor()
+  return math.abs(icon:GetAlpha() - 1) < 0.01 and r < 0.75 and g < 0.75 and b < 0.75
+end
+
 -- The add-on's own errors written to the chat (ns.Safe) since the n-th line.
 local function ChatErrors(n)
   local head, out = T.CHAT_ERROR:match("^(.-)%%s"), {}
@@ -114,12 +136,18 @@ test("another character's bags: a muted window of its own beside the live bag, w
   assertTrue(Text(f.slotCount):find(T.F("AGE_HOURS", 2), 1, true) ~= nil)
   assertTrue(Text(win.footer.money):find("123", 1, true) ~= nil)
   assertEquals(T.F("ALT_SEARCH", "Jaina"), Text(win.searchBox.Instructions))
-  -- the items are there, faded
+  -- the items are there, darker than live ones; the window darker than the live bag, not see-through
   local buttons = Items(win)
   assertTrue(#buttons > 0)
   for _, b in ipairs(buttons) do
-    if b:IsVisible() and b.icon then assertTrue(math.abs(b.icon:GetAlpha() - ns.SNAPSHOT_ALPHA) < 0.01) end
+    if b:IsVisible() and b.icon then assertTrue(Shaded(b.icon)) end
   end
+  for _, b in ipairs(Items(ns.bag)) do
+    if b:IsVisible() and b.icon then assertFalse(Shaded(b.icon)) end
+  end
+  local live, muted = ShelfControlBag.bg, f.bg
+  assertTrue(select(1, muted:GetVertexColor()) < select(1, live:GetVertexColor()) - 0.1)
+  assertEquals(live:GetAlpha(), muted:GetAlpha())
   -- nothing to put things into: no «+», no swap cell, no spare
   local bad = {}
   for _, c in ipairs(win.cells) do
@@ -208,6 +236,124 @@ test("where a snapshot goes: the live bank's place, else beside the live windows
   assertEquals("92 650", l .. " " .. t)
 end)
 
+test("a snapshot is dragged and keeps its own place; the lock of the live bag does not hold it", function()
+  Start()
+  Jaina()
+  K.OpenBag()
+  ns.bag:SetLocked(true)
+  Alts.Show(ALT, "bags")
+  K.Run(0.1)
+  local win = (Alts.Windows())
+  assertFalse(ns.IsLocked(win.placeKey))
+  assertEquals(1, ns.bag.footer.lock.tex:GetAlpha())       -- the live bag shows its lock closed
+  assertTrue(win.footer.lock.tex:GetAlpha() < 1)            -- the snapshot its own, open
+  DragTo(win.frame, 200, 1150)
+  assertTrue(At(win.frame, 200, 1150))
+  assertEquals("altBag", win.placeKey)
+  assertTrue(ns.db.pos.altBag ~= nil)
+  assertEquals(nil, ns.db.pos.bag)
+  assertTrue(ns.IsLocked("bag"))
+  -- it stays there when the live bag closes and opens, and opens there again
+  K.CloseBag()
+  K.OpenBag()
+  K.Run(0.1)
+  assertTrue(At(win.frame, 200, 1150))
+  win:Close()
+  Alts.Show(ALT, "bags")
+  K.Run(0.1)
+  assertTrue(At(win.frame, 200, 1150))
+end)
+
+test("a snapshot's lock is its own: locked, it stays; the live bag still moves", function()
+  Start()
+  Jaina()
+  K.OpenBag()
+  Alts.Show(ALT, "bags")
+  K.Run(0.1)
+  local win = (Alts.Windows())
+  local before = Box(win.frame)
+  win.footer.lock:Click()
+  assertTrue(ns.IsLocked("altBag"))
+  assertFalse(ns.IsLocked("bag"))
+  assertEquals(1, win.footer.lock.tex:GetAlpha())
+  assertTrue(ns.bag.footer.lock.tex:GetAlpha() < 1)
+  DragTo(win.frame, 100, 600)
+  assertFalse(win.moving and true or false)
+  assertTrue(At(win.frame, before.l, before.t))
+  assertEquals(nil, ns.db.pos.altBag)
+  DragTo(ShelfControlBag, 600, 1150)
+  assertTrue(ns.db.pos.bag ~= nil)
+  assertTrue(At(ShelfControlBag, 600, 1150))
+end)
+
+test("banks: the live bank and a bank snapshot have each their own place and lock; the bags' snapshot its own", function()
+  Start()
+  Jaina()
+  A_Admin.FireEvent("BANKFRAME_OPENED")
+  K.Run(0.1)
+  ns.bank:SetLocked(true)                    -- the bank shares the bag's settings: the bag's lock
+  Alts.Show(ALT, "bank")
+  K.Run(0.1)
+  local _, bank = Alts.Windows()
+  assertEquals("altBank", bank.placeKey)
+  assertFalse(ns.IsLocked("altBank"))
+  local liveAt = Box(ns.bank.frame)
+  DragTo(bank.frame, 150, 1100)
+  assertTrue(At(bank.frame, 150, 1100))
+  assertTrue(ns.db.pos.altBank ~= nil)
+  assertTrue(At(ns.bank.frame, liveAt.l, liveAt.t))
+  -- the bags' snapshot does not take the bank snapshot's place
+  Alts.Show(ALT, "bags")
+  K.Run(0.1)
+  local bags = (Alts.Windows())
+  assertEquals(nil, ns.db.pos.altBag)
+  assertFalse(At(bags.frame, 150, 1100))
+  -- the bank with settings of its own: its lock apart from the snapshot's
+  ns.SetOpt("bankSame", false)
+  ns.bank:SetLocked(false)
+  bank.footer.lock:Click()
+  assertTrue(ns.IsLocked("altBank"))
+  assertFalse(ns.IsLocked("bank"))
+  -- a bank never seen stands where the bank snapshot was put
+  bank:Close()
+  Jaina(false)
+  Alts.Show(ALT, "bank")
+  K.Run(0.1)
+  local _, _, unseen = Alts.Windows()
+  assertTrue(Shown(unseen))
+  assertTrue(At(unseen, 150, 1100))
+end)
+
+test("the window of a bank never seen is dragged by the bank snapshot's place and lock", function()
+  local bag = Start()
+  bag.bankButton:Click()
+  K.Run(0.1)
+  local _, _, unseen = Alts.Windows()
+  DragTo(unseen, 250, 600)
+  assertTrue(At(unseen, 250, 600))
+  assertTrue(ns.db.pos.altBank ~= nil)
+  ns.SetLockedState("altBank", true)
+  DragTo(unseen, 50, 500)
+  assertTrue(At(unseen, 250, 600))
+end)
+
+test("every setting back to its default: the snapshots stand beside the live windows again, unlocked", function()
+  Start()
+  Jaina()
+  K.OpenBag()
+  Alts.Show(ALT, "bags")
+  K.Run(0.1)
+  local win = (Alts.Windows())
+  DragTo(win.frame, 200, 1150)
+  win.footer.lock:Click()
+  ns.ResetSettings()
+  K.Run(0.1)
+  assertEquals(nil, ns.db.pos.altBag)
+  assertFalse(ns.IsLocked("altBag"))
+  assertFalse(At(win.frame, 200, 1150))
+  assertFalse(Covers(win.frame, ShelfControlBag))
+end)
+
 test("asked in a fight, another character's bags open when it ends (cells are made out of combat)", function()
   Start()
   Jaina()
@@ -245,7 +391,7 @@ test("the cells of a snapshot are made of what the game has: bags, keys and bank
     for _, h in ipairs(keys.buttons) do
       if h:IsVisible() and h.button:IsVisible() then
         shown = shown + 1
-        assertTrue(math.abs(h.button.icon:GetAlpha() - ns.SNAPSHOT_ALPHA) < 0.01)
+        assertTrue(Shaded(h.button.icon))
       end
     end
     assertEquals(#Snap.Read(ALT, "keys"), shown)

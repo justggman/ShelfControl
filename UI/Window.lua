@@ -12,6 +12,7 @@
 local _, ns = ...
 local L, G, S, St, Scan, T = ns.Layout, ns.Groups, ns.Store, ns.Style, ns.Scan, ns.L
 local W = {}
+local ARROW, BAND, FILL = { 0.5, 0.41, 0.29 }, { 0.89, 0.78, 0.58, 0.07 }, { 0.14, 0.11, 0.055 }
 W.__index = W
 ns.Window = W
 
@@ -33,7 +34,9 @@ local PAD, TOP, TOOLBAR, BUTTON = W.PAD, W.TOP, W.TOOLBAR, ns.BUTTON
 --       slot count), money (function(win) -> the money of the footer). Its cells only show (no pins, no
 --       «+», no drops, no order by dragging), and it is laid out in a fight too.
 function W.New(opts)
-  local self = setmetatable({ opts = opts, key = opts.key, pool = {}, cells = {}, labels = {}, headers = {}, shelfLines = {},
+  -- key: whose settings the window has; placeKey: whose place and lock (a snapshot's own, ns.db.pos).
+  local self = setmetatable({ opts = opts, key = opts.key, placeKey = opts.placeKey or opts.key,
+                              pool = {}, cells = {}, labels = {}, headers = {}, shelfLines = {},
                               stacks = {}, units = {}, byKey = {}, totals = {}, rep = {}, query = "",
                               snapshot = opts.snapshot and true or false }, W)
   local f = CreateFrame("Frame", opts.name, UIParent)
@@ -143,9 +146,9 @@ function W.New(opts)
   self.footer = footer
   f.footer = footer
   local lock = footer.lock
-  St.Tooltip(lock, function() return ns.IsLocked(self.key) and T.BTN_UNLOCK or T.BTN_LOCK end)
+  St.Tooltip(lock, function() return ns.IsLocked(self.placeKey) and T.BTN_UNLOCK or T.BTN_LOCK end)
   lock:SetScript("OnClick", function()
-    self:SetLocked(not ns.IsLocked(self.key))
+    self:SetLocked(not ns.IsLocked(self.placeKey))
     if GameTooltip:IsOwned(lock) then lock:GetScript("OnEnter")(lock) end
   end)
   return self
@@ -343,13 +346,14 @@ function W:GetLabel(i)
   b = CreateFrame("Button", nil, self.content)
   b:SetHeight(L.LABEL_H)
   b:RegisterForClicks("LeftButtonUp")
-  b.text = St.Text(b, St.FONT_SMALL, St.LABEL_SMALL)
+  b.text = St.Text(b, St.FONT_SMALL, self:Ink(St.LABEL_SMALL))
   b.text:SetPoint("TOPLEFT", 0, -1)
   b.arrow = b:CreateTexture(nil, "ARTWORK")
   b.arrow:SetTexture(St.ARROW)
   b.arrow:SetSize(10, 10)
   b.arrow:SetPoint("LEFT", b.text, "RIGHT", 3, 0)
-  b.arrow:SetVertexColor(0.5, 0.41, 0.29)
+  local a = self:Ink(ARROW)
+  b.arrow:SetVertexColor(a[1], a[2], a[3])
   b.arrow:Hide()
   -- «Shelves»: the same button is the name tag of a group (W:Draw), cut to the width it is given
   b.back = b:CreateTexture(nil, "BACKGROUND")
@@ -357,7 +361,7 @@ function W:GetLabel(i)
   b.back:SetPoint("TOPLEFT", 0, 0)
   b.back:SetPoint("BOTTOMRIGHT", 0, 0)
   b.back:Hide()
-  b.tagText = St.Text(b, St.FONT_SMALL, St.GOLD)
+  b.tagText = St.Text(b, St.FONT_SMALL, self:Ink(St.GOLD))
   b.tagText:SetPoint("LEFT", 3, 0)
   b.tagText:SetJustifyH("LEFT")
   b.tagText:SetWordWrap(false)
@@ -391,20 +395,21 @@ function W:GetHeader(i)
   h:RegisterForClicks("LeftButtonUp")
   -- «Sections», a slim or thin header: a faint band behind the row
   h.band = h:CreateTexture(nil, "BACKGROUND")
-  h.band:SetColorTexture(0.89, 0.78, 0.58, 0.07)
+  local band, line, arrow, fill = self:Ink(BAND), self:Ink(St.LINE), self:Ink(ARROW), self:Ink(FILL)
+  h.band:SetColorTexture(band[1], band[2], band[3], band[4])
   h.band:SetPoint("TOPLEFT", -4, 0)
   h.band:SetPoint("BOTTOMRIGHT", 4, 0)
-  h.text = St.Text(h, St.FONT, St.LABEL)
+  h.text = St.Text(h, St.FONT, self:Ink(St.LABEL))
   h.text:SetPoint("LEFT", 0, 0)
   h.line = h:CreateTexture(nil, "ARTWORK")
-  h.line:SetColorTexture(St.LINE[1], St.LINE[2], St.LINE[3], 1)
+  h.line:SetColorTexture(line[1], line[2], line[3], 1)
   h.line:SetHeight(1.5)
   h.line:SetPoint("LEFT", h.text, "RIGHT", 15, 0)
   h.arrow = h:CreateTexture(nil, "ARTWORK")
   h.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
   h.arrow:SetSize(12, 12)
   h.arrow:SetPoint("RIGHT", h, "RIGHT", 0, 0)
-  h.arrow:SetVertexColor(0.5, 0.41, 0.29)
+  h.arrow:SetVertexColor(arrow[1], arrow[2], arrow[3])
   h.line:SetPoint("RIGHT", h.arrow, "LEFT", -8, 0)
   h.swap = h:CreateTexture(nil, "OVERLAY")
   h.swap:SetSize(14, 14)
@@ -415,18 +420,18 @@ function W:GetHeader(i)
   -- name, the number of items while collapsed, a line down the side of a shelf of several rows
   -- a section the player made: its letters stand in a ring on a dark round ground, as the built-in icons do
   h.fill = h:CreateTexture(nil, "BACKGROUND", nil, 1)
-  h.fill:SetColorTexture(0.14, 0.11, 0.055, 1)
+  h.fill:SetColorTexture(fill[1], fill[2], fill[3], 1)
   local mask = h:CreateMaskTexture()
   mask:SetAllPoints(h.fill)
   mask:SetTexture(St.ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
   h.fill:AddMaskTexture(mask)
   h.ring = h:CreateTexture(nil, "BORDER")
   h.icon = h:CreateTexture(nil, "ARTWORK")
-  h.letters = St.Text(h, St.FONT, St.GOLD)
+  h.letters = St.Text(h, St.FONT, self:Ink(St.GOLD))
   h.count = h:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
   h.count:SetPoint("BOTTOMRIGHT", -1, 1)
   h.rail = h:CreateTexture(nil, "ARTWORK")
-  h.rail:SetColorTexture(St.LINE[1], St.LINE[2], St.LINE[3], 1)
+  h.rail:SetColorTexture(line[1], line[2], line[3], 1)
   h.rail:SetWidth(2)
   h.rail:SetPoint("TOP", h, "BOTTOM", 0, -3)
   h:SetScript("OnEnter", function(hdr)
@@ -459,6 +464,8 @@ end
 
 -- A setting as this window has it (the bank may have its own columns, scale, strip and corner).
 function W:Opt(key) return ns.Opt(key, self.key) end
+-- A colour of the window's marks and words: as it is, or grey in a window that is not live (a snapshot).
+function W:Ink(c) return self.snapshot and St.Grey(c) or c end
 function W:Pins() return S.Pins(ns.cdb, self.key) end
 function W:PinsOn() return not self.snapshot and self:Opt("pins") end
 -- The bank hides its «Pinned» strip while none of its items is pinned, unless an item is on the cursor
