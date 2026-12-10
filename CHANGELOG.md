@@ -1,11 +1,14 @@
 # Changelog
 
-## 0.16.0
+## 0.17.0
 
 - New settings: a window of its own beside the bag, with eight tabs — «Bag view», «Cells», «Window», «Groups», «Sorting», «Bank», «General», «Changed». A choice is a picture of what the bag will look like, and the bag changes as you click. The old settings inside the bag are gone; your saved settings keep working.
 - «Find a setting» in its header searches every tab. «What is this on the bag?»: click a part of the bag and the window opens the settings of that part.
 - «Changed» lists everything you set differently from the start, with a way back for each. Every tab has «As it was at first», and a changed setting has its own «Back to…» beside it.
 - With the bank open, or with no room beside the bag, the window is narrow: the tabs are pictures only.
+
+## 0.16.0
+
 - The free slots stand at the top right by default, at the end of «Pinned»; with «Pinned» off, a row of their own at the top. They never go in among the items of a shelf and never break over two rows.
 - «Free slots» → «Where»: a click on one of the four corners. «In a row with items if it fits» (on at first): off, the block is always a row of its own in that corner. «Show every free slot» keeps them at the bottom, as before.
 
