@@ -112,7 +112,7 @@ function Sorting:Build()
   self:Add(Rows.Note:New(body, {
     text = function() return T.SET_SORT_EDITS:format(Setup.Changes.Count("sorting")) end,
     button = T.SET_SORT_TO_CHANGED,
-    onClick = function() Setup.Open("changed") end }), 12)
+    onClick = function() Setup.ChangedPage.Show("sorting") end }), 12)
   self:Add(Rows.Note:New(body, {
     text = T.SET_ALL_GROUPS, button = T.SET_SORT_TO_GROUPS,
     onClick = function() Setup.Open("groups") end }))

@@ -169,6 +169,12 @@ function Setup.Toggle()
   if Setup.IsOpen() then Setup.Close() else Setup.Open() end
 end
 
+-- Opens the tab of a setting of the catalog at its row. -> the row.
+function Setup.ShowSetting(s)
+  Setup.Open(s.tab)
+  return Setup.window.page:PointAt(s.id)
+end
+
 -- A setting changed, wherever it was changed from.
 function Setup.Refresh()
   if Setup.IsOpen() then Setup.window:Refresh() end

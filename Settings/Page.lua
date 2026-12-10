@@ -128,6 +128,42 @@ function Page:Layout()
   self.scroll:SetContentHeight(at)
 end
 
+-- The row of a setting on the page and the row of the page it stands in (itself, a line or a fold).
+local function Find(rows, id)
+  for _, row in ipairs(rows) do
+    if row.setting and row.setting.id == id then return row, row end
+    local inner = row.rows or (row.line and row.line.rows)
+    if inner then
+      local hit = Find(inner, id)
+      if hit then return hit, row end
+    end
+  end
+end
+
+function Page:RowOf(id) return Find(self.rows, id) end
+
+local FLASH = 2
+-- Shows the row of a setting: opens the fold it is in, brings it into view and outlines it in gold for
+-- two seconds. -> the row (nil: the page has no row for it).
+function Page:PointAt(id)
+  if not self.built then self:Refresh() end
+  local row, outer = self:RowOf(id)
+  if not row then return nil end
+  if outer ~= row and outer.line and not outer.open then
+    outer.open = true
+    self:Refresh()
+  end
+  self:Reveal(outer)
+  row.flash = row.flash or Kit.Border(row.frame, C.picked, 1, "OVERLAY")
+  row.flash:SetShown(true)
+  row.flashed = (row.flashed or 0) + 1
+  local n = row.flashed
+  C_Timer.After(FLASH, function()
+    if row.flashed == n then row.flash:SetShown(false) end
+  end)
+  return row
+end
+
 -- Brings a row into view (the search and «Что это на сумке?» open a page at a row).
 function Page:Reveal(row)
   if row.top then self.scroll:Reveal(row.top, row.bottom) end

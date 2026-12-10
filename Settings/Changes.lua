@@ -80,6 +80,17 @@ function Changes.Of(tab)
   return list
 end
 
+-- The same, the newest change first; what has no date keeps its order under the dated.
+function Changes.Sorted(tab)
+  local list = Changes.Of(tab)
+  for i, c in ipairs(list) do c.nth = i end
+  table.sort(list, function(a, b)
+    if (a.at or 0) ~= (b.at or 0) then return (a.at or 0) > (b.at or 0) end
+    return a.nth < b.nth
+  end)
+  return list
+end
+
 function Changes.Count(tab) return #Changes.Of(tab) end
 
 function Changes.Total()

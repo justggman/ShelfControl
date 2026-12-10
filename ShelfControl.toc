@@ -77,6 +77,7 @@ Settings\Sorting\Model.lua
 Settings\Rows\GroupList.lua
 Settings\Rows\Sorting.lua
 Settings\Rows\MovePanel.lua
+Settings\Rows\Changed.lua
 Settings\Pages\Base.lua
 Settings\Pages\View.lua
 Settings\Pages\Cells.lua
@@ -88,6 +89,7 @@ Settings\Pages\Groups.lua
 Settings\Pages\GroupPage.lua
 Settings\Pages\SectionPage.lua
 Settings\Pages\Sorting.lua
+Settings\Pages\Changed.lua
 Settings\Live.lua
 Settings\LiveParts.lua
 Settings\LivePanel.lua

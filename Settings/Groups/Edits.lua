@@ -44,8 +44,8 @@ function Edits.Groups()
   for _, id in ipairs(G.AllSections()) do
     local name = Q(G.SectionName(id))
     if G.IsCustomSection(id) then
-      Add({ id = "sec.new." .. id, section = id, name = T.SET_EDIT_SECTION:format(name), value = T.SET_EDIT_MADE_SECTION,
-            old = T.SET_EDIT_NONE, Revert = function() ns.DeleteSection(id) end })
+      Add({ id = "sec.new." .. id, section = id, made = true, name = T.SET_EDIT_SECTION:format(name), value = T.SET_EDIT_MADE_SECTION,
+            old = T.SET_EDIT_NONE, back = T.SET_CHANGED_DELETE_SECTION, Revert = function() ns.DeleteSection(id) end })
     elseif Map("sectionNames")[id] then
       Add({ id = "sec.name." .. id, section = id, name = T.SET_EDIT_SECTION_NAME:format(Q(G.DefaultSectionName(id))),
             value = G.SectionName(id), old = G.DefaultSectionName(id),
@@ -61,6 +61,7 @@ function Edits.Groups()
     local name = T.SET_EDIT_GROUP:format(Q(G.GroupName(id)))
     if G.IsCustom(id) then
       Add({ id = "grp.new." .. id, group = id, made = true, name = name, value = T.SET_EDIT_MADE, old = T.SET_EDIT_NONE,
+            back = T.SET_CHANGED_DELETE_GROUP,
             Revert = function() Setup.DeletedGroups.Delete(id) end })
     else
       if Map("groupNames")[id] then
@@ -86,6 +87,7 @@ function Edits.Groups()
 
   if Reordered(s.groupOrder, G.AllGroups()) or Reordered(s.sectionOrder, G.AllSections()) then
     Add({ id = "order", name = T.SET_EDIT_ORDER, value = T.SET_EDIT_OWN, old = T.SET_EDIT_USUAL,
+          back = T.SET_CHANGED_BACK_ORDER,
           Revert = function()
             s.groupOrder, s.sectionOrder = nil, nil
             ns.OnSettingChanged("groups")
@@ -110,7 +112,8 @@ function Edits.Sorting()
   for _, id in ipairs(G.Listed()) do
     for _, word in ipairs(G.WordsOf(id)) do
       Add({ id = "word." .. id .. "." .. word, group = id, name = T.SET_EDIT_WORD:format(Q(word)), value = InGroup(id),
-            old = T.SET_EDIT_NONE, Revert = function() Setup.GroupsModel.DropWord(id, word) end })
+            old = T.SET_EDIT_NONE, back = T.SET_CHANGED_DROP_WORD,
+            Revert = function() Setup.GroupsModel.DropWord(id, word) end })
     end
   end
   for _, cond in ipairs(G.CONDITIONS) do
