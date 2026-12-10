@@ -120,8 +120,8 @@ end
 -- What is under the pointer (UI\Window.lua keeps it in self.over), told again when the key goes down or up.
 function W:ModChanged()
   local lay = self.lay
-  if lay and lay.roomable and not InCombatLockdown() then
-    -- «Shelves»: the rows open for the tags while the key is held and close again (in combat the tags lie over the cells)
+  if lay and lay.roomable then
+    -- «Shelves»: the rows open for the tags while the key is held and close again
     L.Reflow(lay, self:Collapsed(), ns.ModDown())
     self:Draw()
   else
@@ -151,7 +151,7 @@ end)
 -- again: the sections only move down or up by the strip.
 function W:CursorChanged()
   local lay = self.lay
-  if not lay or not self:PinsMayHide() or not self:PinsOn() or InCombatLockdown() then return end
+  if not lay or not self:PinsMayHide() or not self:PinsOn() then return end
   local on = not (self:HidesEmptyPins() and lay.pinsHeld == 0)
   if on == lay.pinsOn then return end
   lay.pinsOn = on
@@ -336,7 +336,6 @@ end
 -- else the strip folds to its name or unfolds.
 function W:PinsClick()
   if self:CursorItem() then return self:DropOnPins() end
-  if InCombatLockdown() then ns.Fail(T.ST_COMBAT_COLLAPSE); return end
   ns.SetFolded(self.key, G.PINNED, not self:Folded()[G.PINNED])
 end
 
@@ -386,7 +385,6 @@ function W:LabelClick(group, mouse)
     return
   end
   if self.lay.shelves then return end      -- no labels there, so nothing to fold a group into
-  if InCombatLockdown() then ns.Fail(T.ST_COMBAT_COLLAPSE); return end
   ns.SetFolded(self.key, group, not self:Folded()[group])
 end
 
@@ -400,7 +398,6 @@ function W:HeaderClick(hdr, mouse)
   if sec.single and ns.ModDown() and self.opts.onLabelClick then
     return self.opts.onLabelClick(self, sec.groups[1], mouse)
   end
-  if InCombatLockdown() then ns.Fail(T.ST_COMBAT_COLLAPSE); return end
   ns.SetCollapsed(self.key, sec.id, not self:Collapsed()[sec.id])
 end
 
@@ -408,7 +405,7 @@ end
 -- A section header or a group label dragged onto another one takes its place. Groups move only within
 -- their section. The order is saved in the settings (the settings page orders the same lists).
 function W:StartOrderDrag(kind, frame)
-  if self.snapshot or self:CursorItem() or InCombatLockdown() then return end
+  if self.snapshot or self:CursorItem() then return end
   local id = kind == "section" and frame.sec and frame.sec.id or frame.group
   if not id then return end
   self.orderDrag = { kind = kind, id = id, frame = frame }

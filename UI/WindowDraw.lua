@@ -1,5 +1,5 @@
--- WindowDraw: the frames of a window put where its layout says (Draw, only out of combat), and what
--- they show (Paint, at any time).
+-- WindowDraw: the frames of a window put where its layout says (Draw), and what they show (Paint).
+-- Both run at any time, in a fight too; only making more buttons waits for its end (Window.lua).
 local _, ns = ...
 local L, G, St, T = ns.Layout, ns.Groups, ns.Style, ns.L
 local W = ns.Window
@@ -16,7 +16,7 @@ local SHELF_ICONS = {
 local PIN_ICONS = { "friendslist-recentallies-pin-yellow", "friends-icon-pinned" }
 local PIN_RING = "UI-HUD-UnitFrame-TotemFrame"
 
----------------------------------------------------------------- drawing (out of combat)
+---------------------------------------------------------------- drawing
 -- A font string in the font of «object» at «ratio» of its size (1: the font object itself).
 local function ScaleFont(fs, object, ratio)
   local o = type(object) == "string" and _G[object] or object

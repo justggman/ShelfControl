@@ -48,8 +48,7 @@ function Slider:Place(width, under)
     At(self.label, f, X, 8)
   end
   self.control:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", x, -(y + 3))
-  At(self.value, f, x + 150 + 8, y + (self.late:IsShown() and 2 or 8))
-  At(self.late, f, x + 150 + 8, y + 15)
+  At(self.value, f, x + 150 + 8, y + 8)
   if under then
     -- no room after the number: «Вернуть» stands in the line of the name
     local nameW = math.ceil(self.label:GetStringWidth())
@@ -91,8 +90,6 @@ function Check:Place(width)
   local noteW = self.note and 6 + math.ceil(self.note:GetStringWidth()) or 0
   local h = self.control:Fit(width - X - noteW - 4)
   self.control:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", X, -3)
-  self.late:ClearAllPoints()
-  self.late:SetPoint("LEFT", self.note or self.control.frame, "RIGHT", 8, 0)
   return S.ROW - S.CONTROL + h
 end
 
@@ -136,7 +133,6 @@ function Tiles:Place(width)
     local nameW = math.ceil(self.label:GetStringWidth())
     self.label:SetWidth(nameW + 2)
     self.back:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", X + nameW + 10, 0)
-    At(self.late, f, X + nameW + 8, 5)
     y = NAME_H + 4
   end
   -- the pictures that do not fit in one line go in lines of the same length (2 and 2, not 3 and 1)
@@ -149,10 +145,9 @@ function Tiles:Place(width)
     x, rowH = x + Kit.Tile.W + TILE_GAP, math.max(rowH, tile:Height())
   end
   y = y + rowH + 4
-  -- the heading above names it: «Вернуть» and «после боя» stand under the pictures
-  if not named and (self.back:IsShown() or self.late:IsShown()) then
+  -- the heading above names it: «Вернуть» stands under the pictures
+  if not named and self.back:IsShown() then
     self.back:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", X, -y)
-    At(self.late, f, X + (self.back:IsShown() and self.back:Width() + 8 or 0), y + 5)
     y = y + S.CONTROL + 2
   end
   return y
@@ -193,8 +188,6 @@ function Drop:Place(width, under)
   self.control:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", x, -(y + 3))
   local dropW = math.min(DROP_W, width - x - 4)
   self.control:Size(dropW)
-  self.late:ClearAllPoints()
-  self.late:SetPoint("LEFT", self.control.frame, "RIGHT", 8, 0)
   -- beside the list when there is room, else under it
   if x + dropW + 8 + self.back:Width() <= width or not self.back:IsShown() then
     self.back:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", x + dropW + 8, -(y + 3))

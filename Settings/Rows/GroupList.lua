@@ -208,7 +208,7 @@ end
 
 ---------------------------------------------------------------- dragging a row
 function List:DragStart(row)
-  if Setup.Combat.On() or row.entry.kind == "p" then return end
+  if row.entry.kind == "p" then return end
   self.drag, self.onto = row, nil
   row.frame:SetAlpha(0.5)
   Setup.Highlight.Clear()

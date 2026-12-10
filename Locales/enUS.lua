@@ -84,8 +84,6 @@ ns.LOCALES.enUS = {
   BUY_ALL = "All bank slots are bought.",
 
   -- refusals (the game's red line at the top) and results (chat)
-  ST_COMBAT_COLLAPSE = "Groups cannot be collapsed in combat.",
-  ST_COMBAT_MOVE = "The window cannot be moved in combat.",
   ST_MOVE_NEED_BANK = "A group can be moved while the bank is open.",
   ST_MOVE_CURSOR = "Put down the item on the cursor first.",
   ST_MOVE_NOTHING = "Nothing to move in \"%s\".",
@@ -333,7 +331,6 @@ ns.LOCALES.enUS = {
   SET_TO_CHANGED = "Your changes: %d  ·  Changed",
   -- "Groups"
   QUOTED = "\"%s\"",
-  SET_WHY_COMBAT = "Cannot be created in combat.",
   SET_GROUPS_PHRASE = "What lies in which group on the bag.",
   SET_GROUPS_N = "groups: %d",
   SET_MISC_STAYS = "Whatever no group took lands here. It cannot be hidden.",

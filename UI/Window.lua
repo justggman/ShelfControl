@@ -6,9 +6,10 @@
 --   WindowInput.lua  tooltips, clicks, drops, order by dragging, the menu of an item
 -- The items are on the game's own item buttons (ItemButton.lua).
 --
--- Combat: the item buttons are created before combat (WarmPool) and are moved, bound to another slot,
--- shown or hidden only out of combat; in combat the window only repaints what the buttons already
--- show and catches up at PLAYER_REGEN_ENABLED.
+-- Combat: the item buttons of the live windows are created before combat (WarmPool): a button the game's
+-- template makes in a fight cannot use an item. Made ones are moved, bound to another slot, shown and
+-- hidden in a fight too, as every bag add-on does. Only a layout that needs more buttons than there are
+-- waits for PLAYER_REGEN_ENABLED.
 local _, ns = ...
 local L, G, S, St, Scan, T = ns.Layout, ns.Groups, ns.Store, ns.Style, ns.Scan, ns.L
 local W = {}
@@ -173,7 +174,6 @@ function W.New(opts)
   catcher:Hide()
   scroll:EnableMouseWheel(true)
   scroll:SetScript("OnMouseWheel", function(sf, delta)
-    if InCombatLockdown() then return end
     local max = math.max(0, content:GetHeight() - sf:GetHeight())
     sf:SetVerticalScroll(math.min(max, math.max(0, sf:GetVerticalScroll() - delta * 43)))
     self:PlaceThumb()
@@ -231,9 +231,8 @@ end
 -- The cell of a snapshot (another character's bags, the bank away from the banker): the game's item
 -- button with its own handlers taken off (ns.DisplayItemButton) - no slot of the player's is behind it.
 -- It says what the item is (the tooltip of its link) and a Shift-click puts the link into the chat;
--- nothing else. Made out of combat only, as the cells of the live windows.
+-- nothing else. It uses no item, so it may be made in a fight too.
 local function NewSnapshotHolder(self)
-  if InCombatLockdown() then return nil end
   local holder = CreateFrame("Frame", nil, self.content)
   holder:SetSize(BUTTON, BUTTON)
   local btn = ns.DisplayItemButton(holder)
@@ -695,7 +694,7 @@ end
 
 -- The window's scale, and its place (kept in screen units, so it depends on the scale).
 function W:ApplyScale()
-  if not InCombatLockdown() then self.frame:SetScale(self:Opt("scale")) end
+  self.frame:SetScale(self:Opt("scale"))
   self:RestorePosition()
 end
 
@@ -704,12 +703,13 @@ end
 -- How long each part took is kept in self.perf (ms; /shelf perf shows the last one).
 local Clock = debugprofilestop or function() return 0 end
 function W:Relayout()
-  if not InCombatLockdown() then self.rep = {} end
+  self.rep = {}
   local t0 = Clock()
   self:Scan()
   local t1 = Clock()
-  if InCombatLockdown() or not self:WarmPool(#self.units) then
-    -- A layout needs the buttons moved: after combat. Until then the old one (if any) is repainted.
+  if not self:WarmPool(#self.units) then
+    -- More cells than buttons, and none can be made in a fight: after combat. Until then the old layout
+    -- (if any) is repainted.
     if self.lay then self:Paint() end
     self.relayoutLater = self.relayoutLater or function() if self:IsShown() then self:Relayout() end end
     ns.AfterCombat("layout", self.relayoutLater)
@@ -730,24 +730,18 @@ function W:LockChanged()
   self:Paint()
 end
 
--- Something in the bags changed: the frozen layout takes it in (or, in combat, only repaints).
+-- Something in the bags changed: the frozen layout takes it in.
 function W:Update(scanned)
   if not self:IsShown() then return end
   if not scanned then self:Scan() end
   if not self.lay then return self:Relayout() end
-  if InCombatLockdown() then
-    self:Paint()
-    self.updateLater = self.updateLater or function() self:Update() end
-    ns.AfterCombat("update", self.updateLater)
-    return
-  end
   local unplaced = L.Reconcile(self.lay, self.units, self:Context())
   -- An item with no place left in its group would not be seen at all, a group that got its first item has no
   -- swap cell: the window lays out again.
   if #unplaced > 0 or self:SwapMissing() then return self:Relayout() end
   -- «Empty» is not part of the frozen grid: it follows the free slots
   L.PlaceEmpties(self.lay, self.empties, ns.Opt("emptyEach"))
-  if not self:WarmPool(#self.units) then return end
+  if not self:WarmPool(#self.units) then return self:Relayout() end
   self:Draw()
 end
 
