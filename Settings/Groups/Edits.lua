@@ -57,7 +57,9 @@ function Edits.Groups()
     end
   end
 
-  for _, id in ipairs(G.AllGroups()) do
+  local groups = G.AllGroups()
+  groups[#groups + 1] = G.PINNED
+  for _, id in ipairs(groups) do
     local name = T.SET_EDIT_GROUP:format(Q(G.GroupName(id)))
     if G.IsCustom(id) then
       Add({ id = "grp.new." .. id, group = id, made = true, name = name, value = T.SET_EDIT_MADE, old = T.SET_EDIT_NONE,
@@ -109,7 +111,9 @@ function Edits.Sorting()
             old = T.SET_EDIT_BY_RULES, Revert = function() ns.SetItemGroup(item, nil) end })
     end
   end
-  for _, id in ipairs(G.Listed()) do
+  local worded = { G.PINNED }
+  for _, id in ipairs(G.Listed()) do worded[#worded + 1] = id end
+  for _, id in ipairs(worded) do
     for _, word in ipairs(G.WordsOf(id)) do
       Add({ id = "word." .. id .. "." .. word, group = id, name = T.SET_EDIT_WORD:format(Q(word)), value = InGroup(id),
             old = T.SET_EDIT_NONE, back = T.SET_CHANGED_DROP_WORD,
@@ -133,11 +137,12 @@ function Edits.Sorting()
   return list
 end
 
--- Everything changed about one group, on both tabs. A group of the player's own is not «turned back»
--- by deleting it: its «made» entry is left out.
+-- Everything changed about one group, on both tabs, with the settings of its page («Pinned»: where the
+-- strip stands). A group of the player's own is not «turned back» by deleting it: its «made» entry is
+-- left out.
 function Edits.OfGroup(group)
   local list = {}
-  for _, e in ipairs(Edits.Groups()) do
+  for _, e in ipairs(Setup.Changes.Of("groups")) do
     if e.group == group and not e.made then list[#list + 1] = e end
   end
   for _, e in ipairs(Edits.Sorting()) do

@@ -184,7 +184,9 @@ function ns.CheckGroupName(name, except)
   name = CleanName(name)
   if name == "" then return nil, T.OPT_NAME_EMPTY end
   local low = ns.Lower(name)
-  for _, id in ipairs(G.AllGroups()) do
+  local ids = G.AllGroups()
+  ids[#ids + 1] = G.PINNED
+  for _, id in ipairs(ids) do
     if id ~= except and ns.Lower(G.GroupName(id)) == low then return nil, T.OPT_NAME_TAKEN end
   end
   return name
@@ -375,7 +377,7 @@ function ns.SetGroupWords(id, text)
   local c = FindCustom(id)
   if c then
     c.words = words
-  elseif G.SECTION_OF[id] then
+  elseif G.SECTION_OF[id] or id == G.PINNED then
     local s = ns.db.settings
     local filters = type(s.groupFilters) == "table" and s.groupFilters or {}
     filters[id] = words and { words = words } or nil

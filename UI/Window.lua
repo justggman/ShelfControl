@@ -69,18 +69,49 @@ function W.New(opts)
   end)
   self:PlaceButtons()
 
-  -- «Pinned»: label and the strip (the strip is a drop target for pinning).
+  -- «Pinned»: label and the strip (the strip is a drop target for pinning; a click on its name folds it).
   local pins = CreateFrame("Button", nil, f)
   self.pinsFrame = pins
   pins:SetSize(100, 36)
   pins:RegisterForClicks("LeftButtonUp")
   pins:SetScript("OnReceiveDrag", function() self:DropOnPins() end)
-  pins:SetScript("OnClick", function() self:DropOnPins() end)
+  -- folded, the whole row unfolds it, as its name does
+  pins:SetScript("OnClick", function()
+    if self.lay and self.lay.pinsFolded then self:PinsClick() else self:DropOnPins() end
+  end)
   self:Draggable(pins)
   local pinLabel = St.Text(pins, St.FONT_SMALL, St.LABEL_SMALL)
   self.pinLabel = pinLabel
   pinLabel:SetPoint("TOPLEFT", pins, "TOPLEFT", -L.PIN_LABEL_W, -12)
-  pinLabel:SetText(T.PINNED)
+  -- the name stays in the margin left of the strip
+  pinLabel:SetWidth(L.PIN_LABEL_W - 4)
+  pinLabel:SetJustifyH("LEFT")
+  pinLabel:SetWordWrap(false)
+  -- «Sections»: the name is a button, as a group's label is; while the strip is folded the row holds the
+  -- number of its items and the arrow
+  local pinFold = CreateFrame("Button", nil, f)
+  self.pinFold = pinFold
+  pinFold:SetPoint("TOPLEFT", pinLabel, "TOPLEFT", -2, 2)
+  pinFold:SetPoint("BOTTOMRIGHT", pinLabel, "BOTTOMRIGHT", 2, -2)
+  local pinCount = St.Text(pins, St.FONT_SMALL, St.LABEL_SMALL)
+  self.pinCount = pinCount
+  pinCount:SetPoint("TOPLEFT", pins, "TOPLEFT", 0, -12)
+  pinFold:RegisterForClicks("LeftButtonUp")
+  pinFold:SetScript("OnReceiveDrag", function() self:DropOnPins() end)
+  pinFold:SetScript("OnClick", function() self:PinsClick() end)
+  self:Draggable(pinFold)
+  local pinArrow = pins:CreateTexture(nil, "ARTWORK")
+  self.pinArrow = pinArrow
+  pinArrow:SetTexture(St.ARROW)
+  pinArrow:SetSize(10, 10)
+  pinArrow:SetPoint("LEFT", pinCount, "RIGHT", 3, 0)
+  local arrow = self:Ink(ARROW)
+  pinArrow:SetVertexColor(arrow[1], arrow[2], arrow[3])
+  -- «Shelves», the strip under the groups: the shelf line between them (W:Draw places it)
+  local pinLine = f:CreateTexture(nil, "ARTWORK")
+  self.pinLine = pinLine
+  local line = self:Ink(St.LINE)
+  pinLine:SetColorTexture(line[1], line[2], line[3], 0.55)
   -- «Shelves»: the strip is a shelf too, its name is an icon in the rail (W:Draw) that says it without the key
   local pinIcon = CreateFrame("Button", nil, pins)
   self.pinIcon = pinIcon
@@ -101,13 +132,19 @@ function W.New(opts)
   pinIcon.letters:SetPoint("CENTER")
   pinIcon:RegisterForClicks("LeftButtonUp")
   pinIcon:SetScript("OnReceiveDrag", function() self:DropOnPins() end)
-  pinIcon:SetScript("OnClick", function() self:DropOnPins() end)
-  pinIcon:SetScript("OnEnter", function(icon)
-    GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
-    GameTooltip:SetText(T.PINNED, 1, 0.82, 0)
+  pinIcon:SetScript("OnClick", function() self:PinsClick() end)
+  local function PinsTip(owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local lay = self.lay
+    local name = G.GroupName(G.PINNED)
+    GameTooltip:SetText(lay and lay.pinsFolded and (name .. " (" .. lay.pinsHeld .. ")") or name, 1, 0.82, 0)
     GameTooltip:Show()
-  end)
-  pinIcon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  local function NoTip() GameTooltip:Hide() end
+  pinIcon:SetScript("OnEnter", PinsTip)
+  pinIcon:SetScript("OnLeave", NoTip)
+  pinFold:SetScript("OnEnter", PinsTip)
+  pinFold:SetScript("OnLeave", NoTip)
   self:Draggable(pinIcon)
 
   -- The groups scroll inside the window when they do not fit the screen.
@@ -468,10 +505,12 @@ function W:Opt(key) return ns.Opt(key, self.key) end
 function W:Ink(c) return self.snapshot and St.Grey(c) or c end
 function W:Pins() return S.Pins(ns.cdb, self.key) end
 function W:PinsOn() return not self.snapshot and self:Opt("pins") end
--- The bank hides its «Pinned» strip while none of its items is pinned, unless an item is on the cursor
--- (the strip is where it would be dropped to pin it). L.Build drops the strip, W:CursorChanged brings it back.
+-- An empty «Pinned» strip is not drawn where the player hides it empty (G.IsAlways), nor in the bank,
+-- unless an item is on the cursor (the strip is where it would be dropped to pin it). L.Build drops the
+-- strip, W:CursorChanged brings it back.
+function W:PinsMayHide() return self.key == "bank" or not G.IsAlways(G.PINNED) end
 function W:HidesEmptyPins()
-  return self.key == "bank" and not (CursorHasItem and CursorHasItem())
+  return self:PinsMayHide() and not (CursorHasItem and CursorHasItem())
 end
 function W:IsPinned(itemID) return self:PinsOn() and S.IndexOf(self:Pins(), itemID) ~= nil end
 function W:Collapsed() return ns.Collapsed(self.key) end
@@ -509,6 +548,8 @@ function W:Scan()
     st.baseGroup = G.BaseGroup(it)
     st.homeGroup = G.GroupOf(nil, it, st.baseGroup)
     st.group = G.GroupOf(rules, it, st.baseGroup)
+    -- a window without the strip: the group the item would have if «Pinned» took nothing
+    st.offPin = st.group == G.PINNED and G.GroupOf(rules, it, G.BaseGroup(it, true), true) or nil
     self.byKey[st.key] = st
   end
   self.stacks, self.empties, self.freeSlots, self.pending = stacks, empties, freeSlots, pending
@@ -582,6 +623,8 @@ function W:Context()
   return {
     pins = self:PinsOn() and self:Pins() or {},
     pinsOn = self:PinsOn(),
+    pinsAt = self:Opt("pinsAt"),
+    pinsFolded = self:Folded()[G.PINNED] == true,
     hideEmptyPins = self:HidesEmptyPins(),
     collapsed = self:Collapsed(),
     folded = self:Folded(),
@@ -590,7 +633,7 @@ function W:Context()
     emptyCorner = ns.Opt("emptyCorner"),
     emptyInline = ns.Opt("emptyInline"),
     emptyName = T.EMPTY,
-    pinsMayHide = self.key == "bank",
+    pinsMayHide = self:PinsMayHide(),
     measure = function(t) return self:Measure(t) end,
     view = ns.Opt("view"),
     shelfCollapsed = ns.Opt("shelfCollapsed"),
@@ -605,7 +648,6 @@ function W:Context()
     shelfGap = ns.Opt("shelfGap"),
     nameH = ns.Opt("nameH"),
     tagH = ns.Opt("tagH"),
-    hideVendor = ns.Opt("hideVendor"),
     onlyHeld = self.snapshot,
     cell = ns.Opt("cell"),
     cols = self:Opt("cols"),

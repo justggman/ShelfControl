@@ -151,8 +151,8 @@ end)
 -- again: the sections only move down or up by the strip.
 function W:CursorChanged()
   local lay = self.lay
-  if not lay or self.key ~= "bank" or not self:PinsOn() or InCombatLockdown() then return end
-  local on = not (self:HidesEmptyPins() and #lay.pins == 1)
+  if not lay or not self:PinsMayHide() or not self:PinsOn() or InCombatLockdown() then return end
+  local on = not (self:HidesEmptyPins() and lay.pinsHeld == 0)
   if on == lay.pinsOn then return end
   lay.pinsOn = on
   L.Reflow(lay, self:Collapsed())
@@ -330,6 +330,14 @@ function W:DropOnPins()
   S.Pin(self:Pins(), id)
   self:Relayout()
   return true
+end
+
+-- A click on the name of «Pinned» (its icon in «Shelves»): with an item on the cursor, the item is pinned;
+-- else the strip folds to its name or unfolds.
+function W:PinsClick()
+  if self:CursorItem() then return self:DropOnPins() end
+  if InCombatLockdown() then ns.Fail(T.ST_COMBAT_COLLAPSE); return end
+  ns.SetFolded(self.key, G.PINNED, not self:Folded()[G.PINNED])
 end
 
 function W:DropOnContent()

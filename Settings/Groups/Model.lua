@@ -16,11 +16,15 @@ end
 local function Item(st) return ns.Window.RuleItem(st) end
 
 ---------------------------------------------------------------- how many
--- The cells a group shows on the bag now.
+-- The cells a group shows on the bag now. «Pinned» holds what the player pinned by hand too.
 function Model.Count(group)
+  local hand = {}
+  if group == G.PINNED then
+    for _, id in ipairs(ns.Store.Pins(ns.cdb, "bag")) do hand[id] = true end
+  end
   local n = 0
   for _, st in ipairs(Stacks()) do
-    if st.group == group then n = n + 1 end
+    if st.group == group or hand[st.itemID] then n = n + 1 end
   end
   return n
 end
@@ -58,7 +62,8 @@ function Model.Parts(group)
   end
   if #parts == 0 then
     if group == G.MISC then return { T.SET_SUM_REST } end
-    return { #ns.MovedItems(group) > 0 and T.SET_SUM_HAND or T.SET_SUM_NOTHING }
+    local hand = group == G.PINNED and ns.Store.Pins(ns.cdb, "bag") or ns.MovedItems(group)
+    return { #hand > 0 and T.SET_SUM_HAND or T.SET_SUM_NOTHING }
   end
   return parts
 end

@@ -18,7 +18,7 @@ Setup.Pipette = Pipette
 -- tab: where a click leads; setting: the row that is pointed at there; light: what the bag outlines for
 -- the part (Settings\Highlight.lua).
 Pipette.PARTS = {
-  { id = "pins", name = "SET_PINS", tab = "window", setting = "pins", light = "pins" },
+  { id = "pins", name = "SET_PINS", tab = "groups", setting = "pins", light = "pins" },
   { id = "header", name = "SET_PART_HEADER", tab = "view", setting = "headerStyle", light = "headers" },
   { id = "group", name = "SET_PART_GROUP", tab = "groups", light = "groups" },
   { id = "item", name = "SET_PART_ITEM", tab = "sorting", light = "cells" },
@@ -57,7 +57,7 @@ function Pipette.At(win)
   if not win.frame:IsMouseOver() then return nil end
   local pins = win.pinsFrame
   if pins and pins:IsShown() and pins:IsMouseOver() then
-    -- the free slots may stand in the row of «Под рукой»: they are still the free slots
+    -- the free slots may stand in the row of «Pinned»: they are still the free slots
     local free = Under(win.cells, function(c) return c.data ~= nil and c.data.kind == "empty" end)
     if free then return "free", free end
     return "pins", pins

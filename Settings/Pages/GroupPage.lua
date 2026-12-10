@@ -73,11 +73,6 @@ function Group:LookRows(body)
     get = function() return G.IsOn(self.target) end,
     set = function(on) ns.SetGroupOn(self.target, on) end,
     pale = function() return self.target == G.MISC and T.SET_MISC_STAYS or nil end }), 2)
-  self:Add(Rows.Tick:New(body, { text = T.SET_GROUP_ALWAYS, indent = 18,
-    get = function() return G.IsAlways(self.target) end,
-    set = function(on) ns.SetGroupAlways(self.target, on) end,
-    pale = function() return not G.IsOn(self.target) end,
-    tip = { title = T.SET_GROUP_ALWAYS, lines = T.SET_GROUP_ALWAYS_TIP } }))
   self:Add(Rows.Tick:New(body, { text = T.SET_GROUP_FOLDED,
     get = function() return ns.Folded("bag")[self.target] == true end,
     set = function(on) ns.SetFolded("bag", self.target, on) end,

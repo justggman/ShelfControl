@@ -158,13 +158,23 @@ function W:Draw()
   local function Drawn(blk) return not blk.section.collapsed and not blk.folded end
 
   -- «Pinned»
+  -- (its place, top or bottom, is W:Resize's; folded, it is its name alone with the number of its items)
   if lay.pinsOn then
     for _, cell in ipairs(lay.pins) do Place(cell, self.pinsFrame) end
-    self.pinsFrame:ClearAllPoints()
-    self.pinsFrame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", PAD + g.pinX, -(TOP + TOOLBAR + 6))
     self.pinsFrame:SetSize(g.width - g.pinX, math.max(g.cell, lay.pinsHeight))
     self.pinsFrame:Show()
+    self.pinLabel:SetText(G.GroupName(G.PINNED))
     self.pinLabel:SetShown(not shelves)
+    self.pinFold:SetShown(not shelves)
+    local folded = not shelves and lay.pinsFolded
+    self.pinCount:SetText(folded and ("(" .. lay.pinsHeld .. ")") or "")
+    self.pinCount:SetShown(folded)
+    self.pinArrow:SetShown(folded)
+    self.pinLine:SetShown(lay.pinLine)
+    self.pinLine:ClearAllPoints()
+    self.pinLine:SetPoint("BOTTOMLEFT", self.pinsFrame, "TOPLEFT", -g.pinX, math.floor((lay.pinGap - 1) / 2))
+    self.pinLine:SetSize(g.width, 1)
+    self.pinIcon:SetAlpha(lay.pinsFolded and 0.5 or 1)
     self.pinIcon:SetShown(shelves)
     if shelves then
       local icon, atlas = self.pinIcon, nil
@@ -179,10 +189,12 @@ function W:Draw()
       Ring(icon, size, ring)
       icon.icon:SetSize(pin, pin)
       icon.icon:SetShown(atlas ~= nil)
-      icon.letters:SetText(atlas and "" or ns.Letters(T.PINNED, 2))
+      icon.letters:SetText(atlas and "" or ns.Letters(G.GroupName(G.PINNED), 2))
     end
   else
     self.pinsFrame:Hide()
+    self.pinFold:Hide()
+    self.pinLine:Hide()
   end
 
   -- sections, the labels of their groups, the cells
@@ -489,8 +501,15 @@ function W:Resize()
   local g = lay.g
   f:SetWidth(g.width + 2 * PAD)
   local y = TOP + TOOLBAR + 6
-  if lay.pinsOn then y = y + math.max(g.cell, lay.pinsHeight) + lay.q.pinAfter end
+  local strip = lay.pinsOn and math.max(g.cell, lay.pinsHeight) or 0
+  local bottom = lay.pinsOn and lay.pinsAt == "bottom"
+  if lay.pinsOn and not bottom then
+    self.pinsFrame:ClearAllPoints()
+    self.pinsFrame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + g.pinX, -y)
+    y = y + strip + lay.pinGap
+  end
   local below = FOOTER_H + 6
+  if bottom then below = below + lay.pinGap + strip end
   local screen = (UIParent and UIParent:GetHeight() or 1000) / math.max(0.1, (f:GetScale() or 1))
   local maxContent = math.max(120, screen - 40 - y - below)
   local contentH = math.min(lay.height, maxContent)
@@ -500,6 +519,10 @@ function W:Resize()
   local max = math.max(0, lay.height - contentH)
   if self.scroll:GetVerticalScroll() > max then self.scroll:SetVerticalScroll(max) end
   f:SetHeight(y + contentH + below)
+  if bottom then
+    self.pinsFrame:ClearAllPoints()
+    self.pinsFrame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + g.pinX, -(y + contentH + lay.pinGap))
+  end
   self:PlaceThumb()
   self:PlaceButtons()
   -- a window put beside others (a snapshot) follows them, unless the player gave it a place

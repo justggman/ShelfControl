@@ -56,6 +56,9 @@
   The strip "Pinned" has a pin there for its name, in a ring like the sections' icons: he asked for art
   of the game that does not stand out. Every setting works in both views; one that only a single view needs
   stays on its page and goes idle with a hint in the other.
+- «Pinned» (RU «Закреплённое») is a group like the others (2026-12-11): every setting of it is on its page
+  in «Группы», none elsewhere; a click on its name folds it. Empty groups: one dropdown above the list
+  (hide all / show all / tick which), as in EllesmereUI. His rule: no setting is set in two places.
 - Special bags keep a colour per bag type (confirmed 2026-12-08).
 - A section dragged onto a group's row in the settings stands next to that group's section (confirmed
   2026-12-08).

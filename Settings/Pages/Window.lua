@@ -71,7 +71,6 @@ function Window:Build()
 
   self:Right()
   self:Head("SET_TOP_BOTTOM")
-  self:Set("pins")
   self:Set("footerMoney")
   self:Add(Currencies:New(body))
 

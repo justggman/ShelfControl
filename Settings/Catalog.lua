@@ -270,8 +270,13 @@ Add({ key = "anchor", tab = "window", kind = "tiles", name = "SET_ANCHOR", part 
 for _, key in ipairs(ns.OPEN_WITH) do
   Add({ key = key, tab = "window", kind = "check", name = "OPT_OPEN_" .. key:sub(5):upper(), now = true })
 end
-Add({ key = "pins", tab = "window", kind = "check", name = "SET_PINS", part = "pins" })
 Add({ key = "footerMoney", tab = "window", kind = "check", name = "OPT_FOOTER_MONEY", part = "money", now = true })
+
+---------------------------------------------------------------- «Группы»: the page of «Pinned»
+-- group: the group whose page holds the row (Pages\PinnedPage.lua).
+Add({ key = "pins", tab = "groups", group = ns.Groups.PINNED, kind = "check", name = "SET_PINS", part = "pins" })
+Add({ key = "pinsAt", tab = "groups", group = ns.Groups.PINNED, kind = "drop", name = "SET_PINS_AT", part = "pins",
+      choices = Choices("SET_PINS_AT_", { "top", "bottom" }), shown = function() return ns.Opt("pins") end })
 
 ---------------------------------------------------------------- «Банк»
 -- The bank has the bag's window until the player gives it its own («Своё»). Its own values start as the

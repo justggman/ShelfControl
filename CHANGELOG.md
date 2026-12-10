@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- «Pinned» is a group like the others, at the top of the list in «Groups». Its page: its name, shown or hidden, above or below the groups, folded on the bag; what goes into it: the items you pinned (a click on one unpins it), the words of the name, conditions and item types.
+- A click on the name of «Pinned» on the bag folds it to its name and the number of its items; another click opens it.
+- «Groups» → «Empty groups»: one list for every group — hide them all while empty, show them all, or tick the ones to hide. «Even empty» on a group's page and «Hide empty "For the vendor"» are gone; your choices moved into this list.
+
 ## 0.18.1
 
 - Settings: every tab is two columns of sections with gold headings, and nothing is folded away anymore. In the narrow window the columns stand one under the other.

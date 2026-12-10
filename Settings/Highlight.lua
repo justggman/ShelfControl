@@ -24,7 +24,7 @@ end
 Highlight.Box = Box
 
 local function SpecialCell(c) return c.data and c.data.btype ~= nil and ns.Opt("bagTint") end
--- the block of free slots may stand in the row of «Под рукой»: it is still the free slots
+-- the block of free slots may stand in the row of «Pinned»: it is still the free slots
 local function EmptyCell(c) return c.data and c.data.kind == "empty" end
 
 -- The frames a part covers in a window now.

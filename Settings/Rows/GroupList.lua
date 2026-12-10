@@ -3,7 +3,8 @@
 -- on the bag; a click opens its page; a row dragged onto another takes its place (a group dropped on a
 -- section goes into that section).
 --   local list = Rows.GroupList:New(body, { onOpen(entry), onFold(entry) })
---   local rows = list:Show({ GroupList.Section(id, folded), GroupList.Group(id), ... })   -> the rows in use
+--   local rows = list:Show({ GroupList.Pinned(), GroupList.Section(id, folded), GroupList.Group(id), ... })
+--   -> the rows in use. «Pinned» stands above the sections and is not dragged.
 local _, ns = ...
 local Kit, Setup, G, T = ns.UIKit, ns.Setup, ns.Groups, ns.L
 local C, S = Kit.C, Kit.S
@@ -56,8 +57,11 @@ function Row:Init(parent, list)
     local over = f:IsVisible() and f:IsMouseOver()
     self.glow:SetShown(over)
     if list.drag then return end
-    if over then
-      Setup.Highlight.Show("groups", self.entry.kind == "s" and { section = self.entry.id } or { group = self.entry.id })
+    local kind = self.entry.kind
+    if over and kind == "p" then
+      Setup.Highlight.Show("pins")
+    elseif over then
+      Setup.Highlight.Show("groups", kind == "s" and { section = self.entry.id } or { group = self.entry.id })
     else
       Setup.Highlight.Clear()
     end
@@ -76,13 +80,13 @@ end
 function Row:Set(entry)
   self.entry = entry
   local section = entry.kind == "s"
-  for _, line in ipairs(self.grip) do line:SetShown(not section) end
+  for _, line in ipairs(self.grip) do line:SetShown(entry.kind == "g") end
   self.fold:SetShown(section and entry.folded ~= nil)
   self.arrow:Turn(not entry.folded)
   self.check:SetChecked(entry.on)
   self.check:SetPale(entry.locked ~= nil)
   self.name:SetText(entry.name)
-  Kit.SetColor(self.name, section and C.title or C.text, entry.on and 1 or 0.6)
+  Kit.SetColor(self.name, entry.kind ~= "g" and C.title or C.text, entry.on and 1 or 0.6)
   self.count:SetText(entry.count)
   Kit.SetColor(self.count, entry.count > 0 and C.title or C.mute)
   self.line:SetText(entry.line or "")
@@ -166,6 +170,14 @@ function List.Group(id)
            locked = id == G.MISC and T.SET_MISC_STAYS or nil }
 end
 
+-- «Pinned»: shown or not is the setting «pins» of the bag.
+function List.Pinned()
+  local Model, id = Setup.GroupsModel, G.PINNED
+  local parts = Model.Parts(id)
+  return { key = "p:" .. id, kind = "p", id = id, name = G.GroupName(id), on = ns.Opt("pins") == true,
+           count = Model.Count(id), line = Model.Line(id), parts = parts, short = T.SET_SUM_RULES:format(#parts) }
+end
+
 -- Draws the entries; -> the rows that show them, in their order.
 function List:Show(entries)
   self.rows = {}
@@ -184,13 +196,19 @@ function List:Show(entries)
 end
 
 function List:Tick(entry, on)
-  if entry.kind == "s" then ns.SetSectionOn(entry.id, on) else ns.SetGroupOn(entry.id, on) end
+  if entry.kind == "p" then
+    Setup.Catalog.Get("pins"):Set(on)
+  elseif entry.kind == "s" then
+    ns.SetSectionOn(entry.id, on)
+  else
+    ns.SetGroupOn(entry.id, on)
+  end
   Setup.Refresh()
 end
 
 ---------------------------------------------------------------- dragging a row
 function List:DragStart(row)
-  if Setup.Combat.On() then return end
+  if Setup.Combat.On() or row.entry.kind == "p" then return end
   self.drag, self.onto = row, nil
   row.frame:SetAlpha(0.5)
   Setup.Highlight.Clear()

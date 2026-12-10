@@ -31,6 +31,7 @@ local _, ns = ...
 
 ns.DEFAULTS = {
   pins = true,          -- strip «Pinned»
+  pinsAt = "top",       -- where it stands: "top" (over the groups) | "bottom" (under them, over the footer)
   reserve = true,       -- one reserve cell per group
   swapCell = true,      -- while the bank is open, a cell after each group that holds an item: a click on it
                         -- moves the group to the other window (Features\MoveGroup.lua)
@@ -54,7 +55,6 @@ ns.DEFAULTS = {
   altTags = "room",     -- «Shelves»: while the key is held "room" (the rows open) | "overlay" (nothing moves)
   shelfCollapsed = "bottom", -- «Shelves»: a collapsed section "bottom" (its icon in the bottom row) | "stay"
                         -- (keeps its place, one cell high) | "slim" (a thin bar in its place)
-  hideVendor = false,   -- «For the vendor» drawn only with items in it
   -- rowGap, sectionGap («Sections»), shelfRowGap, shelfGap, nameH, tagH («Shelves»): no default, the
   -- density decides unless the player set one
   bankSame = true,      -- the bank has the bag's settings; off: its own (ns.PER_WINDOW)
@@ -95,7 +95,7 @@ ns.CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
 -- The settings of the account, whatever the profile.
 local ACCOUNT = { language = true, theme = true }
 
-local DB_VERSION = 7
+local DB_VERSION = 8
 function ns.InitDB()
   local db = ShelfControlDB
   local fresh = type(db) ~= "table"
@@ -122,6 +122,13 @@ function ns.InitDB()
     s.shelfStays = nil
     -- until 0.18.0 a bag nobody chose a view for was «Sections»: whoever played with it keeps it
     if not fresh and was < 7 and s.view == nil then s.view = "headers" end
+    -- until 0.19.0 «For the vendor» had a switch of its own for being drawn empty: whether a group is drawn
+    -- empty is one list now (groupsAlways)
+    if s.hideVendor then
+      s.groupsAlways = type(s.groupsAlways) == "table" and s.groupsAlways or {}
+      if s.groupsAlways.vendor == nil then s.groupsAlways.vendor = false end
+    end
+    s.hideVendor = nil
   end
   View(db.settings)
   -- 0.2.0 called the tint of bags of another type «profTint»
