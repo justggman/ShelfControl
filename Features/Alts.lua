@@ -2,7 +2,8 @@
 -- away from the banker, as they were when last seen (Game\Snapshot.lua). They are shown in windows of
 -- their own (W.New with «snapshot»): laid out by the player's own groups, but nothing in them moves; an item
 -- there only says what it is and goes into the chat with Shift. Such a window looks muted (a grey frame,
--- faded icons) and says how old what it shows is, so it is never taken for the live bag.
+-- icons a little paler) and says how old what it shows is, so it is never taken for the live bag. It
+-- stands beside the live windows, where the live bank opens, never on them; one snapshot at a time.
 -- Ways in: the portrait of the bag (the menu of characters) and the round chest button «Bank».
 -- With the key held: an item's tooltip says how many each character has, the money of a window's footer
 -- lists every character's gold.
@@ -145,19 +146,21 @@ end
 ---------------------------------------------------------------- the keys of another character
 local KEY_COLS, KEY_PAD = 4, 8
 
+-- A key's cell: the game's item button that only shows (ns.DisplayItemButton) in a holder of ours, as the
+-- live key slots have it. Made and moved out of combat only.
 local function KeyButton(f, i)
-  local b = f.buttons[i]
-  if b then return b end
-  local ok
-  ok, b = pcall(CreateFrame, "ItemButton", nil, f, "ItemButtonTemplate")
-  if not ok or not b then b = CreateFrame("Button", nil, f, "ItemButtonTemplate") end
-  b:RegisterForClicks("LeftButtonUp")
-  b:SetScript("OnEnter", function(self)
+  local holder = f.buttons[i]
+  if holder then return holder end
+  holder = CreateFrame("Frame", nil, f)
+  local b = ns.DisplayItemButton(holder)
+  holder.button = b
+  function b.UpdateTooltip(self)
     if not self.link then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetHyperlink(self.link)
     GameTooltip:Show()
-  end)
+  end
+  b:SetScript("OnEnter", b.UpdateTooltip)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   b:SetScript("OnClick", function(self)
     if not (self.st and IsModifiedClick and IsModifiedClick("CHATLINK")) then return end
@@ -166,27 +169,31 @@ local function KeyButton(f, i)
     if HandleModifiedItemClick then HandleModifiedItemClick(full)
     elseif ChatEdit_InsertLink then ChatEdit_InsertLink(full) end
   end)
-  f.buttons[i] = b
-  return b
+  f.buttons[i] = holder
+  return holder
 end
 
 -- The keys of the character the window shows, in rows of four (only the keys: no slot can be used here).
+-- In a fight: when it ends (the cells are moved out of combat only).
 local function FillKeys()
   local f, win = altKeys, altBag
   if not (f and win and win.char) then return end
+  if InCombatLockdown() then ns.AfterCombat("alt keys", FillKeys); return end
   local stacks = Snap.Read(win.char, "keys")
   table.sort(stacks, function(a, b) return a.order < b.order end)
   local cell, countSize = ns.Opt("cell"), ns.Opt("countSize")
   local step = cell + ns.Layout.GAP
   for i, st in ipairs(stacks) do
-    local b = KeyButton(f, i)
+    local holder = KeyButton(f, i)
+    local b = holder.button
     b.st, b.link = st, st.link or ("item:" .. st.itemID)
-    b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", KEY_PAD + ((i - 1) % KEY_COLS) * step, -KEY_PAD - math.floor((i - 1) / KEY_COLS) * step)
+    holder:SetSize(cell, cell)
+    holder:ClearAllPoints()
+    holder:SetPoint("TOPLEFT", f, "TOPLEFT", KEY_PAD + ((i - 1) % KEY_COLS) * step, -KEY_PAD - math.floor((i - 1) / KEY_COLS) * step)
     ns.SizeItemButton(b, cell, countSize)
     ns.FillItemButton(b, st.icon, st.count, st.q, st.link, false)
-    if b.icon then b.icon:SetAlpha(0.6) end
-    b:Show()
+    if b.icon then b.icon:SetAlpha(ns.SNAPSHOT_ALPHA) end
+    holder:Show()
   end
   for i = #stacks + 1, #f.buttons do f.buttons[i]:Hide() end
   f.empty:SetShown(#stacks == 0)
@@ -224,7 +231,81 @@ end
 
 local PortraitButton
 
--- A window of snapshots, standing where the live window of its kind stands (the same place and settings).
+---------------------------------------------------------------- where a snapshot stands
+-- A snapshot stands beside the live windows, never on them: where the live bank opens (left of the bag);
+-- with the live bank open, left of it; when that place is taken, left of the leftmost live window, then
+-- right of the rightmost. Only one snapshot shows at a time, so they all take that one place. It is not
+-- dragged and nothing of its place is kept: it follows the live windows.
+local GAP = 8
+
+-- A shown frame's rectangle in screen units (left, top, right, bottom); nil when it is not on screen.
+local function Rect(f)
+  if not (f and f:IsShown()) then return nil end
+  local l, t, r, b = f:GetLeft(), f:GetTop(), f:GetRight(), f:GetBottom()
+  if not (l and t and r and b) then return nil end
+  local s = f:GetScale() or 1
+  return { l = l * s, t = t * s, r = r * s, b = b * s }
+end
+
+local function Overlap(a, b)
+  local w = math.min(a.r, b.r) - math.max(a.l, b.l)
+  local h = math.min(a.t, b.t) - math.max(a.b, b.b)
+  return (w > 0 and h > 0) and w * h or 0
+end
+
+-- Pure: where (left and top edge, screen units) a w x h snapshot goes on a sw x sh screen. bag, bank: the
+-- live windows' rectangles (nil when closed); bankAt: where the live bank is kept ({ point, x, y }).
+-- The first place that covers no live window, else the one that covers the least.
+function Alts.PlaceOf(w, h, sw, sh, bag, bank, bankAt)
+  local tries = {}
+  local function Try(l, t)
+    tries[#tries + 1] = { l = math.max(0, math.min(l, sw - w)), t = math.min(sh, math.max(t, h)) }
+  end
+  if bank then Try(bank.l - GAP - w, bank.t) end
+  if bankAt and bankAt.point then
+    local x, y = bankAt.x or 0, bankAt.y or 0
+    Try(bankAt.point:find("LEFT") and x or (sw + x - w), bankAt.point:find("TOP") and (sh + y) or (y + h))
+  end
+  local live, lo, hi = {}, nil, nil
+  if bag then live[#live + 1] = bag end
+  if bank then live[#live + 1] = bank end
+  for _, r in ipairs(live) do
+    if not lo or r.l < lo.l then lo = r end
+    if not hi or r.r > hi.r then hi = r end
+  end
+  if lo then Try(lo.l - GAP - w, lo.t) end
+  if hi then Try(hi.r + GAP, hi.t) end
+  if not tries[1] then return 0, sh end
+  local best, least
+  for _, p in ipairs(tries) do
+    local rect, covered = { l = p.l, t = p.t, r = p.l + w, b = p.t - h }, 0
+    for _, r in ipairs(live) do covered = covered + Overlap(rect, r) end
+    if covered == 0 then return p.l, p.t end
+    if not least or covered < least then best, least = p, covered end
+  end
+  return best.l, best.t
+end
+
+local function PlaceFrame(f)
+  if not (f and UIParent) then return end
+  local s = f:GetScale() or 1
+  if s <= 0 then s = 1 end
+  local p = ns.db.pos and ns.db.pos.bank
+  if not (type(p) == "table" and CORNERS[p.point]) then p = ns.bank.opts.defaultPosition end
+  local l, t = Alts.PlaceOf(f:GetWidth() * s, f:GetHeight() * s, UIParent:GetWidth(), UIParent:GetHeight(),
+                            Rect(ns.bag.frame), Rect(ns.bank.frame), p)
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l / s, t / s)
+end
+
+-- The snapshot on screen is put beside the live windows again: one of them opened, closed, moved or grew.
+function Alts.Place()
+  if altBag and altBag:IsShown() then PlaceFrame(altBag.frame) end
+  if altBank and altBank:IsShown() then PlaceFrame(altBank.frame) end
+  if unseen and unseen:IsShown() then PlaceFrame(unseen) end
+end
+
+-- A window of snapshots: the settings of the live window of its kind (scale, groups), its own place.
 local function MakeSnapshot(key, name, buttons)
   local live = key == "bank" and ns.bank or ns.bag
   local win
@@ -239,6 +320,7 @@ local function MakeSnapshot(key, name, buttons)
     merge = key == "bag" and function() return ns.Opt("merge") end or nil,
     defaultPosition = live.opts.defaultPosition,
     buttons = buttons,
+    place = function(w) PlaceFrame(w.frame) end,
     onClose = function() if key == "bag" and altKeys then altKeys:Hide() end end,
   })
   Mute(win.frame)
@@ -281,7 +363,7 @@ local function MakeAltBank()
   return MakeSnapshot("bank", "AltBank")
 end
 
--- A bank never seen: a narrow window with one sentence, where the bank stands.
+-- A bank never seen: a narrow window with one sentence, where a snapshot of the bank would stand.
 local function MakeUnseen()
   local name = ns.PREFIX .. "AltBankUnseen"
   local f = CreateFrame("Frame", name, UIParent)
@@ -303,16 +385,6 @@ local function MakeUnseen()
   return f
 end
 
-local function PlaceLikeBank(f)
-  local s = ns.Opt("scale", "bank") or 1
-  if s <= 0 then s = 1 end
-  f:SetScale(s)
-  local p = ns.db.pos and ns.db.pos.bank
-  if not (type(p) == "table" and CORNERS[p.point]) then p = ns.bank.opts.defaultPosition end
-  f:ClearAllPoints()
-  f:SetPoint(p.point, UIParent, p.point, (p.x or 0) / s, (p.y or 0) / s)
-end
-
 local function ShowUnseen(key, c, me)
   unseen = unseen or MakeUnseen()
   local f = unseen
@@ -328,9 +400,11 @@ local function ShowUnseen(key, c, me)
     f.text:SetText(T.F("ALT_BANK_UNSEEN", n))
   end
   St.ApplyBackground(f)
-  PlaceLikeBank(f)
+  local s = ns.Opt("scale", "bank") or 1
+  f:SetScale(s > 0 and s or 1)
   f:Show()
   St.FitTitle(f)
+  PlaceFrame(f)
 end
 
 -- Shows a part ("bags", "bank") of a character's snapshot in its window.
@@ -358,30 +432,48 @@ local function ShowSnapshot(win, key, part)
   if changed and altKeys and win == altBag and altKeys:IsShown() then FillKeys() end
 end
 
+-- One snapshot at a time: the one asked for takes the place of the others.
+local function HideSnapshots(keep)
+  if altBag and altBag ~= keep then altBag:Close() end
+  if altBank and altBank ~= keep then altBank:Close() end
+  if unseen and unseen ~= keep then unseen:Hide() end
+end
+
+local asked
+local function ShowAsked()
+  local a = asked
+  asked = nil
+  if a then ShowCharacter(a[1], a[2]) end
+end
+
 -- A character's bags or bank. This character's bags are the live bag; its bank is the live bank while
--- the banker is open.
+-- the banker is open. A bank with nothing written of it (never seen) says so in a narrow window.
+-- The cells of a snapshot are made and moved out of combat only: asked in a fight, it opens when it ends.
 function ShowCharacter(key, part)
   local c = Snap.Get(key)
   if not c then return end
   local me = key == Snap.Me()
-  if part == "bags" then
-    if me then
-      if altBag then altBag:Close() end
-      ns.bag:Open("player")
-      return
-    end
-    altBag = altBag or MakeAltBag()
-    ShowSnapshot(altBag, key, "bags")
-    ns.bag:Close()
+  if part == "bags" and me then
+    if altBag then altBag:Close() end
+    ns.bag:Open("player")
     return
   end
-  if me and ns.bankOpen then return end
-  if c.bankAt then
-    if unseen then unseen:Hide() end
+  if part ~= "bags" and me and ns.bankOpen then return end
+  if InCombatLockdown() then
+    asked = { key, part }
+    ns.AfterCombat("alts", ShowAsked)
+    return
+  end
+  if part == "bags" then
+    altBag = altBag or MakeAltBag()
+    HideSnapshots(altBag)
+    ShowSnapshot(altBag, key, "bags")
+  elseif c.bankAt and next(c.bank or {}) then
     altBank = altBank or MakeAltBank()
+    HideSnapshots(altBank)
     ShowSnapshot(altBank, key, "bank")
   else
-    if altBank then altBank:Close() end
+    HideSnapshots(unseen)
     ShowUnseen(key, c, me)
   end
 end
@@ -509,10 +601,19 @@ ns.OnStart(function()
   PortraitButton(bag)
   GoldList(bag)
   GoldList(ns.bank)
-  -- a live window takes the place of the snapshot of its kind
-  bag.frame:HookScript("OnShow", function() if altBag then altBag:Close() end end)
+  -- A snapshot stands beside the live windows: put again when one of them opens, closes, moves or grows.
+  -- The live bank takes the place of this character's bank as it was.
+  local function Again() ns.Safe("alts place", Alts.Place) end
+  for _, w in ipairs({ bag, ns.bank }) do
+    w.frame:HookScript("OnHide", Again)
+    hooksecurefunc(w, "Draw", Again)
+    hooksecurefunc(w, "SavePosition", Again)
+  end
+  bag.frame:HookScript("OnShow", Again)
   ns.bank.frame:HookScript("OnShow", function()
-    if altBank then altBank:Close() end
-    if unseen then unseen:Hide() end
+    local me = Snap.Me()
+    if altBank and altBank:IsShown() and altBank.char == me then altBank:Close() end
+    if unseen and unseen:IsShown() and unseen.char == me then unseen:Hide() end
+    Again()
   end)
 end)

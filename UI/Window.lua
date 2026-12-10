@@ -188,23 +188,15 @@ local function MakeOverlay(parent, level)
   return o
 end
 
--- The cell of a snapshot (another character's bags, the bank away from the banker): a plain item button
--- of the game that only shows - no slot of the player's is behind it. It says what the item is (the
--- tooltip of its link) and a Shift-click puts the link into the chat; nothing else. Made in a fight too.
+-- The cell of a snapshot (another character's bags, the bank away from the banker): the game's item
+-- button with its own handlers taken off (ns.DisplayItemButton) - no slot of the player's is behind it.
+-- It says what the item is (the tooltip of its link) and a Shift-click puts the link into the chat;
+-- nothing else. Made out of combat only, as the cells of the live windows.
 local function NewSnapshotHolder(self)
+  if InCombatLockdown() then return nil end
   local holder = CreateFrame("Frame", nil, self.content)
   holder:SetSize(BUTTON, BUTTON)
-  local ok, btn = pcall(CreateFrame, "ItemButton", nil, holder, "ItemButtonTemplate")
-  if not ok or not btn then btn = CreateFrame("Button", nil, holder, "ItemButtonTemplate") end
-  btn:SetFrameLevel(holder:GetFrameLevel() + 1)
-  btn:ClearAllPoints()
-  btn:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-  btn:Show()
-  -- the gold border of a quest item, as on the game's bag button (that template has it, this one has not)
-  btn.IconQuestTexture = btn:CreateTexture(nil, "OVERLAY", nil, 2)
-  btn.IconQuestTexture:SetAllPoints(btn.icon or btn)
-  btn.IconQuestTexture:Hide()
-  btn:RegisterForClicks("LeftButtonUp")
+  local btn = ns.DisplayItemButton(holder)
   holder.button = btn
   holderOf[btn] = holder
   holder.overlay = MakeOverlay(holder, btn:GetFrameLevel() + 6)
@@ -661,7 +653,7 @@ function W:Relayout()
   local t0 = Clock()
   self:Scan()
   local t1 = Clock()
-  if (InCombatLockdown() and not self.snapshot) or not self:WarmPool(#self.units) then
+  if InCombatLockdown() or not self:WarmPool(#self.units) then
     -- A layout needs the buttons moved: after combat. Until then the old one (if any) is repainted.
     if self.lay then self:Paint() end
     self.relayoutLater = self.relayoutLater or function() if self:IsShown() then self:Relayout() end end
@@ -688,7 +680,7 @@ function W:Update(scanned)
   if not self:IsShown() then return end
   if not scanned then self:Scan() end
   if not self.lay then return self:Relayout() end
-  if InCombatLockdown() and not self.snapshot then
+  if InCombatLockdown() then
     self:Paint()
     self.updateLater = self.updateLater or function() self:Update() end
     ns.AfterCombat("update", self.updateLater)

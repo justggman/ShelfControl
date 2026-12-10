@@ -13,6 +13,7 @@ local _, ns = ...
 local St = ns.Style
 
 ns.BUTTON = 37       -- the size the game draws its item button for; a cell of another size scales the button
+ns.SNAPSHOT_ALPHA = 0.85   -- the icons of a snapshot: readable, only a little paler than live ones
 
 local function SetTex(btn, tex)
   if SetItemButtonTexture then SetItemButtonTexture(btn, tex) elseif btn.SetItemButtonTexture then btn:SetItemButtonTexture(tex) end
@@ -46,6 +47,25 @@ function ns.ItemButton(holder)
   btn:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
   btn:Show()
   ns.NewItemGlow(btn, false)
+  return btn
+end
+
+-- The same button for a cell that only shows an item no slot of the player's is behind (a snapshot of
+-- another character's bags, the bank away from the banker): the game's template, since the game has no
+-- other item button (it has no "ItemButtonTemplate"), with its own handlers taken off, so that a click
+-- uses, picks up or sells nothing. The window sets the few it needs (tooltip, a link into the chat).
+-- Made, moved and shown only out of combat, as the other cells.
+local DISPLAY_OFF = { "OnClick", "PreClick", "PostClick", "OnDragStart", "OnDragStop", "OnReceiveDrag",
+  "OnEnter", "OnLeave", "OnUpdate", "OnEvent", "OnShow", "OnHide", "OnMouseDown", "OnMouseUp" }
+function ns.DisplayItemButton(holder)
+  local btn = ns.ItemButton(holder)
+  for _, s in ipairs(DISPLAY_OFF) do
+    if btn:HasScript(s) then btn:SetScript(s, nil) end
+  end
+  if btn.UnregisterAllEvents then btn:UnregisterAllEvents() end
+  btn.UpdateTooltip = nil      -- the game's tooltip asks it again and again: it would show a slot of the bag
+  btn:RegisterForDrag()
+  btn:RegisterForClicks("LeftButtonUp")
   return btn
 end
 

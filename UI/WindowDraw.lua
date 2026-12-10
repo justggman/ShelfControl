@@ -478,6 +478,7 @@ function W:Resize()
   f:SetHeight(y + contentH + below)
   self:PlaceThumb()
   self:PlaceButtons()
+  if self.opts.place then self.opts.place(self) end    -- a window that is put beside others (a snapshot)
 end
 
 -- The scroll thumb: shown only while the groups do not fit; its place follows the scroll.
@@ -559,7 +560,7 @@ function W:Paint()
   end
   local glow = self.opts.newItems and ns.Opt("newItems") and true or false
   -- a snapshot is not live: its icons are pale, with no cooldown (the slot is not the player's)
-  local alpha = self.snapshot and 0.6 or 1
+  local alpha = self.snapshot and ns.SNAPSHOT_ALPHA or 1
   local countSize = ns.Opt("countSize")
   -- item buttons: show what their slot holds now
   for _, h in ipairs(self.pool) do

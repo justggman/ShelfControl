@@ -22,6 +22,11 @@ helper of `tests\sim\stand\Stub.lua`). The settings are checked twice: what the 
 builder that only keeps the rows (`12_settings_pages.lua`), and the window itself, used as a player uses
 it (`13_settings_window.lua`). Skipped when the simulator is not installed.
 
+The simulator has templates the game has not (its UI is a newer client's). The stand makes a frame from
+one of those fail as the game does (`SC_SIM.GAME_LACKS` in `Stub.lua`); when the game reports
+«Couldn't find inherited node», add that template there. An item cell is always
+`ContainerFrameItemButtonTemplate` (`ns.ItemButton`; `ns.DisplayItemButton` for a cell that only shows).
+
 A temporary `.lua` written for `wow-sim` by hand must be UTF-8 without a BOM.
 `lua-errors` swallows `print`; to see text a script prints, run it through `run-tests`.
 

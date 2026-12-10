@@ -13,6 +13,7 @@ function W:Draggable(frame)
 end
 
 function W:StartMove()
+  if self.snapshot then return end     -- a snapshot is put beside the live windows (opts.place), not dragged
   if ns.IsLocked(self.key) or self:CursorItem() then return end
   if InCombatLockdown() then ns.Fail(T.ST_COMBAT_MOVE); return end
   self.moving = true
@@ -58,6 +59,7 @@ end
 
 -- Where the window is now -> saved, and the window is held by that corner from now on.
 function W:SavePosition()
+  if self.opts.place then self.reanchor = nil; return self:RestorePosition() end   -- nothing of it is kept
   local f = self.frame
   local left, top = f:GetLeft(), f:GetTop()
   if not (left and top and UIParent) then return end
@@ -69,7 +71,9 @@ function W:SavePosition()
   self:RestorePosition()
 end
 
+-- opts.place(win): a window that has no place of its own (a snapshot) is put by it.
 function W:RestorePosition()
+  if self.opts.place then return self.opts.place(self) end
   local f = self.frame
   local p = ns.db.pos[self.key]
   if not (type(p) == "table" and IS_CORNER[p.point]) then p = self.opts.defaultPosition end

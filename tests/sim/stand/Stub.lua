@@ -23,6 +23,22 @@ function SC_SIM.EllesmereUI(on)
   EllesmereUIDB = { chars = { [UnitGUID("player")] = { bagCurrency = { [1792] = 1, [3402] = 2 } } } }
 end
 
+-- Templates the simulator has and the game (WoW Forever) has not. A frame made from one of them fails here
+-- as it fails in the game («Couldn't find inherited node»), so a case catches it before a player does.
+-- Found in the game: ItemButtonTemplate (2026-12-10, the cells of another character's bags were empty).
+SC_SIM.GAME_LACKS = { ItemButtonTemplate = true }
+do
+  local create = CreateFrame
+  CreateFrame = function(kind, name, parent, template, ...)
+    if type(template) == "string" then
+      for t in template:gmatch("[^,%s]+") do
+        if SC_SIM.GAME_LACKS[t] then error("CreateFrame(): Couldn't find inherited node '" .. t .. "'", 2) end
+      end
+    end
+    return create(kind, name, parent, template, ...)
+  end
+end
+
 if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
   hooksecurefunc(DEFAULT_CHAT_FRAME, "AddMessage", function(_, text) SC_SIM.chat[#SC_SIM.chat + 1] = tostring(text) end)
 end

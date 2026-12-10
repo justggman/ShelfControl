@@ -120,10 +120,10 @@ local function WriteBank(all)
   for _, bag in ipairs(Scan.BankBags()) do
     if all or dirty[bag] then
       bank[bag] = ReadBag(bag)
-      any = true
+      if bank[bag] then any = true end
     end
   end
-  if all and not any then return end   -- the game gave no tab at all: what was kept stays
+  if all and not any then return end   -- the game gave no tab at all (none read): what was kept stays
   c.bank = bank
   c.bankAt = time()
 end
