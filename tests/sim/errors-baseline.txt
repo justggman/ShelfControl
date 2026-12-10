@@ -6,3 +6,7 @@
 EllesmereUI | addon=EllesmereUI .*EllesmereUI/Libs/LibSpecialization/LibSpecialization\.lua:770: bad argument #2 to 'string\.format'
 ForeverPlusPlus | ^invalid script handler 'On(SizeChanged|Show|Hide)'$
 ForeverPlusPlus | ForeverPlusPlus/Modules/Automation/AutoStow\.lua:\d+: attempt to call upvalue 'GetSheathState' \(a nil value\)
+# The game's menu with a title row (root:CreateTitle, which the game takes: Forever add-ons use it), seen
+# 2026-12-10 with a menu of plain rows and no add-on code; Shelf Control's characters menu has one.
+* | ^bad argument #1 to 'rawget' \(table expected\)$
+* | ^assertion failed!$

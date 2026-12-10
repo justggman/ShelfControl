@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
+- The bank anywhere: the chest, now the first round button of the bag, shows your bank as it was at your last visit to a banker. Where the slot counter stands it says how long ago that was; the frame is muted and the items faded, so it does not pass for the real bank. Opening the bank at a banker replaces it. Before the first visit it says where the bank will come from.
+- Your other characters: a click on the portrait (the gold arrow on it) opens the game's menu of your characters, with «Inventory», «Bank» and «Forget character…» for each one. Their bags and bank open in the same muted windows, also in combat: search, tooltips and Shift-click links work, nothing can be moved or used. A character is in the menu after one login with the add-on, the bank after one visit to a banker.
+- While the bag searches, the menu shows how many of what it finds each character holds.
+- With the key held, an item's tooltip lists how many each character has, in bags and in the bank, with the total, and the money in the footer lists the gold of each character.
+- While the bank is open, every group that holds something has a swap cell after its «+», in the bag and in the bank: a click on it moves the whole group to the other window, no key needed. A group that fills its rows gets it on a row of its own. «Free slots» → «Cell to move a group to the bank and back» turns it off (on at first); then Alt turns the «+» into the bank button, as before.
 - The free slots stand at the top right by default, at the end of «Pinned»; with «Pinned» off, a row of their own at the top. They never go in among the items of a shelf and never break over two rows.
 - «Free slots» → «Where»: a click on one of the four corners. «In a row with items if it fits» (on at first): off, the block is always a row of its own in that corner. «Show every free slot» keeps them at the bottom, as before.
 
@@ -9,7 +14,6 @@
 
 - «Open with» (settings, «Window»): the bag opens with the bank, a vendor, the mailbox, the auction house, a trade, the character's equipment tab and a profession window, and closes with it. Each is a switch; all are on except professions. A bag you opened yourself stays when the window closes.
 - Fix: closing the mailbox no longer closes a bag you opened before it.
-- While the bank is open, every group that holds something has a swap cell after its «+», in the bag and in the bank: a click on it moves the whole group to the other window, no key needed. A group that fills its rows gets it on a row of its own. «Free slots» → «Cell to move a group to the bank and back» turns it off (on at first); then Alt turns the «+» into the bank button, as before.
 
 ## 0.13.1
 

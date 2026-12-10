@@ -132,6 +132,7 @@ local function Count(u) return u.total or u.count or 0 end
 --                 group to the other window (the bank is open). A group whose items fill their rows gets a row
 --                 for it, so every group can be moved.
 --   hideVendor    true: «For the vendor» is drawn only with items in it
+--   onlyHeld      true: every group is drawn only with items in it (a snapshot: nothing can be put into one)
 --   view          "shelves": no header rows. A section is a shelf: rows of cells with its icon in the rail at
 --                 their left; its groups stand in those rows one after another, a gap between two of them.
 --                 shelfNames "hold" (default; names are tags while the key is held), "need" (a name row
@@ -207,7 +208,7 @@ function L.Build(units, ctx)
     for _, gid in ipairs(groupOrder) do
       if G.SectionOf(gid) == sid then
         if G.IsOn(gid) then total = total + 1 end
-        local always = G.IsAlways(gid) and not (ctx.hideVendor and gid == G.VENDOR)
+        local always = not ctx.onlyHeld and G.IsAlways(gid) and not (ctx.hideVendor and gid == G.VENDOR)
         if by[gid] or always then table.insert(groups, gid) end
       end
     end

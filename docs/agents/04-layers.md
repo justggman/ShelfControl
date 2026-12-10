@@ -12,10 +12,10 @@ local.
 | `Core\` | the shared table `ns`, chat, events, start-up, the saved data and the settings |
 | `Data\` | tables generated from the game's data. **Never edited by hand** |
 | `Logic\` | the rules, pure Lua without the game's API: groups, layout, the player's lists |
-| `Game\` | reading the bags from the game |
+| `Game\` | reading the bags from the game, and what each character of the account holds |
 | `UI\` | the drawing of the look and one bag-style window: frames, drawing, input |
 | `Themes\` | the looks a player can pick: fonts, colours, art, one theme per file |
-| `Features\` | what a window is used for: the bag, the bank, stacks, keys, moving a group |
+| `Features\` | what a window is used for: the bag, the bank, stacks, keys, moving a group, other characters |
 | `Settings\` | the actions that change a setting, what the settings pages hold, and the window that draws them |
 
 Why this split: the rules in `Logic\` run without the game, so they are checked in a second and over
@@ -39,6 +39,8 @@ mode are a description too: `Settings\LiveParts.lua` lists rows and draws nothin
   section collapses. Both views are laid out here (`ctx.view`; `lay.shelves` for the view "Shelves").
 - `Logic\Store.lua` — the pinned strip, the slot a moved item goes to.
 - `Game\Scan.lua` — the content of a set of bags (`C_Container`, `C_Item`), the bag types.
+- `Game\Snapshot.lua` — `ns.Snapshot`: what each character of the account holds (bags, keys, bank, money),
+  written at login, at the banker and as the bags change; read back as stacks for a window of a snapshot.
 - `UI\Style.lua` — the themes (`ns.RegisterTheme`, `ns.UseTheme`) and the drawing with the one in use:
   the window chrome from the game's art, round buttons, the footer and its first currencies, the font of
   the numbers on items.
@@ -57,6 +59,9 @@ mode are a description too: `Settings\LiveParts.lua` lists rows and draws nothin
   (`Logic\Layout.lua`, `ctx.swap`; with it off, the key + a click on a label or on the exchange button a
   group's «+» becomes under the key) while the bank is open moves a group between bags
   and bank (one stack per tick; what cannot go is skipped and told in one chat line).
+  `Alts.lua` — the characters' menu on the portrait, the windows of a snapshot (another character's
+  bags and bank, this one's bank away from the banker: `W.New` with `snapshot`, cells that only show),
+  the counts per character in an item's tooltip and the gold list under the key, «Forget character».
 - `Settings\Actions.lua` — every function that changes a setting or a list of the player and tells the
   open windows. `Live*.lua` — the settings mode on the bag itself (the panel, its parts, the outlines over
   the window). `Widgets.lua` — the controls, drawn with plain textures in the theme's colours

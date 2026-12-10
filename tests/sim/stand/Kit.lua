@@ -160,7 +160,8 @@ end
 
 -- Everything as a new player has it, with the bags as they were at the start: nothing saved, the standard
 -- profile and no other, the default theme, no fight, no vendor, no bank, no key held, nothing under the
--- pointer, no question and no list open, no EllesmereUI, the settings window closed; the bag open (opened
+-- pointer, no question and no list open, no EllesmereUI, the settings window closed, no other character
+-- and this one's bank never seen; the bag open (opened
 -- anew, so laid out anew).
 function K.Reset()
   local ns = K.NS()
@@ -183,6 +184,18 @@ function K.Reset()
   end
   K.CloseBag()
   StaticPopup_Hide("SHELFCONTROL_MOVE")
+  StaticPopup_Hide("SHELFCONTROL_FORGET")
+  -- the windows of other characters, the bank away, the game's menu (the portrait's)
+  if ns.Alts then
+    local altBag, altBank, unseen = ns.Alts.Windows()
+    if altBag then altBag:Close() end
+    if altBank then altBank:Close() end
+    if unseen then unseen:Hide() end
+  end
+  if Menu and Menu.GetManager then
+    local m = Menu.GetManager()
+    if m and m.CloseMenus then m:CloseMenus() end
+  end
   ns.SettingsKit.CloseMenu()
   if ns.bag and ns.bag.searchBox:GetText() ~= "" then K.Type(ns.bag.searchBox, "") end
   K.Run()                 -- what the case before left for the next frame is done with
@@ -190,9 +203,62 @@ function K.Reset()
   local db, cdb = ShelfControlDB, ShelfControlCharDB
   for _, t in ipairs({ db.rules, db.pos, db.locked, db.collapsed, db.folded, db.settings, db.profiles, cdb.pins }) do Wipe(t) end
   db.profileSeq, cdb.currencies = nil, nil
+  -- no other character, this one's bank never seen
+  local Snap = ns.Snapshot
+  for key in pairs(db.chars or {}) do Snap.Forget(key) end
+  local me = Snap.Get(Snap.Me())
+  if me then me.bank, me.bankAt = {}, nil end
   ns.UseProfile(ns.STANDARD)
   K.OpenBag()
   return ns.bag
+end
+
+-- Other characters of the account, as the add-on wrote them when the player was last on them
+-- (Game\Snapshot.lua): Jaina, a mage of level 42 seen two hours ago, with this character's bags (every
+-- third slot empty with «sparse») and three of its first item in her bank three days ago (bank = false: a
+-- bank never seen); Brann, a hunter of level 60 seen yesterday, his bank never seen. Their keys.
+K.JAINA, K.BRANN = "Jaina-SimulatedRealm", "Brann-SimulatedRealm"
+local function Copy(t)
+  if type(t) ~= "table" then return t end
+  local c = {}
+  for k, v in pairs(t) do c[k] = Copy(v) end
+  return c
+end
+-- The first item of this character's backpack as written, and its id.
+function K.FirstItem()
+  local Snap = K.NS().Snapshot
+  local b = Snap.Get(Snap.Me()).bags[0]
+  for slot = 1, b.size do
+    if type(b[slot]) == "table" then return b[slot], b[slot].id end
+  end
+end
+function K.AltJaina(bank, sparse)
+  local Snap = K.NS().Snapshot
+  local mine = Snap.Get(Snap.Me())
+  local _, id = K.FirstItem()
+  local c = { name = "Jaina", class = "MAGE", faction = "Alliance", level = 42, money = 1234500,
+              bags = Copy(mine.bags), keys = Copy(mine.keys), bagsAt = time() - 2 * 3600 - 60 }
+  if sparse then
+    for _, b in pairs(c.bags) do
+      for slot = 3, b.size, 3 do b[slot] = false end
+    end
+  end
+  if bank ~= false then
+    c.bank = { [5] = { size = 4, family = 0, [1] = { id = id, n = 3 }, [2] = false, [3] = false, [4] = false } }
+    c.bankAt = time() - 3 * 86400 - 60
+  end
+  Snap.Forget(K.JAINA)        -- (drops what was counted of the one before)
+  ShelfControlDB.chars[K.JAINA] = c
+  return c
+end
+function K.AltBrann()
+  local Snap = K.NS().Snapshot
+  Snap.Forget(K.BRANN)
+  local c = { name = "Brann", class = "HUNTER", faction = "Alliance", level = 60, money = 98765432,
+              bags = { [0] = { size = 16, family = 0 } }, bagsAt = time() - 26 * 3600 }
+  for slot = 1, 16 do c.bags[0][slot] = false end
+  ShelfControlDB.chars[K.BRANN] = c
+  return c
 end
 
 -- A second theme beside the add-on's own, for the cases about the choice of a theme: a name and nothing
@@ -664,6 +730,10 @@ function K.SceneEnd(ok, err, opts)
     if p and p:IsVisible() then extra[#extra + 1] = p end
   end
   if GameTooltip:IsVisible() then extra[#extra + 1] = GameTooltip end
+  -- the game's own menu (the characters of the portrait)
+  local menus = _G.Menu and _G.Menu.GetManager and _G.Menu.GetManager()
+  local open = menus and menus:GetOpenMenu()
+  if open and open:IsVisible() then extra[#extra + 1] = open end
   for _, catcher in ipairs({ UIParent:GetChildren() }) do
     for _, f in ipairs({ catcher:GetChildren() }) do
       if f.catcher == catcher and f.rows and f:IsVisible() then extra[#extra + 1] = f end

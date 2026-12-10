@@ -407,7 +407,9 @@ function W:Draw()
   -- the «+» after a group that has no reserve cell, shown by W:PaintSpare: under the player's key when the
   -- reserve cells are off, and always while a click on it can move the group (the bank is open)
   self.spareKey = not ns.Opt("reserve")
-  for _, s in ipairs(L.Spares(lay)) do PlaceCell(s, content, s.x, s.y) end
+  if not self.snapshot then        -- nothing can be put into a snapshot
+    for _, s in ipairs(L.Spares(lay)) do PlaceCell(s, content, s.x, s.y) end
+  end
   -- the colour each header's name was drawn in: W:PaintSpare turns it gold under the key and puts this back
   for _, h in ipairs(self.headers) do h.nameColor = { h.text:GetTextColor() } end
   if not self.emptyLine then
@@ -565,6 +567,8 @@ function W:Paint()
     self.hoverKind, self.hoverCell = nil, nil
   end
   local glow = self.opts.newItems and ns.Opt("newItems") and true or false
+  -- a snapshot is not live: its icons are pale, with no cooldown (the slot is not the player's)
+  local alpha = self.snapshot and 0.6 or 1
   local countSize = ns.Opt("countSize")
   -- item buttons: show what their slot holds now
   for _, h in ipairs(self.pool) do
@@ -575,7 +579,8 @@ function W:Paint()
       local btn, o = h.button, h.overlay
       if st then
         ns.FillItemButton(btn, st.icon, st.count, st.q, st.link, st.locked, st.total)
-        if btn.Cooldown and C_Container.GetContainerItemCooldown then
+        if btn.icon then btn.icon:SetAlpha(alpha) end
+        if btn.Cooldown and C_Container.GetContainerItemCooldown and not self.snapshot then
           local s, d, e = C_Container.GetContainerItemCooldown(bag, slot)
           if CooldownFrame_Set then CooldownFrame_Set(btn.Cooldown, s, d, e) end
         end
@@ -651,21 +656,28 @@ function W:Paint()
       end
     end
   end
-  -- slot count, footer
-  local all = #self.stacks
-  for _, e in ipairs(self.empties or {}) do all = all + e.free end
-  f.slotCount:SetText(T.F("SLOTS", #self.stacks, all))
+  -- slot count (a snapshot: how old it is), footer
+  if self.opts.status then
+    f.slotCount:SetText(self.opts.status(self) or "")
+  else
+    local all = #self.stacks
+    for _, e in ipairs(self.empties or {}) do all = all + e.free end
+    f.slotCount:SetText(T.F("SLOTS", #self.stacks, all))
+  end
   St.FitTitle(f)
   self:PaintFooter()
   self:PaintCatcher()
 end
 
+-- (a snapshot: the money that character had; the currencies are only the player's own)
 function W:PaintFooter()
   local footer = self.footer
-  footer.currencies:SetText(St.Currencies())
+  footer.currencies:SetText(self.snapshot and "" or St.Currencies())
   local money = ns.Opt("footerMoney")
   footer.money:SetShown(money)
-  if money then footer.money:SetText(St.Money(GetMoney and GetMoney() or 0)) end
+  if money then
+    footer.money:SetText(St.Money(self.opts.money and self.opts.money(self) or (GetMoney and GetMoney() or 0)))
+  end
   St.SetLock(footer.lock, ns.IsLocked(self.key))
 end
 
@@ -696,9 +708,10 @@ function W:PaintSpare()
       if c:IsShown() then self:PaintCell(c, d) end
     end
   end
+  local gold = on and not self.snapshot      -- nothing can be dropped into a snapshot
   for _, b in ipairs(self.labels) do
     if b.tag then b:SetShown(on) end
-    local c = on and b.group and St.GOLD or St.LABEL_SMALL
+    local c = gold and b.group and St.GOLD or St.LABEL_SMALL
     b.text:SetTextColor(c[1], c[2], c[3])
     local show = badge and b.group ~= nil and full[b.group] == true and b:IsShown()
     if show then
@@ -709,7 +722,7 @@ function W:PaintSpare()
     b.swap:SetShown(show)
   end
   for _, h in ipairs(self.headers) do
-    local c = on and h.sec and h.sec.single and St.GOLD or h.nameColor
+    local c = gold and h.sec and h.sec.single and St.GOLD or h.nameColor
     h.text:SetTextColor(c[1], c[2], c[3])
     local show = badge and h:IsShown() and h.text:IsShown() and h.sec ~= nil and h.sec.single and full[h.sec.groups[1]] == true
     h.swap:SetShown(show or false)

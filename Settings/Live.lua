@@ -521,7 +521,7 @@ function Live.Revert()
   Refill(ns.db.pos, s.pos)
   Refill(ns.db.rules, s.rules)
   ns.cdb.currencies = Copy(s.currencies)
-  for _, w in ipairs(ns.windows or {}) do St.SetLock(w.footer.lock, ns.IsLocked(w.key)) end
+  for _, w in ipairs(ns.AllWindows()) do St.SetLock(w.footer.lock, ns.IsLocked(w.key)) end
   ns.OnSettingChanged()
   Live.Dock()
   Live.Refresh()

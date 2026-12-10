@@ -28,9 +28,14 @@ local PAD, TOP, TOOLBAR, BUTTON = W.PAD, W.TOP, W.TOOLBAR, ns.BUTTON
 --       labelHint(win), defaultPosition { point, x, y },
 --       newItems (the window shows the game's new-item glow), merge (function -> may stacks of one
 --       item be one cell now), onOpen, onClose
+--       snapshot: the window shows what a character had (Game\Snapshot.lua), not the player's bags - read
+--       (function -> what Scan.Read gives) instead of bags, status (function(win) -> the text in place of the
+--       slot count), money (function(win) -> the money of the footer). Its cells only show (no pins, no
+--       «+», no drops, no order by dragging), and it is laid out in a fight too.
 function W.New(opts)
   local self = setmetatable({ opts = opts, key = opts.key, pool = {}, cells = {}, labels = {}, headers = {}, shelfLines = {},
-                              stacks = {}, units = {}, byKey = {}, totals = {}, rep = {}, query = "" }, W)
+                              stacks = {}, units = {}, byKey = {}, totals = {}, rep = {}, query = "",
+                              snapshot = opts.snapshot and true or false }, W)
   local f = CreateFrame("Frame", opts.name, UIParent)
   self.frame = f
   f.window = self   -- for tools outside the add-on: the window of this frame (its perf)
@@ -183,7 +188,62 @@ local function MakeOverlay(parent, level)
   return o
 end
 
+-- The cell of a snapshot (another character's bags, the bank away from the banker): a plain item button
+-- of the game that only shows - no slot of the player's is behind it. It says what the item is (the
+-- tooltip of its link) and a Shift-click puts the link into the chat; nothing else. Made in a fight too.
+local function NewSnapshotHolder(self)
+  local holder = CreateFrame("Frame", nil, self.content)
+  holder:SetSize(BUTTON, BUTTON)
+  local ok, btn = pcall(CreateFrame, "ItemButton", nil, holder, "ItemButtonTemplate")
+  if not ok or not btn then btn = CreateFrame("Button", nil, holder, "ItemButtonTemplate") end
+  btn:SetFrameLevel(holder:GetFrameLevel() + 1)
+  btn:ClearAllPoints()
+  btn:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+  btn:Show()
+  -- the gold border of a quest item, as on the game's bag button (that template has it, this one has not)
+  btn.IconQuestTexture = btn:CreateTexture(nil, "OVERLAY", nil, 2)
+  btn.IconQuestTexture:SetAllPoints(btn.icon or btn)
+  btn.IconQuestTexture:Hide()
+  btn:RegisterForClicks("LeftButtonUp")
+  holder.button = btn
+  holderOf[btn] = holder
+  holder.overlay = MakeOverlay(holder, btn:GetFrameLevel() + 6)
+  local function Link()
+    local st = self.byKey[holder:GetID() .. ":" .. btn:GetID()]
+    return st and (st.link or ("item:" .. st.itemID)) or nil, st
+  end
+  -- (the tooltip is built anew when the key goes down or up: W:ModChanged calls this)
+  function btn.UpdateTooltip(b)
+    local link = Link()
+    if not link then return end
+    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+    GameTooltip:SetHyperlink(link)
+    ns.Safe("tooltip", self.ExtendTooltip, self, holder)
+    GameTooltip:Show()
+  end
+  btn:SetScript("OnEnter", function(b)
+    self.over = { kind = "item", frame = holder }
+    b:UpdateTooltip()
+  end)
+  btn:SetScript("OnLeave", function()
+    if self.over and self.over.frame == holder then self.over = nil end
+    GameTooltip:Hide()
+  end)
+  btn:SetScript("OnClick", function()
+    local _, st = Link()
+    if not (st and IsModifiedClick and IsModifiedClick("CHATLINK")) then return end
+    local full = st.link or select(2, C_Item.GetItemInfo(st.itemID))
+    if not full then return end
+    if HandleModifiedItemClick then HandleModifiedItemClick(full)
+    elseif ChatEdit_InsertLink then ChatEdit_InsertLink(full) end
+  end)
+  holder:Hide()
+  table.insert(self.pool, holder)
+  return holder
+end
+
 function W:NewHolder()
+  if self.snapshot then return NewSnapshotHolder(self) end
   if InCombatLockdown() then return nil end
   local holder = CreateFrame("Frame", nil, self.content)
   holder:SetSize(BUTTON, BUTTON)
@@ -408,7 +468,7 @@ end
 -- A setting as this window has it (the bank may have its own columns, scale, strip and corner).
 function W:Opt(key) return ns.Opt(key, self.key) end
 function W:Pins() return S.Pins(ns.cdb, self.key) end
-function W:PinsOn() return self:Opt("pins") end
+function W:PinsOn() return not self.snapshot and self:Opt("pins") end
 -- The bank hides its «Pinned» strip while none of its items is pinned, unless an item is on the cursor
 -- (the strip is where it would be dropped to pin it). L.Build drops the strip, W:CursorChanged brings it back.
 function W:HidesEmptyPins()
@@ -426,10 +486,21 @@ local function RuleItem(st)
            needed = st.needed, slotless = st.slotless, name = st.name, set = st.set }
 end
 
+-- The group a stack is shown in by the player's rules (the search of the characters' menu, Features\Alts.lua).
+function W.GroupOfStack(st)
+  local it = RuleItem(st)
+  return G.GroupOf(ns.db.rules, it, G.BaseGroup(it))
+end
+
 -- Reads the bags of this window and works out each stack's group: baseGroup by the built-in rules,
 -- homeGroup where it is without a move of the player's, group where it is shown.
 function W:Scan()
-  local stacks, empties, freeSlots, pending = Scan.Read(self.opts.bags())
+  local stacks, empties, freeSlots, pending
+  if self.opts.read then
+    stacks, empties, freeSlots, pending = self.opts.read()
+  else
+    stacks, empties, freeSlots, pending = Scan.Read(self.opts.bags())
+  end
   local rules = ns.db.rules
   self.byKey = {}
   for _, st in ipairs(stacks) do
@@ -534,12 +605,13 @@ function W:Context()
     nameH = ns.Opt("nameH"),
     tagH = ns.Opt("tagH"),
     hideVendor = ns.Opt("hideVendor"),
+    onlyHeld = self.snapshot,
     cell = ns.Opt("cell"),
     cols = self:Opt("cols"),
     groupSpacing = ns.Opt("groupSpacing"),
     groupGap = ns.Opt("groupGap"),
     sectionRows = ns.db.settings.sectionRows,
-    reserve = ns.Opt("reserve"),
+    reserve = not self.snapshot and ns.Opt("reserve"),
     swap = self:SwapCells(),
     sectionOrder = ns.db.settings.sectionOrder,
     groupOrder = ns.db.settings.groupOrder,
@@ -593,7 +665,7 @@ function W:Relayout()
   local t0 = Clock()
   self:Scan()
   local t1 = Clock()
-  if InCombatLockdown() or not self:WarmPool(#self.units) then
+  if (InCombatLockdown() and not self.snapshot) or not self:WarmPool(#self.units) then
     -- A layout needs the buttons moved: after combat. Until then the old one (if any) is repainted.
     if self.lay then self:Paint() end
     self.relayoutLater = self.relayoutLater or function() if self:IsShown() then self:Relayout() end end
@@ -620,7 +692,7 @@ function W:Update(scanned)
   if not self:IsShown() then return end
   if not scanned then self:Scan() end
   if not self.lay then return self:Relayout() end
-  if InCombatLockdown() then
+  if InCombatLockdown() and not self.snapshot then
     self:Paint()
     self.updateLater = self.updateLater or function() self:Update() end
     ns.AfterCombat("update", self.updateLater)
@@ -642,16 +714,25 @@ function ns.OtherWindow(w)
   return ns.bag
 end
 
+-- Every window: the bag and the bank (ns.windows), then the windows of snapshots (ns.snapshots,
+-- Features\Alts.lua).
+function ns.AllWindows()
+  local all = {}
+  for _, w in ipairs(ns.windows or {}) do all[#all + 1] = w end
+  for _, w in ipairs(ns.snapshots or {}) do all[#all + 1] = w end
+  return all
+end
+
 -- Every open window lays out again after a change of rules, pins or settings.
 function ns.RelayoutAll()
-  for _, w in ipairs(ns.windows or {}) do
+  for _, w in ipairs(ns.AllWindows()) do
     if w:IsShown() then w:Relayout() end
   end
 end
 
 -- Every open window shows again what does not change a place: money, cooldowns, colours, the lock.
 function ns.RepaintAll()
-  for _, w in ipairs(ns.windows or {}) do
+  for _, w in ipairs(ns.AllWindows()) do
     if w:IsShown() then w:Paint() end
   end
 end

@@ -21,6 +21,7 @@ Logic\Groups.lua
 Logic\Layout.lua
 Logic\Store.lua
 Game\Scan.lua
+Game\Snapshot.lua
 UI\Style.lua
 UI\ItemButton.lua
 UI\Window.lua
@@ -34,6 +35,7 @@ Features\Keyring.lua
 Features\MoveGroup.lua
 Features\Bag.lua
 Features\Bank.lua
+Features\Alts.lua
 Features\OpenWith.lua
 Settings\Actions.lua
 Settings\GroupRules.lua

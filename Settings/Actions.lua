@@ -12,7 +12,7 @@ local function Trim(s) return ((s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
 -- Open windows take the settings in: scale, background, buttons, the keys, a new layout (the layout
 -- itself waits for the end of a fight, see Window:Relayout).
 local function ApplyToWindows()
-  for _, w in ipairs(ns.windows or {}) do
+  for _, w in ipairs(ns.AllWindows()) do
     if w:IsShown() then
       w:ApplyScale()
       St.ApplyBackground(w.frame)
@@ -29,7 +29,7 @@ function ns.OnSettingChanged(key)
   if key == "language" or key == "theme" then return end
   if ns.OPEN_WITH[key] then return end   -- read when a window opens (Features\OpenWith.lua)
   if key == "bagColors" or key == "bgOpacity" then   -- changes many times while it is being picked: no new layout
-    for _, w in ipairs(ns.windows or {}) do
+    for _, w in ipairs(ns.AllWindows()) do
       if w:IsShown() then
         St.ApplyBackground(w.frame)
         w:Paint()
@@ -39,7 +39,7 @@ function ns.OnSettingChanged(key)
   end
   ns.ApplyGroupSettings()
   if key == "anchor" or key == "bankSame" then
-    for _, w in ipairs(ns.windows or {}) do w:Reanchor() end
+    for _, w in ipairs(ns.AllWindows()) do w:Reanchor() end
   end
   ApplyToWindows()
   if InCombatLockdown() then ns.AfterCombat("settings", ApplyToWindows) end
@@ -459,7 +459,7 @@ end
 -- The character goes over to the profile and the open windows show it.
 function ns.SwitchProfile(id)
   ns.UseProfile(id)
-  for _, w in ipairs(ns.windows or {}) do w:Reanchor() end
+  for _, w in ipairs(ns.AllWindows()) do w:Reanchor() end
   ns.OnSettingChanged()
 end
 
@@ -565,7 +565,7 @@ end
 -- whole in every open window that shares the state, nothing is sorted again.
 function ns.SetCollapsed(win, section, collapsed)
   ns.Collapsed(win)[section] = collapsed and true or nil
-  for _, w in ipairs(ns.windows or {}) do
+  for _, w in ipairs(ns.AllWindows()) do
     if w:IsShown() and not InCombatLockdown() then w:Reflow() end
   end
 end
@@ -600,6 +600,6 @@ function ns.ResetSettings()
   Wipe(ns.db.folded)
   Wipe(ns.db.pos)
   ns.cdb.currencies = nil
-  for _, w in ipairs(ns.windows or {}) do w:Reanchor(true) end
+  for _, w in ipairs(ns.AllWindows()) do w:Reanchor(true) end
   ns.OnSettingChanged()
 end
