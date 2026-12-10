@@ -47,7 +47,7 @@ function Window:Init()
   h:SetScript("OnDragStart", function() self.moved = true; f:StartMoving() end)
   h:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
 
-  self.rail = Setup.Rail:New(f, function(id) self:Select(id) end)
+  self.rail = Setup.Rail:New(f, function(id) self:Picked(id) end)
   self.rail:Point("TOPLEFT", h, "BOTTOMLEFT", 0, 0):Point("BOTTOM", f, "BOTTOM", 0, 1)
 
   self.host = CreateFrame("Frame", nil, f)
@@ -88,7 +88,8 @@ function Window:Dock()
     self.header:SetNarrow(at.narrow)
     self.rail:SetNarrow(at.narrow)
   end
-  if self.page then self.page:Layout() end
+  local page = self.cover or self.page
+  if page then page:Layout() end
 end
 
 ---------------------------------------------------------------- tabs
@@ -103,18 +104,41 @@ end
 
 function Window:Select(id)
   if not Setup.tabById[id] then id = Setup.FIRST_TAB end
+  if self.cover then
+    self.cover:SetShown(false)
+    self.cover = nil
+  end
   if self.page then self.page:SetShown(false) end
   self.tab, self.page = id, self:PageOf(id)
   ns.db.ui.tab = id
   self.page:SetShown(true)
   self:Refresh()
+  Setup.Search.Opened(self.page)
 end
 
--- Something the window shows changed: the current page and the numbers on the tabs.
+-- The player clicked a tab.
+function Window:Picked(id)
+  Setup.Pipette.Stop(self)
+  self:Select(id)
+end
+
+-- A page that is no tab's stands in place of the tab's page (the list of «Что это на сумке?», what the
+-- search says when it found nothing). nil: the tab's page is back.
+function Window:Cover(page)
+  if self.cover and self.cover ~= page then self.cover:SetShown(false) end
+  self.cover = page
+  if self.page then self.page:SetShown(page == nil) end
+  if page then page:SetShown(true) end
+  self:Refresh()
+end
+
+-- Something the window shows changed: the page in view and the numbers on the tabs.
 function Window:Refresh()
   if not self:IsShown() or not self.page then return end
-  self.page:Refresh()
-  self.rail:Show({ current = self.tab, counts = self:Counts(), hits = self.hits })
+  self.header:Refresh()
+  local page = self.cover or self.page
+  page:Refresh()
+  self.rail:Show({ current = not self.cover and self.tab or nil, counts = self:Counts(), hits = self.hits })
 end
 
 -- The number on each tab; filled in by what keeps the count (Settings\Changes.lua and the like).
@@ -125,13 +149,9 @@ function Window:Counts()
 end
 
 ---------------------------------------------------------------- the header's buttons
-function Window:Searched(text)
-  if Setup.Search then Setup.Search.Typed(self, text) end
-end
+function Window:Searched(text) Setup.Search.Typed(self, text) end
 
-function Window:Pipette()
-  if Setup.Pipette then Setup.Pipette.Toggle(self) end
-end
+function Window:Pipette() Setup.Pipette.Toggle(self) end
 
 ---------------------------------------------------------------- open and close
 function Window:Open(id)
@@ -148,9 +168,8 @@ end
 function Window:Close() self.frame:Hide() end
 
 function Window:Closed()
-  self.header:ClearSearch()
-  self.hits = nil
-  if Setup.Pipette then Setup.Pipette.Stop(self) end
+  Setup.Pipette.Stop(self)
+  Setup.Search.Clear(self)
 end
 
 ---------------------------------------------------------------- the one window

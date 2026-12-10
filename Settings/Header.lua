@@ -37,6 +37,7 @@ function Header:Init(parent, on)
   self.title:SetText(T.NAME)
   self.close = Cross(f, function() on.onClose() end)
   self.pipette = Kit.Button:New(f, { text = T.SET_PIPETTE, onClick = function() on.onPipette() end })
+  self.pipette:Tip(function() return self.pipette.pale and T.SET_AFTER_COMBAT or nil end)
   self.search = Kit.Field:New(f, { hint = T.SET_SEARCH, search = true, max = 40, onTyped = on.onSearch })
   self:SetNarrow(false)
 end
@@ -61,6 +62,9 @@ end
 
 -- «Что это на сумке?» stays pressed while the player is choosing a part of the bag.
 function Header:SetPipette(on) self.pipette:SetPressed(on) end
+
+-- In a fight the bag's cells must go on working: nothing may lie over them.
+function Header:Refresh() self.pipette:SetPale(Setup.Combat.On()) end
 
 function Header:SearchText() return self.search:Text() end
 function Header:ClearSearch() self.search:SetText("") end

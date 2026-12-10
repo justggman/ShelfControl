@@ -1,5 +1,5 @@
 -- Highlight: the gold outline on the bag round what a setting changes, while the pointer is on its row.
---   Highlight.Show(part, sub, win)    part: "window" | "layout" | "pins" | "money" | "cells" | "free" |
+--   Highlight.Show(part, sub, win)    part: "window" | "layout" | "pins" | "money" | "cells" | "free" | "plus" |
 --                                     "special" (sub: one bag type) | "headers" |
 --                                     "groups" (sub: { group = id } or { section = id }; nil: every group) |
 --                                     "items" (sub: { [itemID] = true })
@@ -49,6 +49,10 @@ function Highlight.Frames(part, sub, win)
     end
     for _, l in ipairs(win.labels) do if not l.group and not l.tag then Add(l) end end
     Add(win.emptyName)
+  elseif part == "plus" then
+    for _, c in ipairs(win.cells) do
+      if c.data and (c.data.kind == "reserve" or c.data.kind == "swap") then Add(c) end
+    end
   elseif part == "special" then
     for _, c in ipairs(win.cells) do
       if SpecialCell(c) and (sub == nil or c.data.btype == sub) then Add(c) end

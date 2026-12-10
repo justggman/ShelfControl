@@ -65,6 +65,8 @@ Settings\Window.lua
 Settings\Highlight.lua
 Settings\Combat.lua
 Settings\Picker.lua
+Settings\Search.lua
+Settings\Pipette.lua
 Settings\Rows\Setting.lua
 Settings\Rows\Controls.lua
 Settings\Rows\Blocks.lua
@@ -90,6 +92,8 @@ Settings\Pages\GroupPage.lua
 Settings\Pages\SectionPage.lua
 Settings\Pages\Sorting.lua
 Settings\Pages\Changed.lua
+Settings\Pages\NotFound.lua
+Settings\Pages\Parts.lua
 Settings\Live.lua
 Settings\LiveParts.lua
 Settings\LivePanel.lua

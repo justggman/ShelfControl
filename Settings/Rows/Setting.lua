@@ -77,12 +77,6 @@ function Setting:Hovered()
   end
 end
 
--- The search found this row.
-function Setting:SetFound(on)
-  self.found = on and true or false
-  self:Paint()
-end
-
 function Setting:Paint()
   self.glow:SetShown(self.hot or self.found)
   Kit.SetColor(self.glow, self.found and C.found or C.rowHover)
@@ -103,7 +97,10 @@ function Setting:Refresh()
   self.idle = s:Idle() or nil
   -- idle = true: pale without a line of why (what switches it off stands right above it)
   local why = type(self.idle) == "string" and self.idle or (not late and reason) or nil
-  self.label:SetText(s:Name())
+  -- the search found this row: it is filled, the word in its name is gold
+  self.found = Setup.Search.Found(s)
+  self.label:SetText(self.found and Setup.Search.Gold(s:Name()) or s:Name())
+  self:Paint()
   self.label:SetAlpha(self.idle and S.PALE or 1)
   if self.control then self.control:SetPale(self.idle ~= nil) end
   self.why:SetText(why and T[why] or "")

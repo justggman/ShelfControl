@@ -35,6 +35,7 @@ function Page:Init(window, tab)
   self.scroll = Kit.Scroll:New(f)
 end
 
+-- A page that is no tab's (Window:Cover) has no tab and says its own title.
 function Page:Title() return T[self.tab.name] end
 function Page:Phrase() return nil end
 function Page:Action() return nil end
@@ -142,17 +143,23 @@ end
 
 function Page:RowOf(id) return Find(self.rows, id) end
 
+-- Opens the fold the row of a setting is folded away in. -> the row, the row of the page it stands in.
+function Page:Unfold(id)
+  if not self.built then self:Refresh() end
+  local row, outer = self:RowOf(id)
+  if row and outer ~= row and outer.line and not outer.open then
+    outer.open = true
+    self:Refresh()
+  end
+  return row, outer
+end
+
 local FLASH = 2
 -- Shows the row of a setting: opens the fold it is in, brings it into view and outlines it in gold for
 -- two seconds. -> the row (nil: the page has no row for it).
 function Page:PointAt(id)
-  if not self.built then self:Refresh() end
-  local row, outer = self:RowOf(id)
+  local row, outer = self:Unfold(id)
   if not row then return nil end
-  if outer ~= row and outer.line and not outer.open then
-    outer.open = true
-    self:Refresh()
-  end
   self:Reveal(outer)
   row.flash = row.flash or Kit.Border(row.frame, C.picked, 1, "OVERLAY")
   row.flash:SetShown(true)

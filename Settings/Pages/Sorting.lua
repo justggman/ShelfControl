@@ -35,6 +35,15 @@ function Sorting.Show(pick)
   Setup.window:PageOf("sorting"):Pick(pick)
 end
 
+-- Opens the page with a word in the box of the item's name, as if the player typed it there.
+function Sorting.Ask(word)
+  Sorting.Show(nil)
+  local page = Setup.window:PageOf("sorting")
+  local field = page.card.field
+  field:SetText(word)
+  page:Typed(word, field)
+end
+
 ---------------------------------------------------------------- what the player chose here
 function Sorting:Pick(pick)
   self.pick, self.moving, self.mode, self.target, self.word = pick, false, nil, nil, nil
