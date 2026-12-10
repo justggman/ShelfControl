@@ -185,7 +185,9 @@ local function Paint()
 end
 
 function Highlight.Show(part, sub, win)
-  local w = win == "bank" and ns.bank or ns.bag
+  local w = ns.bag
+  -- the bank, or with the banker away the bank as it was last seen
+  if win == "bank" then w = ns.bank:IsShown() and ns.bank or ns.Alts.BankShown() or ns.bank end
   shown = part and w and { part = part, sub = sub, win = w } or nil
   Paint()
 end

@@ -66,10 +66,13 @@ Settings\Combat.lua
 Settings\Rows\Setting.lua
 Settings\Rows\Controls.lua
 Settings\Rows\Blocks.lua
+Settings\Rows\Forms.lua
 Settings\Pages\Base.lua
 Settings\Pages\View.lua
 Settings\Pages\Cells.lua
 Settings\Pages\Window.lua
+Settings\Pages\Bank.lua
+Settings\Pages\General.lua
 Settings\Live.lua
 Settings\LiveParts.lua
 Settings\LivePanel.lua

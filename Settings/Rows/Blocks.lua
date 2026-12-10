@@ -119,7 +119,8 @@ function Fold:Fit(width, narrow)
 end
 
 ---------------------------------------------------------------- button
--- Rows.Action:New(parent, { text, onClick, why() })   why: the key of the reason it does nothing now
+-- Rows.Action:New(parent, { text, onClick, why() })   why: the key of the reason it does nothing now;
+-- text may be a function: a link that counts («Твоих правок в профиле: 3»)
 local Action = ns.Class(Kit.Widget)
 Rows.Action = Action
 
@@ -127,7 +128,8 @@ function Action:Init(parent, opts)
   Kit.Widget.Init(self, parent)
   self.opts = opts
   local f = self.frame
-  self.button = Kit.Button:New(f, { text = opts.text, onClick = opts.onClick, kind = opts.kind })
+  self.button = Kit.Button:New(f, { text = type(opts.text) ~= "function" and opts.text or "", onClick = opts.onClick,
+                                    kind = opts.kind })
   self.button:Point("TOPLEFT", f, "TOPLEFT", 10, -3)
   self.why = Kit.Text(f, 11, C.soft)
   self.why:SetJustifyH("LEFT")
@@ -135,6 +137,7 @@ function Action:Init(parent, opts)
 end
 
 function Action:Refresh()
+  if type(self.opts.text) == "function" then self.button:SetText(self.opts.text()) end
   local why = self.opts.why and self.opts.why() or nil
   self.button:SetPale(why ~= nil)
   self.why:SetText(why and T[why] or "")

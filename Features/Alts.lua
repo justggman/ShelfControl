@@ -246,9 +246,10 @@ local function Overlap(a, b)
 end
 
 -- Pure: where (left and top edge, screen units) a w x h snapshot goes on a sw x sh screen. bag, bank: the
--- live windows' rectangles (nil when closed); bankAt: where the live bank is kept ({ point, x, y }).
+-- live windows' rectangles (nil when closed); bankAt: where the live bank is kept ({ point, x, y });
+-- other: one more rectangle not to cover (the settings window), nil for none.
 -- The first place that covers no live window, else the one that covers the least.
-function Alts.PlaceOf(w, h, sw, sh, bag, bank, bankAt)
+function Alts.PlaceOf(w, h, sw, sh, bag, bank, bankAt, other)
   local tries = {}
   local function Try(l, t)
     tries[#tries + 1] = { l = math.max(0, math.min(l, sw - w)), t = math.min(sh, math.max(t, h)) }
@@ -261,6 +262,7 @@ function Alts.PlaceOf(w, h, sw, sh, bag, bank, bankAt)
   local live, lo, hi = {}, nil, nil
   if bag then live[#live + 1] = bag end
   if bank then live[#live + 1] = bank end
+  if other then live[#live + 1] = other end
   for _, r in ipairs(live) do
     if not lo or r.l < lo.l then lo = r end
     if not hi or r.r > hi.r then hi = r end
@@ -285,7 +287,8 @@ local function PlaceFrame(f)
   local p = ns.db.pos and ns.db.pos.bank
   if not (type(p) == "table" and CORNERS[p.point]) then p = ns.bank.opts.defaultPosition end
   local l, t = Alts.PlaceOf(f:GetWidth() * s, f:GetHeight() * s, UIParent:GetWidth(), UIParent:GetHeight(),
-                            Rect(ns.bag.frame), Rect(ns.bank.frame), p)
+                            Rect(ns.bag.frame), Rect(ns.bank.frame), p,
+                            ns.Setup.window and Rect(ns.Setup.window.frame) or nil)
   f:ClearAllPoints()
   f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l / s, t / s)
 end
@@ -493,6 +496,26 @@ function ShowCharacter(key, part)
   end
 end
 Alts.Show = ShowCharacter
+
+-- The settings window's «Банк» with the banker away: this character's bank as it was last seen, where the
+-- bank opens, so that what is set is seen. true when it shows. Never seen, or in a fight: nothing.
+local preview
+function Alts.BankShown()
+  return altBank ~= nil and altBank:IsShown() and altBank.char == Snap.Me() and altBank or nil
+end
+function Alts.PreviewBank(on)
+  if not on then
+    if preview and Alts.BankShown() then altBank:Close() end
+    preview = nil
+    return false
+  end
+  if Alts.BankShown() then return true end
+  local c = Snap.Get(Snap.Me())
+  if ns.bankOpen or InCombatLockdown() or not (c and c.bankAt and next(c.bank or {})) then return false end
+  ShowCharacter(Snap.Me(), "bank")
+  preview = Alts.BankShown() ~= nil
+  return preview
+end
 
 function Alts.Windows() return altBag, altBank, unseen, altKeys end
 

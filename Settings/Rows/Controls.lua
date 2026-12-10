@@ -41,15 +41,23 @@ function Slider:Place(width, under)
   local y, x = 0, CX
   self.label:SetWidth(under and width - X or LW - 6)
   if under then
-    At(self.label, f, X, 3)
-    y, x = 17, X
+    -- two units lower than the other kinds: «Вернуть» stands in the line of the name and is taller than it
+    At(self.label, f, X, 5)
+    y, x = 19, X
   else
     At(self.label, f, X, 8)
   end
   self.control:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", x, -(y + 3))
   At(self.value, f, x + 150 + 8, y + (self.late:IsShown() and 2 or 8))
   At(self.late, f, x + 150 + 8, y + 15)
-  self.back:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", x + 150 + 8 + VALUE_W, -(y + 3))
+  if under then
+    -- no room after the number: «Вернуть» stands in the line of the name
+    local nameW = math.ceil(self.label:GetStringWidth())
+    self.label:SetWidth(nameW + 2)
+    self.back:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", X + nameW + 10, 0)
+  else
+    self.back:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", x + 150 + 8 + VALUE_W, -(y + 3))
+  end
   return y + S.ROW
 end
 
@@ -156,7 +164,7 @@ function Drop:Control(f)
     items = function()
       local items, now = {}, s:Get()
       for _, choice in ipairs(s.choices) do
-        items[#items + 1] = { text = T[choice.name], value = choice.value, current = choice.value == now }
+        items[#items + 1] = { text = Setup.Catalog.ChoiceText(choice), value = choice.value, current = choice.value == now }
       end
       return items
     end,

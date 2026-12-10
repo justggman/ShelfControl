@@ -8,7 +8,8 @@
 --   win ("bank": the bank's own value), part / sub (what it changes on the bag: Settings\Highlight.lua),
 --   now (true: takes effect in a fight too), journal (false: not the profile's, «Изменено» does not list it),
 --   shown() (false: the page has no such row now), idle() -> the key of why it does nothing now,
---   forced() -> the value in effect whatever is chosen, the key of why }
+--   forced() -> the value in effect whatever is chosen, the key of why,
+--   tip = { keys }: what the pointer on the row tells besides the name }
 -- and what it can do: Get, Set, Default, Changed, Reset, Say (a value in the player's words).
 local _, ns = ...
 local T = ns.L
@@ -79,7 +80,13 @@ function Setting:Say(value)
   end
   if self.kind == "color" then return "" end
   local c = self:Choice(value)
-  return c and T[c.name] or tostring(value)
+  return c and Catalog.ChoiceText(c) or tostring(value)
+end
+
+-- The name of a choice: a key of the texts, or (text) the word itself - «Alt» is «Alt» in any language.
+function Catalog.ChoiceText(c)
+  if c.text == nil then return T[c.name] end
+  return type(c.text) == "function" and c.text() or c.text
 end
 
 ---------------------------------------------------------------- the list
@@ -265,3 +272,76 @@ for _, key in ipairs(ns.OPEN_WITH) do
 end
 Add({ key = "pins", tab = "window", kind = "check", name = "SET_PINS", part = "pins" })
 Add({ key = "footerMoney", tab = "window", kind = "check", name = "OPT_FOOTER_MONEY", part = "money", now = true })
+
+---------------------------------------------------------------- «Банк»
+-- The bank has the bag's window until the player gives it its own («Своё»). Its own values start as the
+-- bag's: «как было» of each is the bag's value, and a value put back to it is forgotten, so it follows
+-- the bag again. While the bank is «Как у сумки» its own values sleep: the rows are pale and show the bag's.
+local function BankSame() return ns.Opt("bankSame") end
+local function BankSleeps() return BankSame() or nil end
+local BANK_PICTURES = {
+  "u 6 10 34 30 #8a7a5a;k 10 14 3 2 #8a7a5a;u 48 10 34 30 #8a7a5a;k 52 14 3 2 #8a7a5a",
+  "u 10 4 24 42 #e0b050;k 14 8 2 4 #e0b050;u 48 10 34 30 #8a7a5a;k 52 14 3 2 #8a7a5a",
+}
+Add({ key = "bankSame", tab = "bank", kind = "tiles", name = "SET_BANK_WINDOW", part = "window", win = "bank", choices = {
+  { value = true, name = "SET_BANK_SAME", picture = BANK_PICTURES[1] },
+  { value = false, name = "SET_BANK_OWN", picture = BANK_PICTURES[2] },
+} })
+
+local function OfBank(key, d)
+  d.id, d.key, d.tab, d.win = "bank." .. key, key, "bank", "bank"
+  d.idle = d.idle or BankSleeps
+  d.default = function() return ns.Opt(key) end
+  d.set = function(value)
+    if Same(value, ns.Opt(key)) then value = nil end
+    ns.SetOpt(key, value, "bank")
+  end
+  return Add(d)
+end
+OfBank("cols", { kind = "slider", name = "OPT_COLS", part = "window" })
+OfBank("scale", { kind = "slider", name = "OPT_SCALE", unit = "%", percent = true, part = "window" })
+OfBank("pins", { kind = "check", name = "SET_PINS", part = "pins" })
+Add({ id = "bank.lock", tab = "bank", kind = "check", name = "SET_LOCK", part = "window", win = "bank", now = true,
+      journal = false, idle = BankSleeps,
+      default = function() return false end,
+      get = function() return ns.IsLocked("bank") end,
+      set = function(on)
+        ns.SetLockedState("bank", on)
+        ns.OnSettingChanged("lock")
+      end })
+OfBank("anchor", { kind = "tiles", name = "SET_BANK_ANCHOR", part = "window", choices = ANCHORS,
+                   idle = function() return BankSame() and "SET_WHY_AS_BAG" or nil end })
+
+-- Every value the bank has of its own, the sleeping ones too, is forgotten («Как было изначально»).
+function Catalog.ForgetBank()
+  ns.db.settings.bank = nil
+  ns.SetOpt("bankSame", true)
+end
+function Catalog.BankHasOwn()
+  return not BankSame() or next(type(ns.db.settings.bank) == "table" and ns.db.settings.bank or {}) ~= nil
+end
+
+---------------------------------------------------------------- «Общее»
+-- The key held for what a click does on top of the usual (ns.ModDown).
+Add({ key = "modKey", tab = "general", kind = "drop", name = "SET_MOD_CLICK", now = true,
+      tip = { "SET_MOD_TIP_MENU", "SET_MOD_TIP_GROUP", "SET_MOD_TIP_ROWS" },
+      choices = { { value = "ALT", text = "Alt" }, { value = "CTRL", text = "Ctrl" } } })
+
+-- The language is the account's, not the profile's: no gold mark and no line in «Изменено». The texts
+-- are taken when the windows are built, so a new language is complete after the interface is loaded again.
+local function GameLanguage()
+  local code = GetLocale and GetLocale() or "enUS"
+  return ns.LOCALES[code] and code or "enUS"
+end
+local LANGUAGES = { { value = "auto", text = function() return T.SET_LANGUAGE_AUTO:format(ns.LANGUAGE_NAMES[GameLanguage()]) end } }
+for _, code in ipairs(ns.LANGUAGES) do
+  LANGUAGES[#LANGUAGES + 1] = { value = code, text = ns.LANGUAGE_NAMES[code] }
+end
+Add({ key = "language", tab = "general", kind = "drop", name = "OPT_LANGUAGE", journal = false, now = true,
+      choices = LANGUAGES })
+
+-- The language the saved choice asks for; it differs from ns.language until the interface is loaded again.
+function Catalog.LanguageWanted()
+  local code = ns.Opt("language")
+  return ns.LOCALES[code] and code or GameLanguage()
+end

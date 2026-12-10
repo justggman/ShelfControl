@@ -40,6 +40,17 @@ function Setting:Init(parent, id, opts)
   self:OnHover(function() self:Hovered() end)
   self:Watch(self.back)
   if self.control then self:Watch(self.control) end
+  local s = self.setting
+  if s.tip then
+    local function Title() return s:Name() end
+    local function Lines()
+      local lines = {}
+      for i, key in ipairs(s.tip) do lines[i] = T[key] end
+      return lines
+    end
+    self:Tip(Title, Lines)
+    if self.control then self.control:Tip(Title, Lines) end
+  end
 end
 
 function Setting:Control() end

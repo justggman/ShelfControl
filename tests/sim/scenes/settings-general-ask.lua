@@ -1,0 +1,10 @@
+-- «Общее» in the narrow window with a profile of the player's own: the page asks whether to delete it.
+local ns = SC_KIT.NS()
+SC_KIT.OpenBag()
+A_Admin.FireEvent("BANKFRAME_OPENED")
+SC_KIT.Run(0.15)
+ns.AddProfile("Raid")
+ns.SetOpt("modKey", "CTRL")
+ns.Setup.Open("general")
+SC_KIT.Run(0.15)
+ns.Setup.window.page:AskFor("delete")
