@@ -118,7 +118,6 @@ function Buttons:Fit(width)
       x = x + button:Width() + GAP
     end
   end
-  local whyY = y + S.CONTROL + 3
   if right then
     right:ClearPoints()
     if x + right:Width() <= width then
@@ -129,6 +128,7 @@ function Buttons:Fit(width)
     end
   end
   local h = y + S.CONTROL + 3
+  local whyY = h -- under the last line, so a wrapped button never stands on the note
   if self.why:IsShown() then
     self.why:ClearAllPoints()
     self.why:SetPoint("TOPLEFT", f, "TOPLEFT", X, -whyY)

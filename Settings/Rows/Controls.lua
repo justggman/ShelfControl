@@ -88,10 +88,12 @@ function Check:Natural() return X + self.control:Width() + 8 end
 
 function Check:Place(width)
   local f = self.frame
+  local noteW = self.note and 6 + math.ceil(self.note:GetStringWidth()) or 0
+  local h = self.control:Fit(width - X - noteW - 4)
   self.control:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", X, -3)
   self.late:ClearAllPoints()
   self.late:SetPoint("LEFT", self.note or self.control.frame, "RIGHT", 8, 0)
-  return S.ROW
+  return S.ROW - S.CONTROL + h
 end
 
 ---------------------------------------------------------------- choice of pictures
@@ -137,9 +139,12 @@ function Tiles:Place(width)
     At(self.late, f, X + nameW + 8, 5)
     y = NAME_H + 4
   end
+  -- the pictures that do not fit in one line go in lines of the same length (2 and 2, not 3 and 1)
+  local fit = math.max(1, math.floor((width - X + TILE_GAP) / (Kit.Tile.W + TILE_GAP)))
+  local per = math.ceil(#self.tiles / math.ceil(#self.tiles / fit))
   local x, rowH = X, 0
-  for _, tile in ipairs(self.tiles) do
-    if x > X and x + Kit.Tile.W > width then x, y, rowH = X, y + rowH + 8, 0 end
+  for i, tile in ipairs(self.tiles) do
+    if i > 1 and (i - 1) % per == 0 then x, y, rowH = X, y + rowH + 8, 0 end
     tile:ClearPoints():Point("TOPLEFT", f, "TOPLEFT", x, -y)
     x, rowH = x + Kit.Tile.W + TILE_GAP, math.max(rowH, tile:Height())
   end

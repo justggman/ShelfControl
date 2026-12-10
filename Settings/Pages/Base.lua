@@ -19,7 +19,7 @@ function Base:Row(id, opts) return Rows.For(self:Body(), id, opts) end
 
 function Base:Set(id, gap, opts) return self:Add(self:Row(id, opts), gap) end
 
-function Base:Head(key, back) return self:Add(Rows.Heading:New(self:Body(), { text = T[key], back = back }), 10) end
+function Base:Head(key, back) return self:Add(Rows.Heading:New(self:Body(), { text = T[key], back = back }), 20) end
 
 function Base:Line(ids, opts)
   opts = opts or {}
@@ -28,8 +28,19 @@ function Base:Line(ids, opts)
   return self:Add(Rows.Line:New(self:Body(), opts), opts.above)
 end
 
-function Base:Fold(ids)
-  local rows = {}
-  for i, id in ipairs(ids) do rows[i] = self:Row(id) end
-  return self:Add(Rows.Fold:New(self:Body(), { text = T.SET_MORE_NUMBERS, rows = rows }))
+-- Every page of settings is two columns of sections (a heading and its rows): Left() and Right() send
+-- the rows that follow into a column, Full() puts them under both, across the whole width.
+function Base:Add(row, gap)
+  if self.into then return self.into:Add(row, gap) end
+  return Setup.Page.Add(self, row, gap)
 end
+
+function Base:Left()
+  self.into = nil
+  self.into = self:Add(Rows.Columns:New(self:Body(), { rowGap = Base.ROW_GAP }), 16)
+  self.into:Into(1)
+end
+
+function Base:Right() self.into:Into(2) end
+
+function Base:Full() self.into = nil end

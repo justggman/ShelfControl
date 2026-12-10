@@ -31,19 +31,20 @@ function Bank:Link(text, tab)
 end
 
 function Bank:Build()
-  self:Set("bankSame")
-  self:Set("bank.cols")
-  self:Set("bank.scale")
-  self:Set("bank.pins")
+  self:Left()
+  self:Head("SET_SEC_BANK")
+  for _, id in ipairs({ "bankSame", "bank.cols", "bank.scale", "bank.pins" }) do self:Set(id) end
 
+  self:Right()
   self:Head("SET_PLACE")
   self:Set("bank.lock")
-  self:Set("bank.anchor", 4)
+  self:Set("bank.anchor")
   -- the bank always has a place of its own, so this never sleeps; the bank seen from afar goes back too
   self:Add(Rows.Action:New(self:Body(), { text = T.SET_BACK_BANK_PLACE,
     onClick = function() ns.ResetPosition("bank"); Setup.Refresh() end,
-    why = function() return ns.InPlace("bank") and "SET_WHY_IN_PLACE" or nil end }), 2)
+    why = function() return ns.InPlace("bank") and "SET_WHY_IN_PLACE" or nil end }))
 
+  self:Full()
   self:Head("SET_MORE_BANK")
   self:Link("SET_TO_BG", "window")
   self:Link("SET_TO_SWAP_CELL", "cells")

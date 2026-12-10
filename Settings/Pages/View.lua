@@ -7,13 +7,17 @@ local View = ns.Class(Setup.SettingsPage)
 Setup.RegisterPage("view", View)
 
 function View:Build()
-  self:Line({ "view", "density", "shelfDensity" })
-  self:Fold({ "rowGap", "sectionGap", "shelfRowGap", "shelfGap", "nameH", "tagH" })
-  self:Set("cols", 4)
-  self:Line({ "groupSpacing", "headerStyle", "shelfNames" }, { above = 6 })
-  self:Set("altTags")
-  self:Set("groupGap")
-  self:Set("groupMarks", 6)
-  self:Set("shelfMarks", 6)
-  self:Set("shelfCollapsed", 4)
+  self:Left()
+  self:Head("SET_SEC_LAYOUT")
+  for _, id in ipairs({ "view", "cols", "rowGap", "sectionGap", "shelfRowGap", "shelfGap", "shelfCollapsed" }) do
+    self:Set(id)
+  end
+  self:Head("SET_SEC_NAMES")
+  for _, id in ipairs({ "headerStyle", "shelfNames", "altTags", "nameH", "tagH" }) do self:Set(id) end
+  self:Right()
+  self:Head("OPT_DENSITY")
+  self:Set("density", nil, { noName = true })
+  self:Set("shelfDensity", nil, { noName = true })
+  self:Head("SET_SEC_GROUPS")
+  for _, id in ipairs({ "groupSpacing", "groupGap", "groupMarks", "shelfMarks" }) do self:Set(id) end
 end

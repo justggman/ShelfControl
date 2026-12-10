@@ -58,23 +58,27 @@ Setup.RegisterPage("window", Window)
 
 function Window:Build()
   local body = self:Body()
+  self:Left()
+  self:Head("SET_SEC_WINDOW")
   self:Set("scale")
   self:Set("bgOpacity")
-
   self:Head("SET_PLACE")
   self:Set("lock")
-  self:Set("anchor", 4)
+  self:Set("anchor")
   self:Add(Rows.Action:New(body, { text = T.SET_BACK_PLACE,
     onClick = function() ns.ResetPosition("bag"); Setup.Refresh() end,
-    why = function() return ns.InPlace("bag") and "SET_WHY_IN_PLACE" or nil end }), 2)
+    why = function() return ns.InPlace("bag") and "SET_WHY_IN_PLACE" or nil end }))
 
-  self:Head("OPT_OPEN_WITH")
-  self:Line(ns.OPEN_WITH, { cols = 4, narrowCols = 2, gap = 4 })
-
+  self:Right()
   self:Head("SET_TOP_BOTTOM")
   self:Set("pins")
   self:Set("footerMoney")
   self:Add(Currencies:New(body))
+
+  self:Full()
+
+  self:Head("OPT_OPEN_WITH")
+  self:Line(ns.OPEN_WITH, { cols = 4, narrowCols = 2, gap = 4 })
 
   self:Head("SET_MORE_WINDOW")
   self:Add(Rows.Action:New(body, { kind = "quiet", text = T.SET_TO_BANK,

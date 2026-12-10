@@ -124,44 +124,38 @@ function Page:Layout()
       row:Point("TOPLEFT", self.scroll.body, "TOPLEFT", 0, -at)
       row:Size(width, h)
       row.top, row.bottom = at, at + h
+      -- rows in a line or a column know where they stand on the page too (Reveal)
+      for _, inner in ipairs(row.rows or {}) do
+        if inner.y then inner.top, inner.bottom = at + inner.y, at + inner.y + inner:Height() end
+      end
       at = at + h
     end
   end
   self.scroll:SetContentHeight(at)
 end
 
--- The row of a setting on the page and the row of the page it stands in (itself, a line or a fold).
+-- The row of a setting on the page, also in a line or a column.
 local function Find(rows, id)
   for _, row in ipairs(rows) do
-    if row.setting and row.setting.id == id then return row, row end
+    if row.setting and row.setting.id == id then return row end
     local inner = row.rows or (row.line and row.line.rows)
-    if inner then
-      local hit = Find(inner, id)
-      if hit then return hit, row end
-    end
+    local hit = inner and Find(inner, id)
+    if hit then return hit end
   end
 end
 
-function Page:RowOf(id) return Find(self.rows, id) end
-
--- Opens the fold the row of a setting is folded away in. -> the row, the row of the page it stands in.
-function Page:Unfold(id)
+function Page:RowOf(id)
   if not self.built then self:Refresh() end
-  local row, outer = self:RowOf(id)
-  if row and outer ~= row and outer.line and not outer.open then
-    outer.open = true
-    self:Refresh()
-  end
-  return row, outer
+  return Find(self.rows, id)
 end
 
 local FLASH = 2
--- Shows the row of a setting: opens the fold it is in, brings it into view and outlines it in gold for
--- two seconds. -> the row (nil: the page has no row for it).
+-- Shows the row of a setting: brings it into view and outlines it in gold for two seconds. -> the row
+-- (nil: the page has no row for it).
 function Page:PointAt(id)
-  local row, outer = self:Unfold(id)
+  local row = self:RowOf(id)
   if not row then return nil end
-  self:Reveal(outer)
+  self:Reveal(row)
   row.flash = row.flash or Kit.Border(row.frame, C.picked, 1, "OVERLAY")
   row.flash:SetShown(true)
   row.flashed = (row.flashed or 0) + 1

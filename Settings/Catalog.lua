@@ -143,7 +143,7 @@ local function Number(key, name, shelves)
       or (L.DENSITY[ns.Opt("density")] or L.DENSITY.normal)
     return d[key == "shelfRowGap" and "rowGap" or key]
   end
-  Add({ key = key, tab = "view", kind = "slider", name = name, unit = "px", part = "layout", fold = true,
+  Add({ key = key, tab = "view", kind = "slider", name = name, unit = "px", part = "layout",
         shown = shelves and Shelves or Sections, default = Base,
         get = function() return ns.Opt(key) or Base() end,
         set = function(v) ns.SetOpt(key, v ~= Base() and v or nil) end })

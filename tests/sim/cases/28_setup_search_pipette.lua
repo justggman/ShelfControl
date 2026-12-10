@@ -46,15 +46,12 @@ test("search: the open tab has nothing - the first tab that has opens", function
   assertNil(window.cover)
 end)
 
-test("search: a found row that is folded away is unfolded", function()
+test("search: a found number of «Вид сумки» is in sight, not folded away", function()
   local window = Open("view")
-  local _, outer = window.page:RowOf("rowGap")
-  outer.open = false
-  Setup.Refresh()
   window:Searched(Setup.Catalog.Get("rowGap"):Name())
-  local row, fold = window.page:RowOf("rowGap")
-  assertTrue(fold.open)
+  local row = window.page:RowOf("rowGap")
   assertTrue(row.found)
+  assertTrue(row.frame:IsVisible())
 end)
 
 test("search: the box emptied - no counts, no filled rows", function()

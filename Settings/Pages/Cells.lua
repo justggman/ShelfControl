@@ -15,18 +15,22 @@ local function Colors()
 end
 
 function Cells:Build()
+  self:Left()
+  self:Head("SET_SEC_CELL")
   self:Set("cell")
   self:Set("countSize")
-
   self:Head("SET_SAME_ITEMS")
-  self:Set("merge", 4, { noName = true })
+  self:Set("merge", nil, { noName = true })
   self:Set("newItems")
 
+  self:Right()
   self:Head("SET_FREE")
-  self:Set("emptyPlace", 4, { noName = true })
+  self:Set("emptyPlace", nil, { noName = true })
   self:Set("emptyInline")
   self:Set("reserve")
   self:Set("swapCell")
+
+  self:Full()
 
   local colors = Colors()
   self:Head("SET_BAG_COLORS", {

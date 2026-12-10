@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Settings: every tab is two columns of sections with gold headings, and nothing is folded away anymore. In the narrow window the columns stand one under the other.
+
 ## 0.18.0
 
 - A new install starts with the view «Shelves»: every section is a shelf of items behind its icon. If you already play with the add-on, your bag stays as it is: «Sections» is kept for you and listed under «Changed». Either view is one click away in the settings, «Bag view».

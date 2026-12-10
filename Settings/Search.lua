@@ -7,7 +7,7 @@
 --   Search.Found(setting)          the search found this setting
 --   Search.Gold(text)              the text with the word in gold
 --   Search.Text()                  the word as it was typed
---   Search.Opened(page)            a tab's page was opened: its found rows are unfolded and in view
+--   Search.Opened(page)            a tab's page was opened: its first found row is in view
 local _, ns = ...
 local Kit, Setup = ns.UIKit, ns.Setup
 local T = ns.L
@@ -100,8 +100,7 @@ function Search.Opened(page)
   local first
   for _, s in ipairs(Catalog.Of(page.tab.id)) do
     if found[s.id] then
-      local row, outer = page:Unfold(s.id)
-      first = first or (row and outer)
+      first = first or page:RowOf(s.id)
     end
   end
   if first then page:Reveal(first) end

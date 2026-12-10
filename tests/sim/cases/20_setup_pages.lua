@@ -20,11 +20,16 @@ local function Open(tab)
   return Setup.window:PageOf(tab)
 end
 
--- The question a page is asking now (Rows.Ask): the one shown.
+-- The question a page is asking now (Rows.Ask): the one shown, also in a column.
 local function Asked(page)
-  for _, row in ipairs(page.rows) do
-    if row.yes and row.no and row:IsShown() then return row end
+  local function In(rows)
+    for _, row in ipairs(rows) do
+      if row.yes and row.no and row:IsShown() then return row end
+      local hit = row.rows and In(row.rows)
+      if hit then return hit end
+    end
   end
+  return In(page.rows)
 end
 
 ---------------------------------------------------------------- in and out

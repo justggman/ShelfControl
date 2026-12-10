@@ -1,5 +1,5 @@
--- What a page is built of besides settings: a heading of a section, a line of rows side by side, a fold
--- of rarely needed rows, a button with the reason it is pale, a line of words.
+-- What a page is built of besides settings: a heading of a section, a line of rows side by side, a button
+-- with the reason it is pale, a line of words.
 local _, ns = ...
 local Kit, Setup, T = ns.UIKit, ns.Setup, ns.L
 local C, S = Kit.C, Kit.S
@@ -73,55 +73,57 @@ function Line:Fit(width, narrow)
       local h = row.Fit and row:Fit(w, narrow) or row:Height()
       row:ClearPoints():Point("TOPLEFT", self.frame, "TOPLEFT", x, -y)
       row:Size(w, h)
+      row.y = y
       x, lineH, n = x + w + gap, math.max(lineH, h), n + 1
     end
   end
   return y + lineH
 end
 
----------------------------------------------------------------- fold
--- Rows.Fold:New(parent, { text, rows, cols })   «▸ Ещё числа»: a click opens the rows under it
-local Fold = ns.Class(Kit.Widget)
-Rows.Fold = Fold
+---------------------------------------------------------------- two columns
+-- Rows.Columns:New(parent, { rowGap })   two columns of rows; in the narrow window the right one goes
+-- under the left. columns:Into(1 or 2) says where Add puts the rows that follow. Hidden rows take no place.
+local Columns = ns.Class(Kit.Widget)
+Rows.Columns = Columns
+Columns.GAP = 22
 
-function Fold:Init(parent, opts)
+function Columns:Init(parent, opts)
   Kit.Widget.Init(self, parent)
-  local f = self.frame
-  self.toggle = Kit.Widget:New(f, "Button")
-  local t = self.toggle.frame
-  t:SetHeight(S.CONTROL)
-  t:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -2)
-  self.arrow = Kit.Arrow(t, true)
-  self.arrow:SetPoint("LEFT", 0, 0)
-  self.text = Kit.Text(t, 12, C.dim)
-  self.text:SetPoint("LEFT", 14, 0)
-  self.text:SetText(opts.text)
-  t:SetWidth(18 + math.ceil(self.text:GetStringWidth()))
-  t:SetScript("OnClick", function()
-    self.open = not self.open
-    Setup.Refresh()
-  end)
-  self.toggle:OnHover(function(over) Kit.SetColor(self.text, over and C.title or C.dim) end)
-  self.line = Rows.Line:New(f, { rows = opts.rows, cols = opts.cols or 2, narrowCols = 1, gap = 16 })
+  self.opts, self.cols, self.rows, self.at = opts, { {}, {} }, {}, 1
 end
 
-function Fold:Refresh()
-  self.line:Refresh()
-  -- nothing to open: no fold
-  self:SetShown(self.line:IsShown())
-  self.arrow:Turn(self.open)
-  self.line:SetShown(self.open and self.line:IsShown())
+function Columns:Into(n) self.at = n end
+
+function Columns:Add(row, gap)
+  row.gap = gap or 0
+  row.frame:SetParent(self.frame)
+  table.insert(self.cols[self.at], row)
+  self.rows[#self.rows + 1] = row
+  return row
 end
 
-function Fold:Fit(width, narrow)
-  local h = S.CONTROL + 4
-  if self.line:IsShown() then
-    local lh = self.line:Fit(width, true)
-    self.line:ClearPoints():Point("TOPLEFT", self.frame, "TOPLEFT", 0, -h)
-    self.line:Size(width, lh)
-    h = h + lh
+Columns.Refresh = Line.Refresh
+
+-- The rows of a column one under another from y; the gap of a row counts only after another row.
+function Columns:Stack(rows, x, width, y, narrow)
+  for _, row in ipairs(rows) do
+    if row:IsShown() then
+      if y > 0 then y = y + row.gap + (self.opts.rowGap or 0) end
+      local h = row.Fit and row:Fit(width, narrow) or row:Height()
+      row:ClearPoints():Point("TOPLEFT", self.frame, "TOPLEFT", x, -y)
+      row:Size(width, h)
+      row.y = y
+      y = y + h
+    end
   end
-  return h
+  return y
+end
+
+function Columns:Fit(width, narrow)
+  local left, right = self.cols[1], self.cols[2]
+  if narrow then return self:Stack(right, 0, width, self:Stack(left, 0, width, 0, true), true) end
+  local colW = math.floor((width - Columns.GAP) / 2)
+  return math.max(self:Stack(left, 0, colW, 0), self:Stack(right, colW + Columns.GAP, colW, 0))
 end
 
 ---------------------------------------------------------------- button

@@ -23,12 +23,15 @@ end
 
 function General:Build()
   local body = self:Body()
+  self:Left()
   self:Head("SET_PROFILE")
   self:ProfileRows(body)
+  self:Right()
   self:Head("SET_KEY_AND_LANGUAGE")
   self:Set("modKey")
   self:Set("language")
   self:LanguageRows(body)
+  self:Full()
   self:Head("SET_MORE_PROFILE")
   self:Add(Rows.Action:New(body, { kind = "quiet",
     text = function() return T.SET_TO_CHANGED:format(Setup.Changes.Total()) end,

@@ -1,5 +1,6 @@
 -- Check: a small box with a tick and the words beside it; a click anywhere on either flips it.
 --   Kit.Check:New(parent, { text, onChange(on), onPale })
+--   check:Fit(width) -> height      no wider than width: longer words go on to the next line
 local _, ns = ...
 local Kit = ns.UIKit
 local C, S = Kit.C, Kit.S
@@ -41,8 +42,21 @@ function Check:Init(parent, opts)
 end
 
 function Check:SetText(text)
+  self.label:SetWidth(0)
   self.label:SetText(text or "")
-  self.frame:SetWidth(BOX + GAP + math.ceil(self.label:GetStringWidth()) + 2)
+  self.frame:SetSize(BOX + GAP + math.ceil(self.label:GetStringWidth()) + 2, S.CONTROL)
+end
+
+function Check:Fit(width)
+  self.label:SetWidth(0)
+  local w = math.min(math.ceil(self.label:GetStringWidth()), width - BOX - GAP - 2)
+  self.label:SetWidth(w)
+  self.label:SetWordWrap(true)
+  local textH = math.ceil(self.label:GetStringHeight())
+  self.label:SetHeight(textH)
+  local h = math.max(S.CONTROL, textH)
+  self.frame:SetSize(BOX + GAP + w + 2, h)
+  return h
 end
 
 function Check:SetChecked(on)
