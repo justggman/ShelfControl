@@ -84,7 +84,6 @@ function Menu.Fill()
       local r = Row(n)
       r.item = item
       r:SetPoint("TOPLEFT", scroll.body, "TOPLEFT", 0, -(n - 1) * ROW)
-      r:SetPoint("RIGHT", scroll.body, "RIGHT", 0, 0)
       r.dot:SetShown(not s.checks and item.current and true or false)
       r.box:SetShown(s.checks and not item.heading and true or false)
       r.tick:SetShown(item.checked and true or false)
@@ -105,6 +104,9 @@ function Menu.Fill()
   for i = n + 1, #rows do rows[i]:Hide() end
   local top = s.search and 30 or 3
   local shown = math.max(1, math.min(n, s.maxRows or MAX_ROWS))
+  -- a list longer than the menu: its rows end where the scroll's thumb begins
+  local bar = n > shown and Kit.Scroll.BAR or 0
+  for i = 1, n do rows[i]:SetPoint("RIGHT", scroll.body, "RIGHT", -bar, 0) end
   frame:SetHeight(top + shown * ROW + 3)
   scroll:ClearPoints()
   scroll:Point("TOPLEFT", frame, "TOPLEFT", 1, -top)
@@ -133,6 +135,25 @@ function Menu.Close()
   local s = state
   frame:Hide()
   if s and s.onClose then ns.Safe("settings", s.onClose) end
+end
+
+-- What the open list offers now (nil when none is open), and the row of the item with this value.
+function Menu.Items()
+  if not Menu.IsOpen() then return nil end
+  local items = {}
+  for _, r in ipairs(rows) do
+    if r:IsShown() then items[#items + 1] = r.item end
+  end
+  return items
+end
+function Menu.RowOf(value)
+  if not Menu.IsOpen() then return nil end
+  for i, r in ipairs(rows) do
+    if r:IsShown() and r.item.value == value then
+      scroll:ScrollTo((i - 1) * ROW)
+      return r
+    end
+  end
 end
 
 function Menu.IsOpen(anchor) return frame ~= nil and frame:IsShown() and state ~= nil and (anchor == nil or state.anchor == anchor) end

@@ -3,7 +3,6 @@
 -- the window that opened it; a bag the player opened stays.
 local K = SC_KIT
 local ns = K.NS()
-local Live = ns.Live
 local PI = Enum.PlayerInteractionType
 
 local function Shown() return ShelfControlBag:IsShown() end
@@ -191,24 +190,23 @@ test("«Окно» lists the windows the bag opens with; a switch changes the se
   local gear = ns.bag.settingsButton
   gear:GetScript("OnClick")(gear, "LeftButton")
   K.Run(0.1)
-  Live.Pick("window")
-  local rows = {}
-  for _, row in ipairs(Live.panel.page.rows) do if row.d.label then rows[row.d.label] = row end end
-  assertNotNil(rows.OPT_OPEN_WITH)
+  local Setup = ns.Setup
+  Setup.Open("window")
+  local page = Setup.window:PageOf("window")
   for _, key in ipairs(ns.OPEN_WITH) do
-    local label = "OPT_OPEN_" .. key:sub(5):upper()
-    assertNotNil(rows[label], label)
-    assertEquals(ns.DEFAULTS[key], rows[label].d.get(), label)
+    local row = page:RowOf(key)
+    assertNotNil(row, key)
+    assertEquals(ns.DEFAULTS[key], row.setting:Get(), key)
   end
-  local row = rows.OPT_OPEN_PROFESSIONS
-  row:GetScript("OnClick")(row, "LeftButton")
+  page:RowOf("openProfessions"):Set(true)
   assertTrue(ns.Opt("openProfessions"))
-  -- the window part's reset puts them back too
+  -- «Как было изначально» of the tab puts them back too
   ns.SetOpt("openMail", false)
-  Live.Refresh()
-  local reset = Live.panel.page.rows[#Live.panel.page.rows].button
-  reset:GetScript("OnClick")(reset, "LeftButton")
+  Setup.Refresh()
+  local action = page:Action()
+  assertFalse(action.pale)
+  action.onClick()
   assertFalse(ns.Opt("openProfessions"))
   assertTrue(ns.Opt("openMail"))
-  Live.Leave()
+  Setup.Close()
 end)

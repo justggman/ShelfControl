@@ -978,9 +978,6 @@ used.discard("F")
 BAG_TYPES = re.search(r"St\.BAG_TYPES = \{([^}]*)\}", code["UI\\Style.lua"]).group(1)
 built = ["BAGTYPE_" + t.upper() for t in re.findall(r'"(\w+)"', BAG_TYPES)]
 built += ["OPT_ANCHOR_" + a for a in ("AUTO", "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT")]
-# the choices of a drop: Drop("key", "OPT_X", { "a", "b" }) shows OPT_X_A, OPT_X_B
-for label, keys in re.findall(r'Drop\("\w+", "(\w+)", \{([^}]*)\}', code["Settings\\LiveParts.lua"]):
-    built += [label + "_" + k.upper() for k in re.findall(r'"(\w+)"', keys)]
 # the catalog of the settings window: Choices("OPT_X_", { "a", "b" }), a colour per type of bag, «Открывать вместе с»
 for label, keys in re.findall(r'Choices\("(\w+)", \{([^}]*)\}', code["Settings\\Catalog.lua"]):
     built += [label + k.upper() for k in re.findall(r'"(\w+)"', keys)]

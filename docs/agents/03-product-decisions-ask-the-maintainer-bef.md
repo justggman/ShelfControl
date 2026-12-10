@@ -74,7 +74,7 @@
 ### An add-on of its own
 
 - The add-on needs no other add-on: no dependency in the `.toc`, settings of its own
-  (`Settings\Live*.lua`, `Settings\Widgets.lua`). What a theme takes from an add-on it is made for is
+  (`Settings\`, its controls in `Settings\Kit\`). What a theme takes from an add-on it is made for is
   read in that theme's file, and only while that theme is chosen and that add-on is installed.
 - Everything a window is drawn with (fonts, colours, art) comes from the theme in use: `UI\Style.lua`
   draws, and the theme's members are read as members of `ns.Style` (`St.FONT`, `St.UI`...). Like the

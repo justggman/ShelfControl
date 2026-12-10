@@ -66,7 +66,7 @@ function Window:Build()
   self:Set("anchor", 4)
   self:Add(Rows.Action:New(body, { text = T.SET_BACK_PLACE,
     onClick = function() ns.ResetPosition("bag"); Setup.Refresh() end,
-    why = function() return ns.db.pos.bag == nil and "SET_WHY_IN_PLACE" or nil end }), 2)
+    why = function() return ns.InPlace("bag") and "SET_WHY_IN_PLACE" or nil end }), 2)
 
   self:Head("OPT_OPEN_WITH")
   self:Line(ns.OPEN_WITH, { cols = 4, narrowCols = 2, gap = 4 })

@@ -12,25 +12,27 @@ before `Locales\Locales.lua`, and add the code to `ns.LANGUAGES` and `ns.LANGUAG
 
 **A theme.** A file in `Themes\` that calls `ns.RegisterTheme(id, theme)` with the members of the first
 theme (its header says which may be left out), and its line in the `.toc` after the themes already there:
-the game loads only the files the `.toc` lists. The settings mode then offers it under «Theme»; the
-first theme the `.toc` lists is the default. The id is in players' saved settings (rule 5).
+the game loads only the files the `.toc` lists. The first theme the `.toc` lists is the default; with a second theme the choice needs a setting
+in `Settings\Catalog.lua` (tab «General»), there is none while there is one theme. The id is in players' saved settings (rule 5).
 
 **A setting.** Its default in `ns.DEFAULTS` (`Core\DB.lua`; a number also in `ns.LIMITS`; in
-`ns.PER_WINDOW` if the bank may have its own value), a row of its part in `Settings\LiveParts.lua`
-(or `LiveOther.lua` for profiles and general), its text `OPT_...` in both languages
-(and `OPT_..._TIP` only if it tells something the label cannot). Read it with `ns.Opt(key, win)`.
-`ns.SetOpt` already makes the open windows lay out again (`ns.OnSettingChanged` in
-`Settings\Actions.lua`); anything else that changes saved data is a function there. A control that
-depends on another one gets `off` and `offTip`: it stays on the page, idle, and says why. Before adding
-a setting, re-read rule 6.
+`ns.PER_WINDOW` if the bank may have its own value), its description in `Settings\Catalog.lua`
+(tab, kind, the key of its name, `part`: what it changes on the bag), its row on the tab's page in
+`Settings\Pages\` (`self:Set("key")`), its text in both languages (a tip only if it tells something
+the name cannot). Read it with `ns.Opt(key, win)`. `ns.SetOpt` already makes the open windows lay out
+again (`ns.OnSettingChanged` in `Settings\Actions.lua`); anything else that changes saved data is a
+function there. «Changed», the search and the pipette find the setting through the catalog: nothing to
+add for them. A setting that depends on another one gets `idle`: it stays on the page, pale, and says
+why. Before adding a setting, re-read rule 6.
 
-**A kind of control the panel lacks.** Add the kind to the header of `Settings\LiveParts.lua`, make its
-frame in `Settings\Widgets.lua` and draw it in `Settings\LivePanel.lua`. The parts never touch a frame.
+**A kind of control the window lacks.** The control is a class in `Settings\Kit\` (a child of
+`Kit.Widget`), its row a child of `Rows.Setting` in `Settings\Rows\Controls.lua`, picked by the
+setting's `kind` in `Rows.For`. Pages never touch a frame.
 
-**The settings on the bag itself** (the gear, /shelf, the button in the game's Options). What a part of
-the bag holds, row by row, is in `Settings\LiveParts.lua`. `Settings\LivePanel.lua` draws the rows (sizes in `Live.LOOK`),
-`Settings\Live.lua` is the mode: the marks on the bag, which part lies under the pointer, where the panel
-stands. Texts are `LIVE_...`.
+**The settings window** (the gear, /shelf, the button in the game's Options). Which rows a tab holds is
+in its file in `Settings\Pages\`; how a row looks and fits a width is in `Settings\Rows\`; sizes and
+colours are in `Settings\Kit\Look.lua`. `Settings\Window.lua` is the window: the tab shown, the page
+over it, where it stands beside the bag. Texts are `SET_...` (older ones `OPT_...`).
 
 **A tooltip or an extra action in a window.** `UI\WindowInput.lua`, behind `ns.ModDown()` (rule 9).
 The game rebuilds an item's tooltip several times a second (`UpdateTooltip`): a line added only when the

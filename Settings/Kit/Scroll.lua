@@ -10,6 +10,8 @@ local Scroll = ns.Class(Kit.Widget)
 Kit.Scroll = Scroll
 
 local STEP, THUMB_W, THUMB_MIN = 56, 4, 24
+-- The room the thumb takes at the right when the content is longer than the frame.
+Scroll.BAR = THUMB_W + 2
 
 function Scroll:Init(parent)
   Kit.Widget.Init(self, parent, "ScrollFrame")

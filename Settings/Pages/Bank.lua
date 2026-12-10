@@ -41,13 +41,8 @@ function Bank:Build()
   self:Set("bank.anchor", 4)
   -- the bank always has a place of its own, so this never sleeps; the bank seen from afar goes back too
   self:Add(Rows.Action:New(self:Body(), { text = T.SET_BACK_BANK_PLACE,
-    onClick = function()
-      ns.ResetPosition("bank")
-      ns.db.pos.altBank = nil
-      if ns.Alts then ns.Alts.Place() end
-      Setup.Refresh()
-    end,
-    why = function() return ns.db.pos.bank == nil and ns.db.pos.altBank == nil and "SET_WHY_IN_PLACE" or nil end }), 2)
+    onClick = function() ns.ResetPosition("bank"); Setup.Refresh() end,
+    why = function() return ns.InPlace("bank") and "SET_WHY_IN_PLACE" or nil end }), 2)
 
   self:Head("SET_MORE_BANK")
   self:Link("SET_TO_BG", "window")

@@ -39,7 +39,6 @@ Features\Alts.lua
 Features\OpenWith.lua
 Settings\Actions.lua
 Settings\GroupRules.lua
-Settings\Widgets.lua
 Settings\Kit\Class.lua
 Settings\Kit\Look.lua
 Settings\Kit\Widget.lua
@@ -94,11 +93,4 @@ Settings\Pages\Sorting.lua
 Settings\Pages\Changed.lua
 Settings\Pages\NotFound.lua
 Settings\Pages\Parts.lua
-Settings\Live.lua
-Settings\LiveParts.lua
-Settings\LivePanel.lua
-Settings\LiveGroupRows.lua
-Settings\LiveGroups.lua
-Settings\LiveBank.lua
-Settings\LiveOther.lua
-Settings\OptionsPage.lua
+Settings\Entry.lua

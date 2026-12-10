@@ -263,8 +263,8 @@ test("everything like it sent to another group: the chat says what moved and whe
     assertEquals("vendor", K.Holders(bag)[b .. ":" .. s].cell.group)
     assertNotNil(said)
     assertNotNil(said:find(ns.Groups.GroupName("vendor"), 1, true))
-    assertNotNil(said:find(ns.L.OPT_RULES, 1, true))
-    assertNotNil(said:find(ns.L.PAGE_GROUPS, 1, true))
+    assertNotNil(said:find(ns.L.SET_TAB_GROUPS, 1, true))  -- where it is taken back: the tab, the list
+    assertNotNil(said:find(ns.L.SET_CATCHES, 1, true))
   end)
   ns.Print = print
   if not ok then error(err, 0) end

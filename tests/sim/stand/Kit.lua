@@ -173,7 +173,15 @@ function K.Reset()
   ns.UseTheme(ns.DEFAULTS.theme)
   A_Admin.SetMouseOverFrame(nil)
   GameTooltip:Hide()
-  if ns.Live and ns.Live.on then ns.Live.Leave() end
+  -- the settings window: closed, and its pages are built anew by the next case (what a page remembers -
+  -- the tab, a question asked, what is folded - goes with it)
+  local setup = ns.Setup.window
+  if setup then
+    ns.Setup.Close()
+    for _, page in pairs(setup.pages) do page:SetShown(false) end
+    setup.pages, setup.page, setup.cover, setup.tab, setup.moved = {}, nil, nil, nil, nil
+  end
+  if ns.db and ns.db.ui then ns.db.ui.tab = nil end     -- the tab the window was left on
   if ns.bankOpen then A_Admin.FireEvent("BANKFRAME_CLOSED") end
   A_Admin.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Merchant)
   for _, f in ipairs({ TradeFrame, MailFrame, AuctionHouseFrame, CharacterFrame, ProfessionsFrame }) do
@@ -196,7 +204,7 @@ function K.Reset()
     local m = Menu.GetManager()
     if m and m.CloseMenus then m:CloseMenus() end
   end
-  ns.SettingsKit.CloseMenu()
+  ns.UIKit.Menu.Close()
   if ns.bag and ns.bag.searchBox:GetText() ~= "" then K.Type(ns.bag.searchBox, "") end
   K.Run()                 -- what the case before left for the next frame is done with
   SC_SIM.Restore()
@@ -319,33 +327,10 @@ function K.Answer(which)
   button:Click()
 end
 
--- The open list (of the settings window, of an item in the bag): its rows as told, and the row frame
--- with this key, scrolled into view. nil when no list is open.
-local function Menu()
-  if not K.NS().SettingsKit.MenuOwner() then return nil end
-  for _, catcher in ipairs({ UIParent:GetChildren() }) do
-    for _, m in ipairs({ catcher:GetChildren() }) do
-      if m.catcher == catcher and m.rows then return m end
-    end
-  end
-end
-function K.MenuRows()
-  local m = Menu()
-  return m and m.all or nil
-end
-function K.MenuRow(key)
-  local m = Menu()
-  if not m then return nil end
-  for i, row in ipairs(m.all) do
-    if row.key == key then
-      m.offset = i - 1
-      m:Paint()
-      for _, r in ipairs(m.rows) do
-        if r:IsShown() and r.row == row then return r end
-      end
-    end
-  end
-end
+-- The open list (of the settings window, of an item in the bag): what it offers now (nil when no list is
+-- open), and the row frame of the item with this value, scrolled into view.
+function K.MenuRows() return K.NS().UIKit.Menu.Items() end
+function K.MenuRow(value) return K.NS().UIKit.Menu.RowOf(value) end
 
 -- A drag of «from» that is let go over «onto» (a label or a header onto another one).
 function K.DragOnto(from, onto)
@@ -646,12 +631,6 @@ K.LINT_ALLOW = {
   -- (UI/Window.lua: pinLabel at -PIN_LABEL_W, pinIcon TOPRIGHT to the strip's TOPLEFT)
   "^textout %a+%.pinLabel:",
   "^outside %a+%.pinIcon:",
-  -- the buttons of a settings column stand under the column (Settings/Pages.lua: nav.buttons)
-  "^outside Settings%.nav%.buttons%[%d+%]:",
-  -- a slider's value is written to the right of the slider
-  "^textout Settings%..-%.slider%.value:",
-  -- a scroll child is as tall as what it holds, the scroll frame shows a part of it
-  "^outside Settings%.scroll%.ScrollChild:",
   -- «Shelves» with the key held: the name tag of a group lies over its first items and is cut to their
   -- width (UI/WindowDraw.lua PlaceLabel)
   "^overlap .*: covers %a+%.labels%[%d+%]$",
@@ -665,12 +644,6 @@ K.LINT_ALLOW = {
   -- the window's border (NineSlice HeldBagLayout, UI/Style.lua) draws big edge textures that are clear
   -- but for the rim: the lint sees their boxes, not their pixels
   "^textunder .* under %a+%.border$",
-  -- the same for the rim of a panel (UI/Style.lua St.Panel: a backdrop with an edge and no middle)
-  "^textunder Live%.crumb: .* under Live%.edge$",
-  "^textunder Live%.status: .* under Live%.edge$",   -- the status line, like the path: the panel's border runs round it
-  -- the question «Отменить изменения» stands over the dimmed rows of the panel, its veil takes their clicks
-  -- (Settings/LivePanel.lua: ask)
-  "^overlap Live%.scroll%..* covers Live%.ask%.box",
   -- hovering a bag kind dims the other items with a see-through veil (UI/Window.lua overlay.dim,
   -- black at 0.72), their counts stay readable
   "^textunder .* under %a+%.pool%[%d+%]%.overlay$",

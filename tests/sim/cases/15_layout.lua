@@ -50,15 +50,15 @@ test("the bag opened by the mailbox", function()
   A_Admin.CloseMailbox()
 end)
 
--- The settings on the bag itself: the panel is 336 wide inside. The other language (a window takes its texts
--- when it is built) is linted over the scenes live-*-en.
-for _, part in ipairs({ "", "window", "special", "layout", "groups", "profiles", "general" }) do
-  test("the bag's own settings, " .. (part == "" and "the list of parts" or "the part «" .. part .. "»"), function()
+-- The settings window, tab by tab. The other language (a window takes its texts when it is built) is
+-- linted over the scenes settings-*.
+for _, tab in ipairs(ns.Setup.TABS) do
+  test("the settings window, the tab «" .. tab.id .. "»", function()
     K.Reset()
-    ns.Live.Enter()
-    if part ~= "" then ns.Live.Pick(part) end
+    ns.Setup.Open(tab.id)
+    K.Run(0.1)
     local ok, err = pcall(Findings)
-    ns.Live.Leave()
+    ns.Setup.Close()
     if not ok then error(err, 0) end
   end)
 end
