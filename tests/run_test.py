@@ -805,20 +805,31 @@ check("move: an ordinary item never goes into a profession bag", S.FreeSlotFor(0
 check("move: no place for an ordinary item when only the herb bag is free",
       S.FreeSlotFor(0, ltable(lua, [dict(bag=5, slot=1, family=32)])) is None)
 
-# one cell for several slots (S.MergeKey): stacks by id; with «alike» also exact copies of single items
+# one cell for several slots (S.MergeKey): stacks by id; ticked kinds of single items, exact copies only
 CHEST = "|cffffffff|Hitem:6351::::::::60:::::|h[Dented Crate]|h|r"
-def mk(alike=True, **kw):
-    st = dict(itemID=6351, stackable=False, cls=15, link=CHEST, bound=False)
+ALL = ltable(lua, {k: True for k in llist(S.SINGLE_KINDS)})
+def mk(kinds=ALL, **kw):
+    st = dict(itemID=6351, stackable=False, cls=15, sub=0, link=CHEST, bound=False)
     st.update(kw)
-    return S.MergeKey(ltable(lua, st), alike)
-check("merge: stacks go together by item id whatever is chosen",
-      mk(False, stackable=True, link="x") == 6351 and mk(True, stackable=True, link="x") == 6351)
-check("merge: «only stacks» leaves a single item in its own cell", mk(False) is None)
+    return S.MergeKey(ltable(lua, st), kinds)
+def kind(**kw):
+    st = dict(itemID=1, cls=0, sub=0)
+    st.update(kw)
+    return S.SingleKind(ltable(lua, st))
+check("merge: stacks go together by item id whatever is ticked",
+      mk(None, stackable=True, link="x") == 6351 and mk(stackable=True, link="x") == 6351)
+check("merge: nothing ticked leaves a single item in its own cell", mk(None) is None and mk(ltable(lua, {})) is None)
 check("merge: two copies of one chest go together", mk() is not None and mk() == mk())
+check("merge: an unticked kind stays apart", mk(ltable(lua, {"recipes": True})) is None
+      and mk(ltable(lua, {"chests": True})) is not None)
 check("merge: another suffix or enchant is another cell", mk() != mk(link=CHEST.replace("::::::::60", ":1:::::::60")))
 check("merge: bound and not bound are two cells", mk() != mk(bound=True))
 check("merge: weapons and armor never", mk(cls=2) is None and mk(cls=4) is None)
 check("merge: an item not described yet waits alone", mk(cls=None) is None and mk(link=None) is None)
+check("merge: kinds of single items",
+      kind(loot=True, cls=0) == "chests" and kind(cls=15, sub=0) == "chests" and kind(cls=9, sub=2) == "recipes"
+      and kind(cls=1) == "bags" and kind(cls=11) == "bags" and kind(itemID=6265, cls=15) == "shards"
+      and kind(cls=12) == "other" and kind(cls=15, sub=2) == "other")
 
 # ------------------------------------------------------------------ 4. bag types (pure)
 # The bag families are the ones the bags have in the game's own item table (ItemSparse, WoW Forever 1.60.1).

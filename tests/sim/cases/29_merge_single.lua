@@ -1,5 +1,5 @@
 -- Things that lie one per slot (chests, lockboxes, recipes, empty bags) in one cell with their number
--- while «mergeWhat» is «alike» (the default): only exact copies (the whole link, bound or not), never
+-- while their kind is ticked in «mergeSingles» (all are, by default): only exact copies (the whole link, bound or not), never
 -- what is worn (Logic\Store.lua, S.MergeKey). The stand's items stack by 20; a case makes some lie one
 -- per slot and gives that back at its end.
 local K = SC_KIT
@@ -41,7 +41,7 @@ end
 local function Done()
   for id in pairs(single) do SC_SIM_BAGDATA.items[id].maxStack = nil end
   single = {}
-  ns.SetOpt("mergeWhat", ns.DEFAULTS.mergeWhat)
+  ns.SetOpt("mergeSingles", ns.DEFAULTS.mergeSingles)
 end
 
 -- The cells of an item in the bag window.
@@ -57,7 +57,7 @@ local function LinkOf(id, suffix)
   return "|cffffffff|Hitem:" .. id .. "::::::" .. suffix .. "::44:::::|h[x]|h|r"
 end
 
-test("three copies of a chest are one cell «3»; «only stacks» shows each on its own", function()
+test("three copies of an item are one cell «3»; with its kind not ticked each is on its own", function()
   local bag = K.Reset()
   local id = AnItem(false, true)
   Stock({ { id }, { id }, { id } })
@@ -65,10 +65,17 @@ test("three copies of a chest are one cell «3»; «only stacks» shows each on 
   assertEquals(1, #cells)
   assertEquals(3, cells[1].cell.stack.merged)
   assertEquals("3", cells[1].button.Count:GetText())
-  ns.SetOpt("mergeWhat", "stacks")
+  ns.SetOpt("mergeSingles", {})
   K.Run(3 * 0.05)
   assertEquals(3, #CellsOf(bag, id))
   Done()
+end)
+
+test("the settings list every kind of single items, in the order of the rule", function()
+  local choices = ns.Setup.Catalog.Get("mergeSingles").choices
+  assertEquals(#ns.Store.SINGLE_KINDS, #choices)
+  for i, kind in ipairs(ns.Store.SINGLE_KINDS) do assertEquals(kind, choices[i].value) end
+  assertEquals(#ns.Store.SINGLE_KINDS, #ns.DEFAULTS.mergeSingles)
 end)
 
 test("copies that differ (a suffix, bound or not) are cells of their own", function()

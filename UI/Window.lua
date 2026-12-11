@@ -517,8 +517,8 @@ function W:Scan()
 end
 
 -- What the layout places: one unit per filled slot, or - while the window merges - one for all the slots
--- that S.MergeKey puts together (stacks of an item that stacks; with «mergeWhat» = «alike» also copies of
--- a thing that lies one per slot). The unit of several slots is the record of one of them (the cell is
+-- that S.MergeKey puts together (stacks of an item that stacks; copies of a thing that lies one per slot
+-- when its kind is ticked in «mergeSingles»). The unit of several slots is the record of one of them (the cell is
 -- that slot's button: a click uses, moves or splits that very stack) with their sum in «total», how many
 -- they are in «merged» and the kinds of their bags in «kinds»; every record of a merging window carries
 -- its key in «mergeKey» (Features\WholeCell.lua sells by it). Which slot: the one the cell stands for
@@ -529,10 +529,11 @@ function W:MakeUnits()
     self.rep = {}
     return self.stacks
   end
-  local alike = ns.Opt("mergeWhat") == "alike"
+  local kinds = {}
+  for _, kind in ipairs(ns.Opt("mergeSingles") or {}) do kinds[kind] = true end
   local byKey, order = {}, {}
   for _, st in ipairs(self.stacks) do
-    st.mergeKey = S.MergeKey(st, alike)
+    st.mergeKey = S.MergeKey(st, kinds)
     local key = st.mergeKey or st.key
     if not byKey[key] then
       byKey[key] = {}

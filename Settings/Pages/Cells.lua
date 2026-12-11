@@ -21,7 +21,7 @@ function Cells:Build()
   self:Set("countSize")
   self:Head("SET_SAME_ITEMS")
   self:Set("merge", nil, { noName = true })
-  self:Set("mergeWhat")
+  self:Set("mergeSingles")
   self:Set("newItems")
 
   self:Right()

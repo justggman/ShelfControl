@@ -41,16 +41,32 @@ end
 
 ---------------------------------------------------------------- one cell for several slots
 -- What a merging window puts into one cell (UI\Window.lua, W:MakeUnits): nil - the slot keeps a cell of
--- its own. Stacks of an item that stacks go together by its id. With «alike» (the setting «mergeWhat»)
--- also things that lie one per slot (chests, lockboxes, recipes, empty bags, tools), but only copies
--- that are the same in every way: the whole link (suffix, enchant) and whether it is bound. What is worn
--- (weapons and armor) never: two of them are two choices for the player. An item the game has not
--- described yet (no class) waits in its own cell.
+-- its own. Stacks of an item that stacks go together by its id. Things that lie one per slot go
+-- together when their kind is ticked in the setting «mergeSingles» (kinds: a set of S.SINGLE_KINDS), and
+-- only copies that are the same in every way: the whole link (suffix, enchant) and whether it is bound.
+-- What is worn (weapons and armor) never: two of them are two choices for the player. An item the game
+-- has not described yet (no class) waits in its own cell.
 local GEAR = { [2] = true, [4] = true }   -- item classes: weapon, armor
+local SOUL_SHARD = 6265
 
-function S.MergeKey(st, alike)
+-- The kinds in the order the settings list them; every kind is ticked in a new profile.
+S.SINGLE_KINDS = { "chests", "recipes", "bags", "shards", "other" }
+
+-- chests: what opens (the bag slot says it has loot) and the misc «junk» class where lockboxes and
+-- fishing crates are (a locked box has no loot yet); recipes: the recipe class (books too); bags: bags
+-- and quivers; shards: the warlock's soul shard.
+function S.SingleKind(st)
+  if st.itemID == SOUL_SHARD then return "shards" end
+  if st.loot or (st.cls == 15 and st.sub == 0) then return "chests" end
+  if st.cls == 9 then return "recipes" end
+  if st.cls == 1 or st.cls == 11 then return "bags" end
+  return "other"
+end
+
+function S.MergeKey(st, kinds)
   if st.stackable then return st.itemID end
-  if not alike or not st.link or st.cls == nil or GEAR[st.cls] then return nil end
+  if not kinds or not st.link or st.cls == nil or GEAR[st.cls] then return nil end
+  if not kinds[S.SingleKind(st)] then return nil end
   return "1:" .. st.link .. (st.bound and ":bound" or "")
 end
 

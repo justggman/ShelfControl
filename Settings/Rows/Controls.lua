@@ -204,6 +204,36 @@ function Drop:Place(width, under)
   return y + S.ROW + S.CONTROL + 3
 end
 
+---------------------------------------------------------------- list of ticks
+-- A list of words where any number is ticked; the value is the ticked ones, in the order of the choices.
+local Checks = ns.Class(Drop)
+Rows.Checks = Checks
+
+function Checks:Control(f)
+  local s = self.setting
+  local function Ticked()
+    local on = {}
+    for _, v in ipairs(s:Get() or {}) do on[v] = true end
+    return on
+  end
+  self.control = Kit.Drop:New(f, { width = DROP_W, checks = true,
+    items = function()
+      local items, on = {}, Ticked()
+      for _, choice in ipairs(s.choices) do
+        items[#items + 1] = { text = Setup.Catalog.ChoiceText(choice), value = choice.value, checked = on[choice.value] }
+      end
+      return items
+    end,
+    onPick = function(item)
+      local on, list = Ticked(), {}
+      on[item.value] = not on[item.value]
+      for _, choice in ipairs(s.choices) do
+        if on[choice.value] then list[#list + 1] = choice.value end
+      end
+      self:Set(list)
+    end })
+end
+
 ---------------------------------------------------------------- colour
 local Color = ns.Class(Setting)
 Rows.Color = Color
@@ -228,7 +258,7 @@ function Color:Place()
 end
 
 ---------------------------------------------------------------- the row for a setting
-local KINDS = { slider = Slider, check = Check, tiles = Tiles, drop = Drop, color = Color }
+local KINDS = { slider = Slider, check = Check, tiles = Tiles, drop = Drop, checks = Checks, color = Color }
 
 function Rows.For(parent, id, opts)
   local s = Setup.Catalog.Get(id)

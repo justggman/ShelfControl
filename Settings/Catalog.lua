@@ -2,7 +2,7 @@
 -- where each stands; «Изменено», the search and «Что это на сумке?» read the same list, so a setting is
 -- described once.
 --   Catalog.Get(id) -> a Setting         Catalog.Of(tab) -> the settings of a tab, in the page's order
--- A Setting: { id, tab, key (the saved key), kind ("slider" | "check" | "tiles" | "drop" | "color"),
+-- A Setting: { id, tab, key (the saved key), kind ("slider" | "check" | "tiles" | "drop" | "checks" | "color"),
 --   name (the key of its name), unit, choices = { { value, name, picture } }, step / picH (the pitch of the
 --   cells of its pictures and their height, when not 8 and 50),
 --   win ("bank": the bank's own value), part / sub (what it changes on the bag: Settings\Highlight.lua),
@@ -79,6 +79,11 @@ function Setting:Say(value)
     return self.unit and (value .. " " .. self.unit) or tostring(value)
   end
   if self.kind == "color" then return "" end
+  if self.kind == "checks" then   -- a list of the ticked values, in the order of the choices
+    if #value == 0 then return T.SET_CHECKS_NONE end
+    if #value == #self.choices then return T.SET_CHECKS_ALL end
+    return T.SET_CHOSEN:format(#value)
+  end
   local c = self:Choice(value)
   return c and Catalog.ChoiceText(c) or tostring(value)
 end
@@ -209,10 +214,10 @@ Add({ key = "merge", tab = "cells", kind = "tiles", name = "SET_SAME_ITEMS", par
 }, forced = function()
   if ns.HandingOver and ns.HandingOver() then return false, "SET_WHY_MERGE" end
 end })
--- Which things «merge» puts into one cell: only stacks, or also copies of what lies one per slot.
-Add({ key = "mergeWhat", tab = "cells", kind = "drop", name = "SET_MERGE_WHAT", part = "cells",
-      tip = { "SET_MERGE_WHAT_TIP" },
-      choices = Choices("SET_MERGE_WHAT_", { "stacks", "alike" }),
+-- Which kinds of things lying one per slot «merge» puts into one cell too (Logic\Store.lua).
+Add({ key = "mergeSingles", tab = "cells", kind = "checks", name = "SET_SINGLES", part = "cells",
+      tip = { "SET_SINGLES_TIP" },
+      choices = Choices("SET_SINGLES_", { "chests", "recipes", "bags", "shards", "other" }),   -- S.SINGLE_KINDS
       idle = function() return not ns.Opt("merge") and "SET_WHY_MERGE_OFF" or nil end })
 Add({ key = "newItems", tab = "cells", kind = "check", name = "OPT_NEW", part = "cells", now = true })
 
