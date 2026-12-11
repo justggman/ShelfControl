@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.19.0
 
 - «Pinned» is a group like the others, at the top of the list in «Groups». Its page: its name, shown or hidden, above or below the groups, folded on the bag; what goes into it: the items you pinned (a click on one unpins it), the words of the name, conditions and item types.
 - Carrying an item you pinned, the «+» at the end of «Pinned» turns to «×»: drop it there and the item is unpinned and goes back to its shelf.
 - A click on the name of «Pinned» on the bag folds it to its name and the number of its items; another click opens it.
 - «Groups» → «Empty groups»: one list for every group — hide them all while empty, show them all, or tick the ones to hide. «Even empty» on a group's page and «Hide empty "For the vendor"» are gone; your choices moved into this list.
+- «Sets»: each equipment set is a group of its own, named after the set. An item saved in several sets goes with the first of them by name.
+- In a fight the bag keeps up: looted items show at once, and folding, moving the window, settings and other characters' bags work in combat too.
+- Cells → «Also single items»: exact copies of things the game does not stack (chests and lockboxes, recipes and books, empty bags and quivers, soul shards, other) go into one cell, each kind ticked on its own. Weapons and armor never merge.
 
 ## 0.18.1
 
