@@ -1,9 +1,9 @@
 -- Setting row: one setting on a page - its name, its control, and what every setting shows the same way:
 -- the gold mark when it is not as it was at first, «Вернуть 37» beside it, the line of why it does
--- nothing now, «после боя» while a fight holds it back, the gold outline on the bag under the pointer.
+-- nothing now, the gold outline on the bag under the pointer.
 -- A kind of control is a child (Settings\Rows\Controls.lua) with:
 --   :Control(frame)                 makes self.control (once)
---   :Show(chosen, active, late)     paints the value (active: what the bag has now, when it differs)
+--   :Show(chosen, active)           paints the value (active: what the bag has now, when it differs)
 --   :Place(width, narrow) -> h      puts the name and the control, returns the height they take
 --   :Natural() -> width             the width it wants in a line with others
 local _, ns = ...
@@ -33,8 +33,6 @@ function Setting:Init(parent, id, opts)
   self.why = Kit.Text(f, 11, C.soft)
   self.why:SetJustifyH("LEFT")
   self.why:SetWordWrap(true)
-  self.late = Kit.Text(f, 10, C.dim)
-  self.late:SetText(T.SET_AFTER_COMBAT)
   self.back = Kit.Button:New(f, { kind = "quiet", size = 11, onClick = function() self.setting:Reset() end })
   self:Control(f)
   self:OnHover(function() self:Hovered() end)
@@ -92,11 +90,10 @@ function Setting:Refresh()
   self:SetShown(s:Shown())
   if not self:IsShown() then return end
   local chosen = s:Get()
-  local active, reason = Setup.Combat.Active(s)
-  local late = reason == "SET_AFTER_COMBAT"
+  local active, reason = s:Forced()
   self.idle = s:Idle() or nil
   -- idle = true: pale without a line of why (what switches it off stands right above it)
-  local why = type(self.idle) == "string" and self.idle or (not late and reason) or nil
+  local why = type(self.idle) == "string" and self.idle or reason or nil
   -- the search found this row: it is filled, the word in its name is gold
   self.found = Setup.Search.Found(s)
   self.label:SetText(self.found and Setup.Search.Gold(s:Name()) or s:Name())
@@ -105,7 +102,6 @@ function Setting:Refresh()
   if self.control then self.control:SetPale(self.idle ~= nil) end
   self.why:SetText(why and T[why] or "")
   self.why:SetShown(why ~= nil)
-  self.late:SetShown(late)
   local changed = s.journal ~= false and s:Changed()
   self.mark:SetShown(changed)
   self.back:SetShown(changed and self:HasBack() and not self.idle)
@@ -113,7 +109,7 @@ function Setting:Refresh()
     local was = s:Say(s:Default())
     self.back:SetText(T.SET_BACK:format(s.kind == "slider" and was or "«" .. was .. "»"))
   end
-  self:Show(chosen, reason and active or nil, late)
+  self:Show(chosen, reason and active or nil)
 end
 
 function Setting:Fit(width, narrow)

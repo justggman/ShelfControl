@@ -20,6 +20,7 @@ Data\ItemTypes.lua
 Logic\Groups.lua
 Logic\Layout.lua
 Logic\Store.lua
+Game\EquipSets.lua
 Game\Scan.lua
 Game\Snapshot.lua
 UI\Style.lua
@@ -88,6 +89,7 @@ Settings\Pages\General.lua
 Settings\Pages\Views.lua
 Settings\Pages\Groups.lua
 Settings\Pages\GroupPage.lua
+Settings\Pages\PinnedPage.lua
 Settings\Pages\SectionPage.lua
 Settings\Pages\Sorting.lua
 Settings\Pages\Changed.lua

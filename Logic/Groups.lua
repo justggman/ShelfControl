@@ -37,7 +37,13 @@ G.SECTION_OF = {
   auction = "sell", vendor = "sell",
   tools = "other", camp = "other", chests = "other", sets = "other", gear = "other", bags = "other", misc = "other",
 }
-G.VENDOR, G.AUCTION, G.QUEST, G.TOOLS, G.MISC = "vendor", "auction", "quest", "tools", "misc"
+G.VENDOR, G.AUCTION, G.QUEST, G.TOOLS, G.MISC, G.SETS = "vendor", "auction", "quest", "tools", "misc", "sets"
+-- «Pinned», the strip on top of a window, is a group too: it has a name, words, conditions and types like
+-- any other, and the items the player pinned by hand (per character and window, Logic\Store.lua). It
+-- stands in no section and is not in the list of groups (G.AllGroups): the windows draw it as their strip.
+-- Its words come before every other group's. Where a window has no strip (switched off, a snapshot) an
+-- item it takes goes where it would go without it (the «noPin» of G.BaseGroup and G.GroupOf).
+G.PINNED = "pinned"
 -- A group that is switched off shows its items in a broader one. Every chain ends in «Miscellaneous»,
 -- the one group that is never off: nothing ever disappears from the bag.
 G.FALLBACK = {
@@ -52,7 +58,7 @@ for _, id in ipairs(G.SECTIONS) do IS_SECTION[id] = true end
 
 ---------------------------------------------------------------- what the player set up
 local custom, customByID, off, names, sectionNames, filters, worded = {}, {}, {}, {}, {}, {}, {}
-local sections, sectionByID, groupSections, types, condGroup = {}, {}, {}, {}, {}
+local sections, sectionByID, groupSections, types, condGroup, condNoPin = {}, {}, {}, {}, {}, {}
 local always, listed = {}, {}
 
 local function Table(t) return type(t) == "table" and t or {} end
@@ -112,6 +118,7 @@ function G.Configure(cfg)
   end
   -- the groups that have words, in that order: of two groups with a word the higher one takes the item
   worded = {}
+  if #G.WordsOf(G.PINNED) > 0 then table.insert(worded, { id = G.PINNED, words = G.WordsOf(G.PINNED) }) end
   for _, id in ipairs(listed) do
     local words = G.WordsOf(id)
     if #words > 0 then table.insert(worded, { id = id, words = words }) end
@@ -119,10 +126,11 @@ function G.Configure(cfg)
   -- where each condition sends an item now; a group that is gone or a group of the player's own that
   -- is off does not count
   local chosen = Table(cfg.conditions)
-  condGroup = {}
+  condGroup, condNoPin = {}, {}
   for _, id in ipairs(G.CONDITIONS) do
     local g = chosen[id]
     condGroup[id] = G.IsGroup(g) and not (customByID[g] and off[g]) and g or G.CONDITION_GROUP[id]
+    condNoPin[id] = condGroup[id] == G.PINNED and G.CONDITION_GROUP[id] or condGroup[id]
   end
 end
 
@@ -132,14 +140,16 @@ function G.WordsOf(id)
   return type(f) == "table" and type(f.words) == "table" and f.words or {}
 end
 function G.IsCustom(id) return customByID[id] ~= nil end
-function G.IsGroup(id) return G.SECTION_OF[id] ~= nil or customByID[id] ~= nil end
-function G.IsOn(id) return G.IsGroup(id) and (id == G.MISC or not off[id]) end
+function G.IsGroup(id) return G.SECTION_OF[id] ~= nil or customByID[id] ~= nil or id == G.PINNED end
+-- «Pinned» is shown or not per window (the setting «pins»), never switched off for the rules.
+function G.IsOn(id) return G.IsGroup(id) and (id == G.MISC or id == G.PINNED or not off[id]) end
 function G.IsSection(id) return IS_SECTION[id] == true or sectionByID[id] ~= nil end
 function G.IsCustomSection(id) return sectionByID[id] ~= nil end
 
 -- Groups drawn even when empty, as places to drop things into. Unless the player chose otherwise:
--- «For the vendor» (what gets sold) and the groups of his own (his to fill).
-function G.DefaultAlways(id) return id == G.VENDOR or customByID[id] ~= nil end
+-- «For the vendor» (what gets sold), the groups of his own (his to fill) and «Pinned» (its «+» is how an
+-- item is pinned).
+function G.DefaultAlways(id) return id == G.VENDOR or id == G.PINNED or customByID[id] ~= nil end
 function G.IsAlways(id)
   if not G.IsOn(id) then return false end
   local chosen = always[id]
@@ -161,8 +171,9 @@ function G.WordOwner(word, except)
   end
 end
 
--- Is «a» above «b» in the list?
+-- Is «a» above «b» in the list? «Pinned» is above every group.
 function G.IsAbove(a, b)
+  if a == G.PINNED or b == G.PINNED then return a == G.PINNED and b ~= G.PINNED end
   for _, id in ipairs(listed) do
     if id == a then return true end
     if id == b then return false end
@@ -206,6 +217,7 @@ end
 -- The section a group stands in: where the player put it, else the one it came with (a group of his own
 -- whose section is gone: the last built-in one).
 function G.SectionOf(group)
+  if group == G.PINNED then return nil end
   local c = customByID[group]
   local sec = c and c.section or groupSections[group]
   if sec and G.IsSection(sec) then return sec end
@@ -280,12 +292,12 @@ end
 -- saved in an equipment set.
 -- Returns the group the item's conditions and type give it, and what decided: "cond" and the
 -- condition's id, or "type" and the type's key.
-local function Base(it)
+local function Base(it, noPin)
   local c, q = it.cls, it.q or 1
   local sell = it.sell or 0
   local use = ns.ITEM_USE and ns.ITEM_USE[it.id]
   local gear = c == WEAPON or c == ARMOR
-  local cg = condGroup
+  local cg = noPin and condNoPin or condGroup
   if it.set then return cg.sets, "cond", "sets" end
   if use == "camp" then return cg.camp, "cond", "camp" end
   if use == "tools" then return cg.tools, "cond", "tools" end
@@ -310,11 +322,12 @@ local function Base(it)
     if prof then return cg[prof], "cond", prof end
   end
   local g = types[key]
-  if g and G.IsGroup(g) and not (customByID[g] and off[g]) then return g, "type", key end
+  if g and G.IsGroup(g) and not (customByID[g] and off[g]) and not (noPin and g == G.PINNED) then return g, "type", key end
   return default, "type", key
 end
 
-function G.BaseGroup(it) return (Base(it)) end
+-- noPin: as for a window without «Pinned».
+function G.BaseGroup(it, noPin) return (Base(it, noPin)) end
 -- What gives the item its group: "cond", condition id - or "type", type key.
 function G.Reason(it)
   local _, kind, id = Base(it)
@@ -342,14 +355,14 @@ end
 
 -- The first group, from the top of the list, that names a word of the item's name. A group of the
 -- player's own that is off takes nothing; a built-in one that is off passes the item on (G.Resolve).
-local function WordGroup(it, before)
+local function WordGroup(it, before, noPin)
   for _, f in ipairs(worded) do
     if f.id == before then return nil end
-    if not (customByID[f.id] and off[f.id]) and G.Takes(f, it) then return f.id end
+    if not (customByID[f.id] and off[f.id]) and not (noPin and f.id == G.PINNED) and G.Takes(f, it) then return f.id end
   end
 end
-function G.WordsFor(it)
-  local id = WordGroup(it)
+function G.WordsFor(it, noPin)
+  local id = WordGroup(it, nil, noPin)
   return id and G.Resolve(id)
 end
 
@@ -377,10 +390,11 @@ end
 -- The group an item is shown in. it: { id, name }; base: the group its conditions and type give it
 -- (G.BaseGroup). A move into a group of the player's own that is off or deleted does not count, and a
 -- built-in group that is off passes its items on (G.Resolve).
-function G.GroupOf(rules, it, base)
+-- noPin: as for a window without «Pinned» (base then comes from G.BaseGroup(it, true)).
+function G.GroupOf(rules, it, base, noPin)
   local r = rules and rules[it.id]
-  if r and G.IsGroup(r) and not (customByID[r] and off[r]) then return G.Resolve(r) end
-  return G.WordsFor(it) or G.Resolve(base or G.MISC)
+  if r and G.IsGroup(r) and not (customByID[r] and off[r]) and not (noPin and r == G.PINNED) then return G.Resolve(r) end
+  return G.WordsFor(it, noPin) or G.Resolve(base or G.MISC)
 end
 
 -- Remembers that the player moved itemID to group. Moving it back to where it would be without the

@@ -1,5 +1,5 @@
--- WindowDraw: the frames of a window put where its layout says (Draw, only out of combat), and what
--- they show (Paint, at any time).
+-- WindowDraw: the frames of a window put where its layout says (Draw), and what they show (Paint).
+-- Both run at any time, in a fight too; only making more buttons waits for its end (Window.lua).
 local _, ns = ...
 local L, G, St, T = ns.Layout, ns.Groups, ns.Style, ns.L
 local W = ns.Window
@@ -16,7 +16,7 @@ local SHELF_ICONS = {
 local PIN_ICONS = { "friendslist-recentallies-pin-yellow", "friends-icon-pinned" }
 local PIN_RING = "UI-HUD-UnitFrame-TotemFrame"
 
----------------------------------------------------------------- drawing (out of combat)
+---------------------------------------------------------------- drawing
 -- A font string in the font of «object» at «ratio» of its size (1: the font object itself).
 local function ScaleFont(fs, object, ratio)
   local o = type(object) == "string" and _G[object] or object
@@ -158,13 +158,23 @@ function W:Draw()
   local function Drawn(blk) return not blk.section.collapsed and not blk.folded end
 
   -- «Pinned»
+  -- (its place, top or bottom, is W:Resize's; folded, it is its name alone with the number of its items)
   if lay.pinsOn then
     for _, cell in ipairs(lay.pins) do Place(cell, self.pinsFrame) end
-    self.pinsFrame:ClearAllPoints()
-    self.pinsFrame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", PAD + g.pinX, -(TOP + TOOLBAR + 6))
     self.pinsFrame:SetSize(g.width - g.pinX, math.max(g.cell, lay.pinsHeight))
     self.pinsFrame:Show()
+    self.pinLabel:SetText(G.GroupName(G.PINNED))
     self.pinLabel:SetShown(not shelves)
+    self.pinFold:SetShown(not shelves)
+    local folded = lay.pinsFolded
+    self.pinCount:SetText(folded and lay.pinsFoldText or "")
+    self.pinCount:SetShown(folded)
+    self.pinArrow:SetShown(folded)
+    self.pinLine:SetShown(lay.pinLine)
+    self.pinLine:ClearAllPoints()
+    self.pinLine:SetPoint("BOTTOMLEFT", self.pinsFrame, "TOPLEFT", -g.pinX, math.floor((lay.pinGap - 1) / 2))
+    self.pinLine:SetSize(g.width, 1)
+    self.pinIcon:SetAlpha(lay.pinsFolded and 0.5 or 1)
     self.pinIcon:SetShown(shelves)
     if shelves then
       local icon, atlas = self.pinIcon, nil
@@ -179,10 +189,12 @@ function W:Draw()
       Ring(icon, size, ring)
       icon.icon:SetSize(pin, pin)
       icon.icon:SetShown(atlas ~= nil)
-      icon.letters:SetText(atlas and "" or ns.Letters(T.PINNED, 2))
+      icon.letters:SetText(atlas and "" or ns.Letters(G.GroupName(G.PINNED), 2))
     end
   else
     self.pinsFrame:Hide()
+    self.pinFold:Hide()
+    self.pinLine:Hide()
   end
 
   -- sections, the labels of their groups, the cells
@@ -357,7 +369,7 @@ function W:Draw()
           cap = blk.y - above - 1
         end
         local rise = lay.room and math.min(q.tagH + 1, cap) or math.min(q.tagH, cap)
-        local name = G.GroupName(blk.group)
+        local name = blk.part or G.GroupName(blk.group)
         local need = math.ceil(self:Measure(name)) + 8 + (badged[blk.group] and BADGE_W or 0)
         tags[#tags + 1] = { blk = blk, name = name, x = blk.x, top = blk.y - rise, need = need }
       end
@@ -489,8 +501,15 @@ function W:Resize()
   local g = lay.g
   f:SetWidth(g.width + 2 * PAD)
   local y = TOP + TOOLBAR + 6
-  if lay.pinsOn then y = y + math.max(g.cell, lay.pinsHeight) + lay.q.pinAfter end
+  local strip = lay.pinsOn and math.max(g.cell, lay.pinsHeight) or 0
+  local bottom = lay.pinsOn and lay.pinsAt == "bottom"
+  if lay.pinsOn and not bottom then
+    self.pinsFrame:ClearAllPoints()
+    self.pinsFrame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + g.pinX, -y)
+    y = y + strip + lay.pinGap
+  end
   local below = FOOTER_H + 6
+  if bottom then below = below + lay.pinGap + strip end
   local screen = (UIParent and UIParent:GetHeight() or 1000) / math.max(0.1, (f:GetScale() or 1))
   local maxContent = math.max(120, screen - 40 - y - below)
   local contentH = math.min(lay.height, maxContent)
@@ -500,6 +519,10 @@ function W:Resize()
   local max = math.max(0, lay.height - contentH)
   if self.scroll:GetVerticalScroll() > max then self.scroll:SetVerticalScroll(max) end
   f:SetHeight(y + contentH + below)
+  if bottom then
+    self.pinsFrame:ClearAllPoints()
+    self.pinsFrame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + g.pinX, -(y + contentH + lay.pinGap))
+  end
   self:PlaceThumb()
   self:PlaceButtons()
   -- a window put beside others (a snapshot) follows them, unless the player gave it a place
@@ -541,7 +564,7 @@ end
 function W:Matches(st, group)
   if self.query == "" then return true end
   if not st then return false end
-  local hay = ns.Lower(table.concat({ st.name or "", st.typeName or "", st.subName or "",
+  local hay = ns.Lower(table.concat({ st.name or "", st.typeName or "", st.subName or "", type(st.set) == "string" and st.set or "",
                                       group and G.GroupName(group) or "", group and G.SectionName(G.SectionOf(group)) or "" }, " "))
   return hay:find(self.query, 1, true) ~= nil
 end
@@ -641,14 +664,14 @@ function W:Paint()
   self:PaintSpare()
   -- headers and folded labels: how many items they hold now, and whether the search finds any of them
   local searching = self.query ~= ""
-  local nGroup, nSection, hitGroup, hitSection = {}, {}, {}, {}
+  local nBlock, nSection, hitBlock, hitSection = {}, {}, {}, {}
   for _, cell in ipairs(self.lay.cells) do
     if cell.state == "item" then
       local sec = cell.block.section
-      nGroup[cell.group] = (nGroup[cell.group] or 0) + 1
+      nBlock[cell.block] = (nBlock[cell.block] or 0) + 1
       nSection[sec] = (nSection[sec] or 0) + 1
       if searching and cell.stack and self:Matches(self.byKey[cell.stack.key], cell.group) then
-        hitGroup[cell.group], hitSection[sec] = true, true
+        hitBlock[cell.block], hitSection[sec] = true, true
       end
     end
   end
@@ -663,9 +686,9 @@ function W:Paint()
   for _, b in ipairs(self.labels) do
     local blk = b:IsShown() and b.block
     if blk and blk.folded then
-      b.text:SetText(blk.label .. " (" .. (nGroup[blk.group] or 0) .. ")")
+      b.text:SetText(blk.label .. " (" .. (nBlock[blk] or 0) .. ")")
       if not (self.orderDrag and self.orderDrag.frame == b) then
-        b:SetAlpha((not searching or hitGroup[blk.group]) and 1 or 0.35)
+        b:SetAlpha((not searching or hitBlock[blk]) and 1 or 0.35)
       end
     end
   end
@@ -745,7 +768,7 @@ end
 function W:PaintCell(c, d)
   local o = c.overlay
   c.bg:SetVertexColor(1, 1, 1)
-  c.text:Hide(); c.plus:Hide(); c.swap:Hide(); c.swap:SetAlpha(1)
+  c.text:Hide(); c.plus:Hide(); c.plus:SetText("+"); c.swap:Hide(); c.swap:SetAlpha(1)
   c.shade:Hide()
   c:SetAlpha(1)
   o.ghost:Hide(); o.ghostText:Hide(); o.dim:Hide()
@@ -759,8 +782,10 @@ function W:PaintCell(c, d)
       c.bg:SetVertexColor(St.BagColor(d.btype))
     end
     if self.query ~= "" then c:SetAlpha(0.45) end
-  elseif d.kind == "addpin" then
-    c.plus:Show(); c.plus:SetAlpha(0.45)
+  elseif d.kind == "addpin" then     -- «×» while an item pinned by hand is on the cursor (W:Unpinning)
+    local unpin = self:Unpinning()
+    c.plus:SetText(unpin and "×" or "+")
+    c.plus:Show(); c.plus:SetAlpha(unpin and 0.9 or 0.45)
     c.shade:Show()
   elseif d.kind == "reserve" then
     if self:MovesGroup(d) then

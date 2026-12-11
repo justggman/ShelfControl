@@ -138,7 +138,7 @@ end
 local KEY_COLS, KEY_PAD = 4, 8
 
 -- A key's cell: the game's item button that only shows (ns.DisplayItemButton) in a holder of ours, as the
--- live key slots have it. Made and moved out of combat only.
+-- live key slots have it. It uses no item, so it is made and moved in a fight too.
 local function KeyButton(f, i)
   local holder = f.buttons[i]
   if holder then return holder end
@@ -165,11 +165,9 @@ local function KeyButton(f, i)
 end
 
 -- The keys of the character the window shows, in rows of four (only the keys: no slot can be used here).
--- In a fight: when it ends (the cells are moved out of combat only).
 local function FillKeys()
   local f, win = altKeys, altBag
   if not (f and win and win.char) then return end
-  if InCombatLockdown() then ns.AfterCombat("alt keys", FillKeys); return end
   local stacks = Snap.Read(win.char, "keys")
   table.sort(stacks, function(a, b) return a.order < b.order end)
   local cell, countSize = ns.Opt("cell"), ns.Opt("countSize")
@@ -457,16 +455,8 @@ local function HideSnapshots(keep)
   if unseen and unseen ~= keep then unseen:Hide() end
 end
 
-local asked
-local function ShowAsked()
-  local a = asked
-  asked = nil
-  if a then ShowCharacter(a[1], a[2]) end
-end
-
 -- A character's bags or bank. This character's bags are the live bag; its bank is the live bank while
 -- the banker is open. A bank with nothing written of it (never seen) says so in a narrow window.
--- The cells of a snapshot are made and moved out of combat only: asked in a fight, it opens when it ends.
 function ShowCharacter(key, part)
   local c = Snap.Get(key)
   if not c then return end
@@ -477,11 +467,6 @@ function ShowCharacter(key, part)
     return
   end
   if part ~= "bags" and me and ns.bankOpen then return end
-  if InCombatLockdown() then
-    asked = { key, part }
-    ns.AfterCombat("alts", ShowAsked)
-    return
-  end
   if part == "bags" then
     altBag = altBag or MakeAltBag()
     HideSnapshots(altBag)
@@ -511,7 +496,7 @@ function Alts.PreviewBank(on)
   end
   if Alts.BankShown() then return true end
   local c = Snap.Get(Snap.Me())
-  if ns.bankOpen or InCombatLockdown() or not (c and c.bankAt and next(c.bank or {})) then return false end
+  if ns.bankOpen or not (c and c.bankAt and next(c.bank or {})) then return false end
   ShowCharacter(Snap.Me(), "bank")
   preview = Alts.BankShown() ~= nil
   return preview

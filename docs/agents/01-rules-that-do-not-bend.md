@@ -13,9 +13,10 @@
    `.toc`, rule 1, the list of bag add-ons this one gives way to (`ns.CONFLICTS`), the README's install
    step and the stand's fake of it name it.
 3. **Item cells are the game's secure buttons** (`ContainerFrameItemButtonTemplate`), so a click does
-   what the game does, also in combat. They are created before a fight and are moved, bound to another
-   slot, shown or hidden **only out of combat**; in combat a window only repaints what its buttons
-   already show and catches up at `PLAYER_REGEN_ENABLED` (`ns.AfterCombat`). A global function of the
+   what the game does, also in combat. They are **created only out of combat** (a button made in a
+   fight taints the use of an item) and kept warm in a pool; made ones are moved, bound to another slot,
+   shown or hidden at any time, in a fight too. Only a layout that needs more buttons than the pool has
+   waits for `PLAYER_REGEN_ENABLED` (`ns.AfterCombat`). A global function of the
    game is never replaced: it is hooked with `hooksecurefunc`, and the game's own windows are parked
    under a hidden parent instead of being hidden.
 4. **Every text the player sees is a key in both `Locales\enUS.lua` and `Locales\ruRU.lua`.** No text in

@@ -6,9 +6,10 @@
 --   WindowInput.lua  tooltips, clicks, drops, order by dragging, the menu of an item
 -- The items are on the game's own item buttons (ItemButton.lua).
 --
--- Combat: the item buttons are created before combat (WarmPool) and are moved, bound to another slot,
--- shown or hidden only out of combat; in combat the window only repaints what the buttons already
--- show and catches up at PLAYER_REGEN_ENABLED.
+-- Combat: the item buttons of the live windows are created before combat (WarmPool): a button the game's
+-- template makes in a fight cannot use an item. Made ones are moved, bound to another slot, shown and
+-- hidden in a fight too, as every bag add-on does. Only a layout that needs more buttons than there are
+-- waits for PLAYER_REGEN_ENABLED.
 local _, ns = ...
 local L, G, S, St, Scan, T = ns.Layout, ns.Groups, ns.Store, ns.Style, ns.Scan, ns.L
 local W = {}
@@ -69,18 +70,49 @@ function W.New(opts)
   end)
   self:PlaceButtons()
 
-  -- «Pinned»: label and the strip (the strip is a drop target for pinning).
+  -- «Pinned»: label and the strip (the strip is a drop target for pinning; a click on its name folds it).
   local pins = CreateFrame("Button", nil, f)
   self.pinsFrame = pins
   pins:SetSize(100, 36)
   pins:RegisterForClicks("LeftButtonUp")
   pins:SetScript("OnReceiveDrag", function() self:DropOnPins() end)
-  pins:SetScript("OnClick", function() self:DropOnPins() end)
+  -- folded, the whole row unfolds it, as its name does
+  pins:SetScript("OnClick", function()
+    if self.lay and self.lay.pinsFolded then self:PinsClick() else self:DropOnPins() end
+  end)
   self:Draggable(pins)
   local pinLabel = St.Text(pins, St.FONT_SMALL, St.LABEL_SMALL)
   self.pinLabel = pinLabel
   pinLabel:SetPoint("TOPLEFT", pins, "TOPLEFT", -L.PIN_LABEL_W, -12)
-  pinLabel:SetText(T.PINNED)
+  -- the name stays in the margin left of the strip
+  pinLabel:SetWidth(L.PIN_LABEL_W - 4)
+  pinLabel:SetJustifyH("LEFT")
+  pinLabel:SetWordWrap(false)
+  -- «Sections»: the name is a button, as a group's label is; while the strip is folded the row holds the
+  -- number of its items and the arrow
+  local pinFold = CreateFrame("Button", nil, f)
+  self.pinFold = pinFold
+  pinFold:SetPoint("TOPLEFT", pinLabel, "TOPLEFT", -2, 2)
+  pinFold:SetPoint("BOTTOMRIGHT", pinLabel, "BOTTOMRIGHT", 2, -2)
+  local pinCount = St.Text(pins, St.FONT_SMALL, St.LABEL_SMALL)
+  self.pinCount = pinCount
+  pinCount:SetPoint("TOPLEFT", pins, "TOPLEFT", 0, -12)
+  pinFold:RegisterForClicks("LeftButtonUp")
+  pinFold:SetScript("OnReceiveDrag", function() self:DropOnPins() end)
+  pinFold:SetScript("OnClick", function() self:PinsClick() end)
+  self:Draggable(pinFold)
+  local pinArrow = pins:CreateTexture(nil, "ARTWORK")
+  self.pinArrow = pinArrow
+  pinArrow:SetTexture(St.ARROW)
+  pinArrow:SetSize(10, 10)
+  pinArrow:SetPoint("LEFT", pinCount, "RIGHT", 3, 0)
+  local arrow = self:Ink(ARROW)
+  pinArrow:SetVertexColor(arrow[1], arrow[2], arrow[3])
+  -- «Shelves», the strip under the groups: the shelf line between them (W:Draw places it)
+  local pinLine = f:CreateTexture(nil, "ARTWORK")
+  self.pinLine = pinLine
+  local line = self:Ink(St.LINE)
+  pinLine:SetColorTexture(line[1], line[2], line[3], 0.55)
   -- «Shelves»: the strip is a shelf too, its name is an icon in the rail (W:Draw) that says it without the key
   local pinIcon = CreateFrame("Button", nil, pins)
   self.pinIcon = pinIcon
@@ -101,13 +133,19 @@ function W.New(opts)
   pinIcon.letters:SetPoint("CENTER")
   pinIcon:RegisterForClicks("LeftButtonUp")
   pinIcon:SetScript("OnReceiveDrag", function() self:DropOnPins() end)
-  pinIcon:SetScript("OnClick", function() self:DropOnPins() end)
-  pinIcon:SetScript("OnEnter", function(icon)
-    GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
-    GameTooltip:SetText(T.PINNED, 1, 0.82, 0)
+  pinIcon:SetScript("OnClick", function() self:PinsClick() end)
+  local function PinsTip(owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local lay = self.lay
+    local name = G.GroupName(G.PINNED)
+    GameTooltip:SetText(lay and lay.pinsFolded and (name .. " (" .. lay.pinsHeld .. ")") or name, 1, 0.82, 0)
     GameTooltip:Show()
-  end)
-  pinIcon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  local function NoTip() GameTooltip:Hide() end
+  pinIcon:SetScript("OnEnter", PinsTip)
+  pinIcon:SetScript("OnLeave", NoTip)
+  pinFold:SetScript("OnEnter", PinsTip)
+  pinFold:SetScript("OnLeave", NoTip)
   self:Draggable(pinIcon)
 
   -- The groups scroll inside the window when they do not fit the screen.
@@ -136,7 +174,6 @@ function W.New(opts)
   catcher:Hide()
   scroll:EnableMouseWheel(true)
   scroll:SetScript("OnMouseWheel", function(sf, delta)
-    if InCombatLockdown() then return end
     local max = math.max(0, content:GetHeight() - sf:GetHeight())
     sf:SetVerticalScroll(math.min(max, math.max(0, sf:GetVerticalScroll() - delta * 43)))
     self:PlaceThumb()
@@ -194,9 +231,8 @@ end
 -- The cell of a snapshot (another character's bags, the bank away from the banker): the game's item
 -- button with its own handlers taken off (ns.DisplayItemButton) - no slot of the player's is behind it.
 -- It says what the item is (the tooltip of its link) and a Shift-click puts the link into the chat;
--- nothing else. Made out of combat only, as the cells of the live windows.
+-- nothing else. It uses no item, so it may be made in a fight too.
 local function NewSnapshotHolder(self)
-  if InCombatLockdown() then return nil end
   local holder = CreateFrame("Frame", nil, self.content)
   holder:SetSize(BUTTON, BUTTON)
   local btn = ns.DisplayItemButton(holder)
@@ -468,10 +504,12 @@ function W:Opt(key) return ns.Opt(key, self.key) end
 function W:Ink(c) return self.snapshot and St.Grey(c) or c end
 function W:Pins() return S.Pins(ns.cdb, self.key) end
 function W:PinsOn() return not self.snapshot and self:Opt("pins") end
--- The bank hides its «Pinned» strip while none of its items is pinned, unless an item is on the cursor
--- (the strip is where it would be dropped to pin it). L.Build drops the strip, W:CursorChanged brings it back.
+-- An empty «Pinned» strip is not drawn where the player hides it empty (G.IsAlways), nor in the bank,
+-- unless an item is on the cursor (the strip is where it would be dropped to pin it). L.Build drops the
+-- strip, W:CursorChanged brings it back.
+function W:PinsMayHide() return self.key == "bank" or not G.IsAlways(G.PINNED) end
 function W:HidesEmptyPins()
-  return self.key == "bank" and not (CursorHasItem and CursorHasItem())
+  return self:PinsMayHide() and not (CursorHasItem and CursorHasItem())
 end
 function W:IsPinned(itemID) return self:PinsOn() and S.IndexOf(self:Pins(), itemID) ~= nil end
 function W:Collapsed() return ns.Collapsed(self.key) end
@@ -509,6 +547,8 @@ function W:Scan()
     st.baseGroup = G.BaseGroup(it)
     st.homeGroup = G.GroupOf(nil, it, st.baseGroup)
     st.group = G.GroupOf(rules, it, st.baseGroup)
+    -- a window without the strip: the group the item would have if «Pinned» took nothing
+    st.offPin = st.group == G.PINNED and G.GroupOf(rules, it, G.BaseGroup(it, true), true) or nil
     self.byKey[st.key] = st
   end
   self.stacks, self.empties, self.freeSlots, self.pending = stacks, empties, freeSlots, pending
@@ -587,6 +627,8 @@ function W:Context()
   return {
     pins = self:PinsOn() and self:Pins() or {},
     pinsOn = self:PinsOn(),
+    pinsAt = self:Opt("pinsAt"),
+    pinsFolded = self:Folded()[G.PINNED] == true,
     hideEmptyPins = self:HidesEmptyPins(),
     collapsed = self:Collapsed(),
     folded = self:Folded(),
@@ -595,7 +637,7 @@ function W:Context()
     emptyCorner = ns.Opt("emptyCorner"),
     emptyInline = ns.Opt("emptyInline"),
     emptyName = T.EMPTY,
-    pinsMayHide = self.key == "bank",
+    pinsMayHide = self:PinsMayHide(),
     measure = function(t) return self:Measure(t) end,
     view = ns.Opt("view"),
     shelfCollapsed = ns.Opt("shelfCollapsed"),
@@ -610,7 +652,6 @@ function W:Context()
     shelfGap = ns.Opt("shelfGap"),
     nameH = ns.Opt("nameH"),
     tagH = ns.Opt("tagH"),
-    hideVendor = ns.Opt("hideVendor"),
     onlyHeld = self.snapshot,
     cell = ns.Opt("cell"),
     cols = self:Opt("cols"),
@@ -658,7 +699,7 @@ end
 
 -- The window's scale, and its place (kept in screen units, so it depends on the scale).
 function W:ApplyScale()
-  if not InCombatLockdown() then self.frame:SetScale(self:Opt("scale")) end
+  self.frame:SetScale(self:Opt("scale"))
   self:RestorePosition()
 end
 
@@ -667,12 +708,13 @@ end
 -- How long each part took is kept in self.perf (ms; /shelf perf shows the last one).
 local Clock = debugprofilestop or function() return 0 end
 function W:Relayout()
-  if not InCombatLockdown() then self.rep = {} end
+  self.rep = {}
   local t0 = Clock()
   self:Scan()
   local t1 = Clock()
-  if InCombatLockdown() or not self:WarmPool(#self.units) then
-    -- A layout needs the buttons moved: after combat. Until then the old one (if any) is repainted.
+  if not self:WarmPool(#self.units) then
+    -- More cells than buttons, and none can be made in a fight: after combat. Until then the old layout
+    -- (if any) is repainted.
     if self.lay then self:Paint() end
     self.relayoutLater = self.relayoutLater or function() if self:IsShown() then self:Relayout() end end
     ns.AfterCombat("layout", self.relayoutLater)
@@ -693,24 +735,18 @@ function W:LockChanged()
   self:Paint()
 end
 
--- Something in the bags changed: the frozen layout takes it in (or, in combat, only repaints).
+-- Something in the bags changed: the frozen layout takes it in.
 function W:Update(scanned)
   if not self:IsShown() then return end
   if not scanned then self:Scan() end
   if not self.lay then return self:Relayout() end
-  if InCombatLockdown() then
-    self:Paint()
-    self.updateLater = self.updateLater or function() self:Update() end
-    ns.AfterCombat("update", self.updateLater)
-    return
-  end
   local unplaced = L.Reconcile(self.lay, self.units, self:Context())
   -- An item with no place left in its group would not be seen at all, a group that got its first item has no
   -- swap cell: the window lays out again.
   if #unplaced > 0 or self:SwapMissing() then return self:Relayout() end
   -- «Empty» is not part of the frozen grid: it follows the free slots
   L.PlaceEmpties(self.lay, self.empties, ns.Opt("emptyEach"))
-  if not self:WarmPool(#self.units) then return end
+  if not self:WarmPool(#self.units) then return self:Relayout() end
   self:Draw()
 end
 

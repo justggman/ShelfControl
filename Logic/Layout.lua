@@ -21,6 +21,7 @@ L.LABEL_H = 18        -- small group label above its cells (the «normal» densi
 L.HEADER_H = 20       -- section header of the «full» style
 L.LABEL_PAD = 2       -- a label ends this far before the edge of its group
 L.PIN_LABEL_W = 78    -- «Pinned» label left of the strip
+L.PIN_ARROW_W = 13    -- the arrow after the number of a folded «Pinned», with its gap
 L.FOLD_W = 14         -- the arrow after the label of a folded group
 L.SLIM_H = 22         -- «Shelves»: a collapsed shelf that keeps its place as a slim bar
 
@@ -112,7 +113,11 @@ local function Count(u) return u.total or u.count or 0 end
 -- units: what is in the bags (see above):
 --   { key, bag, slot, itemID, count, total, name, ilvl, group, order, ... } (group already includes the rules)
 -- ctx:
---   pins          ordered itemIDs of «Pinned» (empty when the strip is off); pinsOn: the strip is shown
+--   pins          ordered itemIDs of «Pinned» (empty when the strip is off); pinsOn: the strip is shown.
+--                 A unit whose group is «Pinned» (G.PINNED: its words, conditions or types) stands in the strip
+--                 after them; without the strip it goes to u.offPin, its group as if «Pinned» took nothing
+--   pinsFolded    the strip is folded to its name: one row with no cells (its items are not drawn)
+--   pinsAt        "top" (default): the strip above the groups; "bottom": under them, over the footer
 --   collapsed     { [section] = true }
 --   folded        { [group] = true } groups shown as their label only («Sections»)
 --   empties       { { kind, free, special, btype, name } } free slots, one record per bag type
@@ -131,7 +136,6 @@ local function Count(u) return u.total or u.count or 0 end
 --   swap          true: every group that holds an item gets a swap cell after its reserve: a click on it moves the
 --                 group to the other window (the bank is open). A group whose items fill their rows gets a row
 --                 for it, so every group can be moved.
---   hideVendor    true: «For the vendor» is drawn only with items in it
 --   onlyHeld      true: every group is drawn only with items in it (a snapshot: nothing can be put into one)
 --   view          "shelves": no header rows. A section is a shelf: rows of cells with its icon in the rail at
 --                 their left; its groups stand in those rows one after another, a gap between two of them.
@@ -158,42 +162,69 @@ function L.Build(units, ctx)
   local lay = { g = g, q = q, pins = {}, sections = {}, blocks = {}, cells = {}, seps = {}, empties = {}, unplaced = {},
                 shelves = shelves, stays = shelves and q.collapse ~= "bottom", slim = shelves and q.collapse == "slim", swap = swap,
                 roomable = shelves and q.altTags == "room" and q.names ~= "always", room = false,
-                pinsOn = ctx.pinsOn ~= false and ctx.pins ~= nil }
+                pinsOn = ctx.pinsOn ~= false and ctx.pins ~= nil, pinsAt = ctx.pinsAt == "bottom" and "bottom" or "top" }
 
-  -- «Pinned»: the player's order, stacks of one item by slot order.
-  local pinned = {}
+  -- «Pinned»: the player's order, stacks of one item by slot order; then what its rules take, in the
+  -- order of a group.
+  local pinned, ruled = {}, {}
   for _, u in ipairs(units) do
     if pinIndex[u.itemID] then
       pinned[u.itemID] = pinned[u.itemID] or {}
       table.insert(pinned[u.itemID], u)
+    elseif u.group == G.PINNED and lay.pinsOn then
+      table.insert(ruled, { stack = u, name = u.name, ilvl = u.ilvl, itemID = u.itemID, count = Count(u), order = u.order })
     end
   end
+  local held = {}
   for _, id in ipairs(ctx.pins or {}) do
     local list = pinned[id]
     if list then
       table.sort(list, function(a, b) return (a.order or 0) < (b.order or 0) end)
-      for _, u in ipairs(list) do
-        table.insert(lay.pins, { kind = "slot", key = u.key, itemID = u.itemID, stack = u, state = "item", pinned = true })
-      end
+      for _, u in ipairs(list) do held[#held + 1] = u end
     end
   end
-  table.insert(lay.pins, { kind = "addpin" })
+  table.sort(ruled, G.Less)
+  for _, e in ipairs(ruled) do held[#held + 1] = e.stack end
+  lay.pinsHeld = #held
+  -- folded: the strip is its name alone (W:Draw puts the number of its items next to it)
+  lay.pinsFolded = ctx.pinsFolded == true
+  if not lay.pinsFolded then
+    for _, u in ipairs(held) do
+      table.insert(lay.pins, { kind = "slot", key = u.key, itemID = u.itemID, stack = u, state = "item", pinned = true })
+    end
+    table.insert(lay.pins, { kind = "addpin" })
+  end
   L.PlacePins(lay)
-  -- the bank: a strip with nothing pinned in it is not drawn (W:HidesEmptyPins)
-  if ctx.hideEmptyPins and #lay.pins == 1 then lay.pinsOn = false end
+  -- a strip with nothing in it is not drawn where the player chose so, nor in the bank (W:HidesEmptyPins)
+  if ctx.hideEmptyPins and #held == 0 then lay.pinsOn = false end
 
   -- Small groups: everything that is not pinned.
-  local by = {}
+  -- «Sets» holds a heap of its own for each equipment set (u.set: the set's name), sorted by name, then
+  -- one for the items of sets the game gave no name of.
+  local by, setHeaps = {}, {}
   local function Add(group, entry)
     by[group] = by[group] or {}
     table.insert(by[group], entry)
   end
   for _, u in ipairs(units) do
-    if not pinIndex[u.itemID] then
-      Add(u.group or G.MISC, { stack = u, name = u.name, ilvl = u.ilvl, itemID = u.itemID, count = Count(u), order = u.order })
+    local group = u.group or G.MISC
+    if group == G.PINNED and not lay.pinsOn then group = u.offPin or G.MISC end
+    if not pinIndex[u.itemID] and group ~= G.PINNED then
+      local entry = { stack = u, name = u.name, ilvl = u.ilvl, itemID = u.itemID, count = Count(u), order = u.order }
+      if group == G.SETS and type(u.set) == "string" then
+        if not setHeaps[u.set] then
+          setHeaps[u.set] = {}
+          table.insert(setHeaps, u.set)
+        end
+        table.insert(setHeaps[u.set], entry)
+      else
+        Add(group, entry)
+      end
     end
   end
   for _, list in pairs(by) do table.sort(list, G.Less) end
+  for _, name in ipairs(setHeaps) do table.sort(setHeaps[name], G.Less) end
+  table.sort(setHeaps)
 
   local groupOrder = G.Order(ctx.groupOrder, G.AllGroups())
   local sectionOrder = G.Order(ctx.sectionOrder, G.AllSections())
@@ -204,18 +235,22 @@ function L.Build(units, ctx)
   end
 
   for _, sid in ipairs(sectionOrder) do
-    local groups, total = {}, 0
+    local groups, heaps, total = {}, {}, 0
     for _, gid in ipairs(groupOrder) do
       if G.SectionOf(gid) == sid then
         if G.IsOn(gid) then total = total + 1 end
-        local always = not ctx.onlyHeld and G.IsAlways(gid) and not (ctx.hideVendor and gid == G.VENDOR)
-        if by[gid] or always then table.insert(groups, gid) end
+        local always = not ctx.onlyHeld and G.IsAlways(gid)
+        if gid == G.SETS then
+          for _, name in ipairs(setHeaps) do table.insert(heaps, { gid = gid, part = name, entries = setHeaps[name] }) end
+        end
+        if by[gid] or always then table.insert(heaps, { gid = gid, entries = by[gid] or {} }) end
+        if heaps[#heaps] and heaps[#heaps].gid == gid then table.insert(groups, gid) end
       end
     end
     if #groups > 0 then
       -- a section that can hold one group only: its header names it, the group needs no label
       local single = total <= 1
-      local labelled = shelves and (q.names == "always" or (q.names == "need" and #groups > 1))
+      local labelled = shelves and (q.names == "always" or (q.names == "need" and #heaps > 1))
       -- room: while the key is held the rows of an unlabelled shelf open, so each tag stands above its cells
       local roomGap = (lay.roomable and not labelled) and math.max(rowGap, q.tagH + 2) or rowGap
       -- The body is laid out from its own top, also when the section is collapsed: L.Reflow puts it into
@@ -224,10 +259,11 @@ function L.Build(units, ctx)
                     roomD = roomGap - rowGap, bodyY = 0 }
       local rowX, ry, row, rowH, prev = nil, 0, 0, 0, nil
       local ownRows = ctx.sectionRows ~= nil and ctx.sectionRows[sid] == true
-      for _, gid in ipairs(groups) do
-        local entries = by[gid] or {}
+      for _, heap in ipairs(heaps) do
+        local gid, part, entries = heap.gid, heap.part, heap.entries
         local label
-        if shelves then label = labelled and G.GroupName(gid) or nil
+        if shelves then label = labelled and (part or G.GroupName(gid)) or nil
+        elseif part then label = part
         elseif not single or G.IsCustom(gid) then label = G.GroupName(gid) end
         -- a folded group is its label alone; its cells exist (new items still find their places) but are not drawn
         local folded = not shelves and label ~= nil and ctx.folded ~= nil and ctx.folded[gid] == true
@@ -251,7 +287,7 @@ function L.Build(units, ctx)
         local labelH = label and q.labelH or 0
         local rows = folded and 1 or math.ceil(n / k)
         local bh = folded and labelH or (labelH + rows * g.step - L.GAP)
-        local blk = { group = gid, section = sec, label = label, folded = folded, x = rowX, ry = ry, row = row,
+        local blk = { group = gid, part = part, section = sec, label = label, folded = folded, x = rowX, ry = ry, row = row,
                       w = bw, h0 = bh, h = bh, cols = k, rows = rows, labelH = labelH, rects = {} }
         for i = 0, rows - 1 do
           blk.rects[#blk.rects + 1] = { x = rowX, ry = ry + labelH + i * g.step, row = row + i, h = g.cell,
@@ -302,18 +338,26 @@ function L.Build(units, ctx)
   lay.emptyCorner, lay.emptyInline, lay.pinsMayHide = ctx.emptyCorner or "TOPRIGHT", ctx.emptyInline ~= false, ctx.pinsMayHide
   -- the label of «Empty» when it joins a row of labelled groups
   lay.emptyLabelW = math.ceil(ctx.measure and ctx.measure(ctx.emptyName or "Empty") or 0) + L.LABEL_PAD
+  -- folded «Pinned»: what its row says before the free slots (W:Draw); «Sections» has its name on the label
+  -- already, «Shelves» says it here, like a collapsed shelf
+  if lay.pinsFolded then
+    local count = "(" .. lay.pinsHeld .. ")"
+    lay.pinsFoldText = shelves and (G.GroupName(G.PINNED) .. " " .. count) or count
+    lay.pinsFoldW = math.ceil(ctx.measure and ctx.measure(lay.pinsFoldText) or 0) + L.PIN_ARROW_W
+  end
   L.Reflow(lay, ctx.collapsed)
   return lay
 end
 
--- Positions of the «Pinned» cells (left to right, wrapping), and the strip height.
+-- Positions of the «Pinned» cells (left to right, wrapping), and the strip height. A folded strip is one
+-- row with nothing in it.
 function L.PlacePins(lay)
   local g = lay.g
   for i, c in ipairs(lay.pins) do
     c.x = ((i - 1) % g.pinCols) * g.step
     c.y = math.floor((i - 1) / g.pinCols) * g.step
   end
-  lay.pinRows = math.ceil(#lay.pins / g.pinCols)
+  lay.pinRows = math.max(1, math.ceil(#lay.pins / g.pinCols))
   lay.pinsHeight = lay.pinRows * g.step - L.GAP
 end
 
@@ -419,7 +463,7 @@ end
 -- «Shelves»: the icons of the collapsed sections stand in the bottom row from the left edge, unless they keep
 -- their places (lay.stays). «Sections»: a row of its own has «Empty» at its left, as «Pinned» has
 -- (lay.emptyName); the block in a row of labelled groups has its label above it (lay.emptyLabel).
--- lay.emptyAt says where it went: "pins" (its x, y are the strip's: lay.emptyIn), "line", "icons", "top",
+-- lay.emptyAt says where it went: "pins" (its x, y are the strip's, top or bottom: lay.emptyIn), "line", "icons", "top",
 -- "bottom", "each".
 local function Stack(lay)
   local g, q = lay.g, lay.q
@@ -440,17 +484,27 @@ local function Stack(lay)
     end
   end
 
-  -- where the block goes
+  -- where the block goes: the row of «Pinned» when the strip is on the block's side (top or bottom)
+  local pinsTop = lay.pinsOn and lay.pinsAt ~= "bottom"
+  -- the gap between the strip and the groups, outside the scroll (W:Resize). At the top of «Shelves» it is
+  -- lay.top, inside; at the bottom it has the shelf line in its middle (lay.pinLine)
+  lay.pinGap = (shelves and not pinsTop) and q.shelfGap or q.pinAfter
+  lay.pinLine = shelves and lay.pinsOn and not pinsTop
   local at
   if each then
     at = { at = "each" }
   elseif n > 0 then
-    if inline and top then
-      if lay.pinsOn and not (lay.pinsMayHide and #lay.pins == 1) then
-        local m = #lay.pins - (lay.pinRows - 1) * g.pinCols
-        local col = FitCol(g, m * g.step - L.GAP, 0, g.pinCols, n, right)
-        if col then at = { at = "pins", col = col } end
-      end
+    -- folded, the row of «Pinned» keeps the block: its first column holds the number of its items and the
+    -- arrow (W:Draw), the way the «+» does when it is open
+    local strip = lay.pinsOn and not (lay.pinsMayHide and lay.pinsHeld == 0)
+    if inline and strip and top == pinsTop then
+      local m = lay.pinsFolded and math.max(1, math.ceil((lay.pinsFoldW + L.GAP) / g.step - 1e-6))
+        or #lay.pins - (lay.pinRows - 1) * g.pinCols
+      local col = FitCol(g, m * g.step - L.GAP, 0, g.pinCols, n, right)
+      if col then at = { at = "pins", col = col } end
+    end
+    if at or top then
+      -- the row of «Pinned», or a row of its own at the top
     elseif inline then
       if icons > 0 then
         local m = icons - (math.ceil(icons / T) - 1) * T
@@ -484,8 +538,8 @@ local function Stack(lay)
   local y, ownY, iconsY = 0, nil, nil
   if shelves then
     -- under «Pinned» the gap with its line is the top of the body, so a tag may rise into it
-    lay.top = lay.pinsOn and q.shelfGap or 0
-    if lay.pinsOn then lay.lines[1] = (lay.top - 1) / 2 end
+    lay.top = pinsTop and q.shelfGap or 0
+    if pinsTop then lay.lines[1] = (lay.top - 1) / 2 end
     y = lay.top
     -- a shelf ends: the next thing starts after the gap, and the line in its middle is drawn once something
     -- comes under it
@@ -508,7 +562,7 @@ local function Stack(lay)
       local drawn = Drawn(sec)
       -- how far a tag may rise above the shelf without crossing the line (or «Pinned») above it
       local half = math.floor((q.shelfGap - 1) / 2)
-      sec.cap = (first and not (lay.pinsOn or own)) and 0 or half
+      sec.cap = (first and not (pinsTop or own)) and 0 or half
       sec.extra = (lay.room and drawn and not sec.collapsed and not sec.labelled) and math.max(0, q.tagH + 1 - sec.cap) or 0
       if drawn then first = false; Under() end
       y = y + sec.extra

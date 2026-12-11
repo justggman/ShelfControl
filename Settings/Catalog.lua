@@ -6,7 +6,7 @@
 --   name (the key of its name), unit, choices = { { value, name, picture } }, step / picH (the pitch of the
 --   cells of its pictures and their height, when not 8 and 50),
 --   win ("bank": the bank's own value), part / sub (what it changes on the bag: Settings\Highlight.lua),
---   now (true: takes effect in a fight too), journal (false: not the profile's, «Изменено» does not list it),
+--   journal (false: not the profile's, «Изменено» does not list it),
 --   shown() (false: the page has no such row now), idle() -> the key of why it does nothing now,
 --   forced() -> the value in effect whatever is chosen, the key of why,
 --   tip = { keys }: what the pointer on the row tells besides the name }
@@ -219,7 +219,7 @@ Add({ key = "mergeSingles", tab = "cells", kind = "checks", name = "SET_SINGLES"
       tip = { "SET_SINGLES_TIP" },
       choices = Choices("SET_SINGLES_", { "chests", "recipes", "bags", "shards", "other" }),   -- S.SINGLE_KINDS
       idle = function() return not ns.Opt("merge") and "SET_WHY_MERGE_OFF" or nil end })
-Add({ key = "newItems", tab = "cells", kind = "check", name = "OPT_NEW", part = "cells", now = true })
+Add({ key = "newItems", tab = "cells", kind = "check", name = "OPT_NEW", part = "cells" })
 
 -- Two saved keys, one choice: the corner of the block of free slots, or every free slot a cell of its own.
 local EACH = "EACH"
@@ -245,11 +245,11 @@ Add({ key = "emptyInline", tab = "cells", kind = "check", name = "SET_FREE_INLIN
 Add({ key = "reserve", tab = "cells", kind = "check", name = "SET_RESERVE", part = "cells" })
 Add({ key = "swapCell", tab = "cells", kind = "check", name = "SET_SWAP_CELL", part = "cells", note = "SET_NOTE_BANK_OPEN" })
 
-Add({ key = "bagTint", tab = "cells", kind = "check", name = "SET_BAG_TINT", part = "special", now = true })
+Add({ key = "bagTint", tab = "cells", kind = "check", name = "SET_BAG_TINT", part = "special" })
 -- the colour of each type of special bag: { r, g, b }
 for _, btype in ipairs(ns.Style and ns.Style.BAG_TYPES or {}) do
   Add({ id = "bagColor." .. btype, key = "bagColors", tab = "cells", kind = "color", name = "SET_BAG_" .. btype:upper(),
-        part = "special", sub = btype, now = true,
+        part = "special", sub = btype,
         default = function() return ns.Style.BAG_COLORS[btype] end,
         get = function() return { ns.Style.BagColor(btype) } end,
         set = function(c) ns.SetBagColor(btype, c[1], c[2], c[3]) end,
@@ -267,9 +267,9 @@ local ANCHORS = {
 Catalog.ANCHORS = ANCHORS
 
 Add({ key = "scale", tab = "window", kind = "slider", name = "OPT_SCALE", unit = "%", percent = true, part = "window" })
-Add({ key = "bgOpacity", tab = "window", kind = "slider", name = "SET_BG", unit = "%", part = "window", now = true })
+Add({ key = "bgOpacity", tab = "window", kind = "slider", name = "SET_BG", unit = "%", part = "window" })
 -- the lock is the account's, like the window's place
-Add({ id = "lock", tab = "window", kind = "check", name = "SET_LOCK", part = "window", now = true, journal = false,
+Add({ id = "lock", tab = "window", kind = "check", name = "SET_LOCK", part = "window", journal = false,
       default = function() return false end,
       get = function() return ns.IsLocked("bag") end,
       set = function(on)
@@ -278,10 +278,15 @@ Add({ id = "lock", tab = "window", kind = "check", name = "SET_LOCK", part = "wi
       end })
 Add({ key = "anchor", tab = "window", kind = "tiles", name = "SET_ANCHOR", part = "window", choices = ANCHORS })
 for _, key in ipairs(ns.OPEN_WITH) do
-  Add({ key = key, tab = "window", kind = "check", name = "OPT_OPEN_" .. key:sub(5):upper(), now = true })
+  Add({ key = key, tab = "window", kind = "check", name = "OPT_OPEN_" .. key:sub(5):upper() })
 end
-Add({ key = "pins", tab = "window", kind = "check", name = "SET_PINS", part = "pins" })
-Add({ key = "footerMoney", tab = "window", kind = "check", name = "OPT_FOOTER_MONEY", part = "money", now = true })
+Add({ key = "footerMoney", tab = "window", kind = "check", name = "OPT_FOOTER_MONEY", part = "money" })
+
+---------------------------------------------------------------- «Группы»: the page of «Pinned»
+-- group: the group whose page holds the row (Pages\PinnedPage.lua).
+Add({ key = "pins", tab = "groups", group = ns.Groups.PINNED, kind = "check", name = "SET_PINS", part = "pins" })
+Add({ key = "pinsAt", tab = "groups", group = ns.Groups.PINNED, kind = "drop", name = "SET_PINS_AT", part = "pins",
+      choices = Choices("SET_PINS_AT_", { "top", "bottom" }), shown = function() return ns.Opt("pins") end })
 
 ---------------------------------------------------------------- «Банк»
 -- The bank has the bag's window until the player gives it its own («Своё»). Its own values start as the
@@ -311,7 +316,7 @@ end
 OfBank("cols", { kind = "slider", name = "OPT_COLS", part = "window" })
 OfBank("scale", { kind = "slider", name = "OPT_SCALE", unit = "%", percent = true, part = "window" })
 OfBank("pins", { kind = "check", name = "SET_PINS", part = "pins" })
-Add({ id = "bank.lock", tab = "bank", kind = "check", name = "SET_LOCK", part = "window", win = "bank", now = true,
+Add({ id = "bank.lock", tab = "bank", kind = "check", name = "SET_LOCK", part = "window", win = "bank",
       journal = false, idle = BankSleeps,
       default = function() return false end,
       get = function() return ns.IsLocked("bank") end,
@@ -333,7 +338,7 @@ end
 
 ---------------------------------------------------------------- «Общее»
 -- The key held for what a click does on top of the usual (ns.ModDown).
-Add({ key = "modKey", tab = "general", kind = "drop", name = "SET_MOD_CLICK", now = true,
+Add({ key = "modKey", tab = "general", kind = "drop", name = "SET_MOD_CLICK",
       tip = { "SET_MOD_TIP_MENU", "SET_MOD_TIP_GROUP", "SET_MOD_TIP_ROWS" },
       choices = { { value = "ALT", text = "Alt" }, { value = "CTRL", text = "Ctrl" } } })
 
@@ -347,7 +352,7 @@ local LANGUAGES = { { value = "auto", text = function() return T.SET_LANGUAGE_AU
 for _, code in ipairs(ns.LANGUAGES) do
   LANGUAGES[#LANGUAGES + 1] = { value = code, text = ns.LANGUAGE_NAMES[code] }
 end
-Add({ key = "language", tab = "general", kind = "drop", name = "OPT_LANGUAGE", journal = false, now = true,
+Add({ key = "language", tab = "general", kind = "drop", name = "OPT_LANGUAGE", journal = false,
       choices = LANGUAGES })
 
 -- The language the saved choice asks for; it differs from ns.language until the interface is loaded again.

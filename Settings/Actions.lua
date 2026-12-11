@@ -43,7 +43,6 @@ function ns.OnSettingChanged(key)
     for _, w in ipairs(ns.AllWindows()) do w:Reanchor() end
   end
   ApplyToWindows()
-  if InCombatLockdown() then ns.AfterCombat("settings", ApplyToWindows) end
 end
 
 ---------------------------------------------------------------- groups: visibility and order
@@ -124,7 +123,7 @@ end
 -- Moves id to the place of «to» in the saved order (after it when moving down, before it when moving
 -- up): a section header or a group label dragged onto another one in a window.
 function ns.MoveInOrder(kind, id, to)
-  if InCombatLockdown() or id == to then return false end
+  if id == to then return false end
   local key = kind == "section" and "sectionOrder" or "groupOrder"
   local order = G.Order(ns.db.settings[key], kind == "section" and G.AllSections() or G.AllGroups())
   local from, at
@@ -184,7 +183,9 @@ function ns.CheckGroupName(name, except)
   name = CleanName(name)
   if name == "" then return nil, T.OPT_NAME_EMPTY end
   local low = ns.Lower(name)
-  for _, id in ipairs(G.AllGroups()) do
+  local ids = G.AllGroups()
+  ids[#ids + 1] = G.PINNED
+  for _, id in ipairs(ids) do
     if id ~= except and ns.Lower(G.GroupName(id)) == low then return nil, T.OPT_NAME_TAKEN end
   end
   return name
@@ -375,7 +376,7 @@ function ns.SetGroupWords(id, text)
   local c = FindCustom(id)
   if c then
     c.words = words
-  elseif G.SECTION_OF[id] then
+  elseif G.SECTION_OF[id] or id == G.PINNED then
     local s = ns.db.settings
     local filters = type(s.groupFilters) == "table" and s.groupFilters or {}
     filters[id] = words and { words = words } or nil
@@ -569,7 +570,7 @@ end
 function ns.SetCollapsed(win, section, collapsed)
   ns.Collapsed(win)[section] = collapsed and true or nil
   for _, w in ipairs(ns.AllWindows()) do
-    if w:IsShown() and not InCombatLockdown() then w:Reflow() end
+    if w:IsShown() then w:Reflow() end
   end
 end
 

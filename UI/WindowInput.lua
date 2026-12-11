@@ -78,6 +78,11 @@ function W:CellTooltip(c)
   if GameTooltip:IsOwned(c) then GameTooltip:Hide() end
   if not d then return end
   if self:MovesGroup(d) then return GroupTooltip(self, c, d.group) end
+  if d.kind == "addpin" and self:Unpinning() then
+    GameTooltip:SetOwner(c, "ANCHOR_RIGHT")
+    GameTooltip:SetText(T.PIN_UNPIN, 1, 0.82, 0)
+    return GameTooltip:Show()
+  end
   if d.kind == "empty" and ns.ModDown() then
     local free = d.free
     for _, e in ipairs(self.empties or {}) do if e.kind == d.emptyKind then free = e.free end end
@@ -120,8 +125,8 @@ end
 -- What is under the pointer (UI\Window.lua keeps it in self.over), told again when the key goes down or up.
 function W:ModChanged()
   local lay = self.lay
-  if lay and lay.roomable and not InCombatLockdown() then
-    -- «Shelves»: the rows open for the tags while the key is held and close again (in combat the tags lie over the cells)
+  if lay and lay.roomable then
+    -- «Shelves»: the rows open for the tags while the key is held and close again
     L.Reflow(lay, self:Collapsed(), ns.ModDown())
     self:Draw()
   else
@@ -148,15 +153,32 @@ ns.On("MODIFIER_STATE_CHANGED", function()
 end)
 
 -- The bank's empty «Pinned» strip stands while an item is on the cursor (W:HidesEmptyPins). Nothing is sorted
--- again: the sections only move down or up by the strip.
+-- again: the sections only move down or up by the strip. The «+» of the strip turns to «×» while an item
+-- pinned by hand is on the cursor (W:Unpinning).
 function W:CursorChanged()
   local lay = self.lay
-  if not lay or self.key ~= "bank" or not self:PinsOn() or InCombatLockdown() then return end
-  local on = not (self:HidesEmptyPins() and #lay.pins == 1)
-  if on == lay.pinsOn then return end
-  lay.pinsOn = on
-  L.Reflow(lay, self:Collapsed())
-  self:Draw()
+  if not lay or not self:PinsOn() then return end
+  if self:PinsMayHide() then
+    local on = not (self:HidesEmptyPins() and lay.pinsHeld == 0)
+    if on ~= lay.pinsOn then
+      lay.pinsOn = on
+      L.Reflow(lay, self:Collapsed())
+      return self:Draw()
+    end
+  end
+  for _, c in ipairs(self.cells) do
+    if c:IsShown() and c.data and c.data.kind == "addpin" then
+      self:PaintCell(c, c.data)
+      if self.over and self.over.frame == c then self:CellTooltip(c) end
+    end
+  end
+end
+
+-- The item on the cursor is pinned by hand: the «+» of «Pinned» unpins it (W:DropOnCell). An item that
+-- stands in the strip by the words, conditions or types of «Pinned» is not, and the «+» stays.
+function W:Unpinning()
+  local id = self:CursorItem()
+  return id ~= nil and self:IsPinned(id)
 end
 
 ns.On("CURSOR_CHANGED", function()
@@ -332,6 +354,13 @@ function W:DropOnPins()
   return true
 end
 
+-- A click on the name of «Pinned» (its icon in «Shelves»): with an item on the cursor, the item is pinned;
+-- else the strip folds to its name or unfolds.
+function W:PinsClick()
+  if self:CursorItem() then return self:DropOnPins() end
+  ns.SetFolded(self.key, G.PINNED, not self:Folded()[G.PINNED])
+end
+
 function W:DropOnContent()
   if self:CarriedIn() then return self:TakeIn() end
   local id = self:CursorItem()
@@ -359,6 +388,7 @@ end
 function W:DropOnCell(c)
   local d = c.data
   if not d then return end
+  if d.kind == "addpin" and self:Unpinning() then return self:DropOnContent() end
   if d.kind == "addpin" or d.pinned then return self:DropOnPins() end
   if d.kind == "empty" then return self:DropOnEmpty(d) end
   local id = self:CursorItem()
@@ -378,7 +408,6 @@ function W:LabelClick(group, mouse)
     return
   end
   if self.lay.shelves then return end      -- no labels there, so nothing to fold a group into
-  if InCombatLockdown() then ns.Fail(T.ST_COMBAT_COLLAPSE); return end
   ns.SetFolded(self.key, group, not self:Folded()[group])
 end
 
@@ -392,7 +421,6 @@ function W:HeaderClick(hdr, mouse)
   if sec.single and ns.ModDown() and self.opts.onLabelClick then
     return self.opts.onLabelClick(self, sec.groups[1], mouse)
   end
-  if InCombatLockdown() then ns.Fail(T.ST_COMBAT_COLLAPSE); return end
   ns.SetCollapsed(self.key, sec.id, not self:Collapsed()[sec.id])
 end
 
@@ -400,7 +428,7 @@ end
 -- A section header or a group label dragged onto another one takes its place. Groups move only within
 -- their section. The order is saved in the settings (the settings page orders the same lists).
 function W:StartOrderDrag(kind, frame)
-  if self.snapshot or self:CursorItem() or InCombatLockdown() then return end
+  if self.snapshot or self:CursorItem() then return end
   local id = kind == "section" and frame.sec and frame.sec.id or frame.group
   if not id then return end
   self.orderDrag = { kind = kind, id = id, frame = frame }

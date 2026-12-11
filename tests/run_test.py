@@ -17,7 +17,7 @@ FIX = Path(__file__).resolve().parent / "fixtures"
 # The files that hold rules and call the game only from functions the checks do not use.
 PURE = [r"Locales\enUS.lua", r"Locales\ruRU.lua", r"Locales\Locales.lua", r"Core\Core.lua", r"Core\DB.lua",
         r"Data\ProfessionReagents.lua", r"Data\ItemUses.lua", r"Data\ItemTypes.lua", r"Logic\Groups.lua", r"Logic\Layout.lua",
-        r"Logic\Store.lua", r"Game\Scan.lua", r"Settings\Kit\Class.lua", r"Settings\Dock.lua", r"Settings\Tabs.lua",
+        r"Logic\Store.lua", r"Game\EquipSets.lua", r"Game\Scan.lua", r"Settings\Kit\Class.lua", r"Settings\Dock.lua", r"Settings\Tabs.lua",
         r"Settings\Catalog.lua", r"Settings\Changes.lua"]
 failures = []
 
@@ -855,7 +855,7 @@ db = g.ShelfControlDB
 check("saved data: what 0.2.0 kept under «profTint» is the tint switch now",
       db.settings.profTint is None and db.settings.bagTint is False and ns.Opt("bagTint") is False)
 check("saved data: a window place kept by 0.2.0 is dropped, with its list of unlocked windows",
-      db.version == 7 and list(db.pos.items()) == [] and db.unlocked is None)
+      db.version == 8 and list(db.pos.items()) == [] and db.unlocked is None)
 check("settings: a number outside its limits is brought inside", ns.Opt("cols") == 20 and ns.Opt("cell") == 28)
 g.ShelfControlDB = ltable(lua, dict(version=5, chars={"Ann-R": dict(name="Ann", money=5), "Bad-R": 7,
                                                      "Odd-R": dict(money=1)}))
@@ -904,8 +904,18 @@ ns.InitDB()
 was = g.ShelfControlDB
 check("saved data: until 0.18.0 a bag nobody chose a view for was «Sections» - whoever played before keeps it, in a "
       "profile too; a chosen «Shelves» stays",
-      was.version == 7 and was.settings.view == "headers" and ns.Opt("view") == "headers"
+      was.version == 8 and was.settings.view == "headers" and ns.Opt("view") == "headers"
       and was.profiles.p1.settings.view == "shelves" and was.profiles.p2.settings.view == "headers")
+g.ShelfControlDB = ltable(lua, dict(version=7, settings=dict(hideVendor=True),
+                                  profiles=dict(p1=dict(name="A", settings=dict(hideVendor=False)),
+                                                p2=dict(name="B", settings=dict(hideVendor=True, groupsAlways=dict(vendor=True))))))
+ns.InitDB()
+was = g.ShelfControlDB
+check("saved data: until 0.19.0 «For the vendor» had its own switch for being drawn empty - it is in the one list "
+      "of groups drawn empty now, in a profile too; a choice made in that list stays",
+      was.settings.hideVendor is None and was.settings.groupsAlways.vendor is False and not G.IsAlways("vendor")
+      and was.profiles.p1.settings.hideVendor is None and was.profiles.p1.settings.groupsAlways is None
+      and was.profiles.p2.settings.hideVendor is None and was.profiles.p2.settings.groupsAlways.vendor is True)
 g.ShelfControlDB = ltable(lua, dict(version=7, settings=dict(cols=12)))
 ns.InitDB()
 check("saved data: a player who started on 0.18.0 or later and chose no view has «Shelves»",

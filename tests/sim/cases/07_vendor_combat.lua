@@ -29,14 +29,16 @@ async_test("a window that opens the bags closes the bag it opened; a bag the pla
   end)
 end)
 
-test("a section cannot be folded in a fight, and the red line says why", function()
+test("a section folds in a fight too, with no red line", function()
   local bag = K.Reset()
   local said = #SC_SIM.errors
   A_Admin.SetInCombat(true)
   K.Header(bag, "crafting"):Click()
+  local folded = ShelfControlDB.collapsed.bag and ShelfControlDB.collapsed.bag.crafting
+  K.Header(bag, "crafting"):Click()
   A_Admin.SetInCombat(false)
-  assertNil(ShelfControlDB.collapsed.bag and ShelfControlDB.collapsed.bag.crafting)
-  assertEquals(said + 1, #SC_SIM.errors)
+  assertTrue(folded)
+  assertEquals(said, #SC_SIM.errors)
 end)
 
 async_test("the bag opens and closes in a fight with every item in its place", function(done)
@@ -61,7 +63,8 @@ async_test("the bag opens and closes in a fight with every item in its place", f
   end)
 end)
 
-async_test("an item that comes in a fight is drawn in its group when the fight ends", function(done)
+-- The player's report: a looted item showed only after the fight, though the loot was in the chat.
+async_test("an item that comes in a fight is drawn in its group at once, on a button of the game", function(done)
   local bag = K.Reset()
   ns.SetOpt("merge", false)          -- a stack of its own cell: merged, it would only add to a number
   local _, pb, ps, potion = K.ItemOf(bag, "potions")
@@ -79,7 +82,9 @@ async_test("an item that comes in a fight is drawn in its group when the fight e
     A_Admin.SetInCombat(false)
     K.Soon(function()
       done(function()
-        assertNil(during)
+        assertNotNil(during)
+        assertEquals("potions", during.cell.group)
+        assertTrue(during.button:IsShown())
         local h = K.Holders(bag)[fb .. ":" .. fs]
         assertNotNil(h)
         assertEquals("potions", h.cell.group)
@@ -90,7 +95,7 @@ end)
 
 -- Seen in the game: the bag opened in a fight was empty when it had not been opened since the login,
 -- so a potion could not be drunk from it.
-test("a bag first opened in a fight shows its items: it was laid out as the fight began", function()
+test("a bag first opened in a fight shows its items: its buttons were made before it", function()
   local bag = K.Reset()
   local expected = #K.BagButtons()
   K.CloseBag()

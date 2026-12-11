@@ -94,14 +94,14 @@ test("the lock in the footer keeps the window in place", function()
   assertNotNil(ShelfControlDB.pos.bag)
 end)
 
-test("the window does not move in a fight, and says why", function()
+test("the window moves in a fight too, with no red line", function()
   local f = Fresh()
   local said = #SC_SIM.errors
   A_Admin.SetInCombat(true)
   K.Drag(f)
   A_Admin.SetInCombat(false)
-  assertNil(ShelfControlDB.pos.bag)
-  assertEquals(said + 1, #SC_SIM.errors)
+  assertNotNil(ShelfControlDB.pos.bag)
+  assertEquals(said, #SC_SIM.errors)
 end)
 
 test("a new window opens by the bottom right of the screen", function()

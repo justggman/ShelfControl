@@ -193,7 +193,11 @@ end
 
 -- Opens the tab of a setting of the catalog at its row. -> the row.
 function Setup.ShowSetting(s)
-  Setup.Open(s.tab)
+  if s.group then
+    Setup.GroupsPage.Show(s.group == ns.Groups.PINNED and "pinned" or "group", s.group)
+  else
+    Setup.Open(s.tab)
+  end
   return Setup.window.page:PointAt(s.id)
 end
 

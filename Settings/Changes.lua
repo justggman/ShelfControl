@@ -63,7 +63,7 @@ Changes.Provide("*", function(tab)
     if s.tab == tab and s.journal ~= false and s:Changed() then
       local stamp = stamps[s.id]
       list[#list + 1] = { id = s.id, tab = tab, name = s:Name(), value = s:Say(), old = s:Say(s:Default()),
-                          at = type(stamp) == "table" and stamp.t or nil, setting = s,
+                          at = type(stamp) == "table" and stamp.t or nil, setting = s, group = s.group,
                           Revert = function() s:Reset() end }
     end
   end
