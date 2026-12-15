@@ -7,6 +7,7 @@ local _, ns = ...
 local S, Scan, G, T = ns.Store, ns.Scan, ns.Groups, ns.L
 
 local mover
+function ns.MovingGroup() return mover ~= nil end
 
 -- The move ends here: done, or the bank closed under it (the caller gives no text then).
 function ns.StopMoveGroup(text)
@@ -14,6 +15,7 @@ function ns.StopMoveGroup(text)
   if not m then return end
   mover = nil
   m.ticker:Cancel()
+  ns.QueueStackCollection(0.2)
   if m.moved < m.total then ns.Print(T.F(text or "ST_MOVE_BANK_CLOSED", m.moved, m.total)) end
 end
 

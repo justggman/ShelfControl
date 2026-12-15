@@ -121,8 +121,10 @@ local function MakeBag()
     -- also called after a change of settings: the buttons show what is on now
     onOpen = function(win)
       ns.UpdateMergeButton()
+      ns.QueueStackCollection()
     end,
     onClose = function(win)
+      win.splitItems, win.stackRefused = nil, nil
       -- What the player has seen is not new any more: the game's own bag forgets its new items the same
       -- way when it closes (ContainerFrame.lua, UpdateNewItemList).
       if C_NewItems and C_NewItems.RemoveNewItem then

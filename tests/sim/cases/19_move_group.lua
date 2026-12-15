@@ -320,6 +320,7 @@ end)
 
 test("the bank closed in the middle: the move stops, one line says how many went, the next opening starts clean", function()
   local bag = Open("shelves")
+  ns.SetOpt("merge", false)
   local group, n = Group(bag, 3)
   local chat = #SC_SIM.chat
   Check(function()
@@ -411,6 +412,7 @@ for _, view in ipairs({ "shelves", "standard" }) do
 
   test(view .. ": a click on the swap cell, with no key, moves the whole group to the bank, and from the bank back", function()
     local bag, bank = Open(view, nil, true)
+    ns.SetOpt("merge", false)
     Check(function()
       local group, n = Group(bag)
       local there = Stacks(bank, group)

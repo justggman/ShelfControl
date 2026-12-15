@@ -117,6 +117,7 @@ local function MakeBank()
     labelHint = function() return T.CLICK_TO_BAGS end,
     onOpen = function() ns.HandingChanged(); BagSpares() end,
     onClose = function(win)
+      win.splitItems, win.stackRefused = nil, nil
       ns.StopMoveGroup()
       win.bagSlots:Hide()
       if ns.bankOpen then

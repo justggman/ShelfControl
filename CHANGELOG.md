@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0
+
+- Grouping combines compatible partial stacks when enabled, when you open the bag, and shortly after items change. Each stack stays within its limit.
+- While the personal bank is open, its stacks are combined within the bank. Bag collection resumes when the bank closes. Collection pauses during trades and while the mailbox or auction house is open.
+- Stacks you split by hand stay separate until you close their window.
+
 ## 0.21.0
 
 - Consumables line up by use, weaker on the left: «Potions» holds what you use in a fight (healing potions, bandages, mana potions, potions that restore both, speed potions), «Elixirs» what you use before one (buffs, water walking and the like, sharpening stones), «Food» your provisions (food, water, alcohol). The use and its strength come from the game's spell data; what it does not describe stays where its item type puts it.

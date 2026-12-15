@@ -109,7 +109,7 @@ C_Container.GetContainerItemInfo = function(bag, slot)
   if not s then return nil end
   local it = DATA.items[s.id]
   return { iconFileID = ICONS .. it.icon, stackCount = s.count,
-           isLocked = cursor ~= nil and cursor.bag == bag and cursor.slot == slot, quality = it.q, isReadable = false,
+           isLocked = s.locked or (cursor ~= nil and cursor.bag == bag and cursor.slot == slot), quality = it.q, isReadable = false,
            hasLoot = false, hyperlink = s.link or Link(s.id), isFiltered = false, hasNoValue = (it.sell or 0) == 0, itemID = s.id,
            isBound = s.bound or false }
 end
@@ -207,6 +207,7 @@ C_Container.PickupContainerItem = function(bag, slot)
   end
   local from = content[cursor.bag][cursor.slot]
   if cursor.bag == bag and cursor.slot == slot then cursor = nil; return end
+  if there and there.refuse then return end
   if cursor.count then
     if there and there.id ~= cursor.id then return end
     if there then there.count = there.count + cursor.count
