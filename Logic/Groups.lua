@@ -265,6 +265,7 @@ function G.ConditionGroup(id) return condGroup[id] end
 -- The group an item type comes with: its own entry, else its class's, else «Miscellaneous».
 local TYPE_GROUP = {
   ["0:1"] = "potions", ["0:2"] = "elixirs", ["0:3"] = "elixirs", ["0:5"] = "food",
+  ["0:7"] = "potions",                             -- bandages heal in a fight, beside the healing potions
   ["2:14"] = "tools", ["2:20"] = "tools",          -- the game's «miscellaneous» weapons (picks, hammers, skinning knives), fishing poles
   ["7:1"] = "parts", ["7:2"] = "consumables",      -- explosives are thrown, not crafted with
   ["7:5"] = "cloth", ["7:6"] = "leather", ["7:7"] = "metal", ["7:8"] = "cooking", ["7:9"] = "herbs",
@@ -286,6 +287,16 @@ function G.TypeGroup(key)
   if g and G.IsGroup(g) and not (customByID[g] and off[g]) then return g end
   return G.DefaultTypeGroup(key)
 end
+
+-- The use of a consumable from ns.CONSUMABLE_ORDER (rank * 100000 + amount): its rank (1-5 used in a fight,
+-- 6-8 before one, 9-12 provisions) and how much it does, or nil for an item the data does not know.
+local USE_STEP = 100000
+function G.UseRank(id)
+  local v = ns.CONSUMABLE_ORDER and ns.CONSUMABLE_ORDER[id]
+  if v then return math.floor(v / USE_STEP), v % USE_STEP end
+end
+local USE_TIER = { "0:1", "0:1", "0:1", "0:1", "0:1", "0:2", "0:2", "0:2", "0:5", "0:5", "0:5", "0:5" }
+local USE_GROUPS = { potions = true, elixirs = true, food = true, consumables = true }
 
 -- it: { id, cls, sub, q, sell, bind, bound, quest, needed, slotless, set } - class and subclass, quality, vendor
 -- price in copper, bind type, whether the bag slot says this copy is already bound, whether the bag slot
@@ -312,6 +323,13 @@ local function Base(it, noPin)
   -- a stone a class conjures is armor to the game and a poultice a trade good: both are used up
   local key = use == "consumables" and G.TypeKey(CONSUMABLE, 8) or G.TypeKey(c, it.sub)
   local default = G.DefaultTypeGroup(key)
+  -- a consumable goes to the group of its use (ns.CONSUMABLE_ORDER, from the game's spell data): a rum that
+  -- buffs is a preparation, a drink that only gets one drunk is provisions; not when the player chose a
+  -- group for its own type
+  local tier = USE_TIER[G.UseRank(it.id) or 0]
+  if tier and USE_GROUPS[default] and not types[key] and G.DefaultTypeGroup(tier) ~= default then
+    key, default = tier, G.DefaultTypeGroup(tier)
+  end
   if gear and default == "gear" then
     if it.slotless then
       default = G.MISC                               -- a token or a stone the game files under armor
@@ -425,7 +443,7 @@ local STRENGTH = {}
 for _, w in ipairs({ "minor", "lesser", "greater", "major", "superior", "elixir", "potion", "flask", "mighty", "strong",
                      "слабое", "слабый", "слабая", "малое", "малый", "малая", "сильное", "сильный", "сильная", "мощное",
                      "мощный", "мощная", "большое", "большой", "большая", "превосходное", "превосходный", "отличное",
-                     "отличный", "зелье" }) do STRENGTH[w] = true end
+                     "отличный", "зелье", "простое", "простой", "простая", "простые" }) do STRENGTH[w] = true end
 -- Sorting asks for the kind of the same names again and again (two per comparison, every time a window
 -- lays out), so each name is worked out once and kept: a player's bags hold a few hundred names.
 local kindOf = {}
@@ -458,6 +476,54 @@ function G.CampLess(a, b)
   if pa ~= pb then return pa < pb end
   return G.Less(a, b)
 end
+
+-- Consumables: by use (healing, bandages, mana, both, a fight's tricks; buffs, utility, gear; food, food
+-- with drink, water, alcohol), then weaker first (how much it heals, restores or lasts), then kind and item
+-- level, weaker first. What the data does not know comes after, by kind, weaker first.
+function G.UseLess(a, b)
+  local ra, va = G.UseRank(a.itemID)
+  local rb, vb = G.UseRank(b.itemID)
+  ra, rb = ra or math.huge, rb or math.huge
+  if ra ~= rb then return ra < rb end
+  if (va or 0) ~= (vb or 0) then return (va or 0) < (vb or 0) end
+  local ka, kb = G.KindOf(a.name), G.KindOf(b.name)
+  if ka ~= kb then return ka < kb end
+  if (a.ilvl or 0) ~= (b.ilvl or 0) then return (a.ilvl or 0) < (b.ilvl or 0) end
+  if a.itemID ~= b.itemID then return a.itemID < b.itemID end
+  if (a.count or 0) ~= (b.count or 0) then return (a.count or 0) > (b.count or 0) end
+  return (a.order or 0) < (b.order or 0)
+end
+
+-- Tools: the others first as G.Less has them, then each tool that has things used on it (a fishing pole)
+-- with them right after it (lures, ns.TOOL_KIN: the tool's type and the skill a lure gives), weaker first.
+local TOOL_FAMILIES
+local function ToolFamily(e)
+  if not TOOL_FAMILIES then
+    TOOL_FAMILIES = {}
+    for _, kin in pairs(ns.TOOL_KIN or {}) do TOOL_FAMILIES[kin[1]] = true end
+  end
+  local kin = ns.TOOL_KIN and ns.TOOL_KIN[e.itemID]
+  if kin then return kin[1], 1, kin[2] or 0 end
+  local st = e.stack
+  local key = st and st.cls and G.TypeKey(st.cls, st.sub)
+  if key and TOOL_FAMILIES[key] then return key, 0, 0 end
+end
+function G.ToolLess(a, b)
+  local fa, pa, va = ToolFamily(a)
+  local fb, pb, vb = ToolFamily(b)
+  if (fa ~= nil) ~= (fb ~= nil) then return fb ~= nil end
+  if not fa then return G.Less(a, b) end
+  if fa ~= fb then return fa < fb end
+  if pa ~= pb then return pa < pb end
+  if va ~= vb then return va < vb end
+  if (a.ilvl or 0) ~= (b.ilvl or 0) then return (a.ilvl or 0) < (b.ilvl or 0) end
+  return G.Less(a, b)
+end
+
+local LESS = { camp = G.CampLess, tools = G.ToolLess, potions = G.UseLess, elixirs = G.UseLess, food = G.UseLess,
+               consumables = G.UseLess }
+-- How a group's items line up.
+function G.LessFor(group) return LESS[group] or G.Less end
 
 -- Lower case for Latin and Russian letters, byte by byte (string.lower depends on the C locale and
 -- can break UTF-8).

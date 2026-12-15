@@ -222,7 +222,7 @@ function L.Build(units, ctx)
       end
     end
   end
-  for group, list in pairs(by) do table.sort(list, group == "camp" and G.CampLess or G.Less) end
+  for group, list in pairs(by) do table.sort(list, G.LessFor(group)) end
   for _, name in ipairs(setHeaps) do table.sort(setHeaps[name], G.Less) end
   table.sort(setHeaps)
 

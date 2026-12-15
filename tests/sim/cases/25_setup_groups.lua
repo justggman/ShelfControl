@@ -128,9 +128,10 @@ test("a type moved to another group and back", function()
   Open("group", "potions")
   local rule = ns.RuleRows("potions")[1]
   assertNotNil(rule)
+  local rows = #ns.RuleRows("potions")                     -- potions and bandages
   ns.MoveRule(rule.key, "potions", "food")
   Setup.Refresh()
-  assertEquals(0, #ns.RuleRows("potions"))
+  assertEquals(rows - 1, #ns.RuleRows("potions"))
   local edits = Edits.OfGroup("food")
   assertTrue(#edits > 0)
   Edits.Revert(edits)

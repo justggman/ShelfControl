@@ -86,7 +86,8 @@ pool = items128 + [dict(id=v["id"], name=v["name"], q=v["q"], ilvl=v["ilvl"], cl
                         bind=v["bind"], quest=v["quest"]) for v in bagdata["items"].values()]
 bad = []
 for it in pool:
-    big, fine = fine_group({**it, "slot": None}, ns.ITEM_USE[it["id"]])
+    order = ns.CONSUMABLE_ORDER[it["id"]]
+    big, fine = fine_group({**it, "slot": None}, ns.ITEM_USE[it["id"]], order and order // 100000)
     exp_group, exp_section = GROUP_ID[fine], SECTION_ID[big]
     # 0.2.0: a reagent the class rules leave in «materials»/«misc» goes to the profession that uses it
     if exp_group in ("materials", "misc") and ns.REAGENT_GROUP[it["id"]]:
@@ -122,11 +123,11 @@ check("groups: ore, parts, elemental and enchanting materials have groups of the
 check("groups: recipes are a group of «Crafting», not «Miscellaneous»",
       G.BaseGroup(ltable(lua, dict(id=1, cls=9, sub=6, q=2, sell=100))) == "recipes" and G.SectionOf("recipes") == "crafting")
 check("groups: what an item is for wins over its class (game data): the Philosopher's Stone and the watchman's "
-      "torch are tools, a camp tent is «Camp», a stone a class conjures is a consumable",
+      "torch are tools, a camp tent is «Camp», a mana stone a class conjures is a consumable used in a fight",
       G.BaseGroup(ltable(lua, dict(id=9149, cls=4, sub=0, q=1, sell=0, bind=1, slotless=True))) == "tools"
       and G.BaseGroup(ltable(lua, dict(id=280612, cls=15, sub=0, q=2, sell=0, bind=1))) == "tools"
       and G.BaseGroup(ltable(lua, dict(id=279978, cls=0, sub=8, q=1, sell=0))) == "camp"
-      and G.BaseGroup(ltable(lua, dict(id=5514, cls=4, sub=0, q=1, sell=0, slotless=True))) == "consumables")
+      and G.BaseGroup(ltable(lua, dict(id=5514, cls=4, sub=0, q=1, sell=0, slotless=True))) == "potions")
 check("groups: armor that cannot be worn is not gear",
       G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=0, q=3, sell=0, bind=1, slotless=True))) == "misc"
       and G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=0, q=3, sell=0, bind=1))) == "gear")
@@ -151,7 +152,7 @@ check("groups: profession tools are identified without skill checks, including i
                               (9149, 4, 0), (271965, 2, 14), (280317, 2, 14), (15846, 0, 8)]))
 check("groups: ordinary consumables, ingredients and camp blueprints stay out of Tools and Camp",
       [G.BaseGroup(ltable(lua, dict(id=i, cls=cls, sub=sub)))
-       for i, cls, sub in [(6530, 0, 8), (3371, 7, 11), (16206, 7, 12), (18984, 15, 4), (273119, 9, 5)]]
+       for i, cls, sub in [(999001, 0, 8), (3371, 7, 11), (16206, 7, 12), (18984, 15, 4), (273119, 9, 5)]]
       == ["consumables", "alchemy", "enchanting", "misc", "recipes"])
 check("groups: vials go to «Alchemy» by the game's recipes (class Trade Goods, subclass Other)",
       G.BaseGroup(ltable(lua, dict(id=3371, cls=7, sub=11, q=1, sell=1))) == "alchemy"
@@ -196,7 +197,8 @@ check("conditions: an item's group is given by a condition or by its type, and t
       and reason(dict(id=1, cls=4, sub=2, q=2, sell=50, bind=2)) == ["cond", "boe"]
       and reason(dict(id=3371, cls=7, sub=11, q=1, sell=1)) == ["cond", "alchemy"]
       and reason(dict(id=1, cls=0, sub=7, q=1, sell=1)) == ["type", "0:7"]
-      and reason(dict(id=5514, cls=4, sub=0, q=1, sell=0, slotless=True)) == ["type", "0:8"])
+      and reason(dict(id=5514, cls=4, sub=0, q=1, sell=0, slotless=True)) == ["type", "0:1"]
+      and reason(dict(id=999001, cls=4, sub=0, q=1, sell=0, slotless=True)) == ["type", "4:0"])
 rules = lua.table()
 G.SetRule(rules, 123, "vendor", "potions")
 check("rules: a moved item keeps its new group", G.GroupOf(rules, ltable(lua, dict(id=123)), "potions") == "vendor")
@@ -272,6 +274,70 @@ check("lower case: Latin, Russian and Ё, byte by byte", ns.Lower("Зелье Л
 check("order inside a group: weak and strong potions of one kind stand together",
       G.KindOf("Слабое лечебное зелье") == G.KindOf("Сильное лечебное зелье")
       and G.KindOf("Minor Healing Potion") == G.KindOf("Greater Healing Potion"))
+
+# ------------------------------------------------------------------ consumables by use (game spell data)
+_sorted = lua.eval("""function(list, group)
+  local t = {}
+  for i, e in ipairs(list) do t[i] = e end
+  table.sort(t, addonNS.Groups.LessFor(group))
+  local ids = {}
+  for i, e in ipairs(t) do ids[i] = e.itemID end
+  return ids
+end""")
+def line_up(group, entries):
+    """entries: (itemID, name, ilvl[, cls, sub]) in a shuffled order; the item numbers as the group lines them up"""
+    es = [dict(itemID=e[0], name=e[1], ilvl=e[2], count=1, order=n, stack=dict(cls=e[3], sub=e[4]) if len(e) > 3 else {})
+          for n, e in enumerate(entries)]
+    return llist(_sorted(ltable(lua, es), group))
+def group_by_use(i, cls, sub):
+    return G.BaseGroup(ltable(lua, dict(id=i, cls=cls, sub=sub, q=1, sell=1)))
+check("consumables: healing potions weaker first by how much they heal (118 → 858 → 929 → 1710), not by item level",
+      line_up("potions", [(1710, "Greater Healing Potion", 31), (118, "Minor Healing Potion", 5),
+                          (929, "Healing Potion", 22), (858, "Lesser Healing Potion", 13)]) == [118, 858, 929, 1710])
+check("consumables: in «Potions» healing, then bandages, mana, both at once, a fight's tricks (speed)",
+      line_up("potions", [(2459, "Swiftness Potion", 20), (6149, "Greater Mana Potion", 41), (274935, "Tonic", 40),
+                          (1251, "Linen Bandage", 5), (3827, "Mana Potion", 32), (1710, "Greater Healing Potion", 31),
+                          (3385, "Lesser Mana Potion", 24), (118, "Minor Healing Potion", 5)])
+      == [118, 1710, 1251, 3385, 3827, 6149, 274935, 2459])
+check("consumables: without mana potions the rest keep their order",
+      line_up("potions", [(2459, "Swiftness Potion", 20), (1251, "Linen Bandage", 5), (118, "Minor Healing Potion", 5)])
+      == [118, 1251, 2459])
+check("consumables: a bandage, a tonic and a speed potion are «Potions»; a buffing rum is a preparation "
+      "(«Elixirs»), a rum that only gets one drunk is provisions («Food»); a sharpening stone is a preparation",
+      [group_by_use(i, c, s) for i, c, s in [(1251, 0, 7), (274935, 0, 1), (2459, 0, 1), (21151, 0, 5), (9260, 0, 1),
+                                             (7964, 0, 8)]]
+      == ["potions", "potions", "potions", "elixirs", "food", "elixirs"])
+check("consumables: in «Elixirs» buffs, then utility, then gear (the sharpening stone last)",
+      line_up("elixirs", [(7964, "Solid Sharpening Stone", 35), (8827, "Elixir of Water Walking", 40),
+                          (21151, "Rumsey Rum Black Label", 1)]) == [21151, 8827, 7964])
+check("consumables: in «Food» food, water, alcohol, each weaker first",
+      line_up("food", [(281282, "Strong Ale", 10), (1645, "Moonberry Juice", 35), (16766, "Undermine Clam Chowder", 45),
+                       (9260, "Volatile Rum", 1), (9451, "Refreshing Spring Water", 25), (5525, "Boiled Clams", 20)])
+      == [5525, 16766, 9451, 1645, 9260, 281282])
+check("consumables: what the data does not know stays in its type's group and comes after what it knows, by kind, "
+      "weaker first",
+      group_by_use(999001, 0, 8) == "consumables" and group_by_use(999002, 0, 1) == "potions"
+      and line_up("potions", [(999003, "Zeta Draught", 30), (999002, "Zeta Draught", 10), (118, "Minor Healing Potion", 5)])
+      == [118, 999002, 999003])
+check("consumables: «простое» is only a strength - simple and greater of one kind stand together",
+      G.KindOf("Простое лечебное зелье") == G.KindOf("Сильное лечебное зелье"))
+check("tools: fishing lures (game data: an enchant that raises fishing) are tools, right after the fishing pole",
+      group_by_use(6532, 0, 8) == "tools" and group_by_use(6530, 0, 8) == "tools"
+      and line_up("tools", [(6532, "Bright Baubles", 1, 0, 8), (6256, "Fishing Pole", 1, 2, 20),
+                            (6530, "Nightcrawlers", 1, 0, 8), (9149, "Philosopher's Stone", 1, 4, 0),
+                            (6948, "Hearthstone", 1, 15, 0)])
+      == [6948, 9149, 6256, 6530, 6532])
+_rules_lua = ltable(lua, {8827: "food"})
+check("consumables: the player's move wins - the water walking elixir he put in «Food» stays there, first of it",
+      G.GroupOf(_rules_lua, ltable(lua, dict(id=8827, cls=0, sub=2)), G.BaseGroup(ltable(lua, dict(id=8827, cls=0, sub=2))))
+      == "food"
+      and line_up("food", [(5525, "Boiled Clams", 20), (8827, "Elixir of Water Walking", 40)]) == [8827, 5525])
+G.Configure(ltable(lua, dict(types={"0:1": "elixirs"})))
+check("consumables: the group the player chose for a type wins over the use (a drink of type «Potion» stays with "
+      "the type), the other types still go by use",
+      group_by_use(9260, 0, 1) == "elixirs" and group_by_use(21151, 0, 5) == "elixirs")
+G.Configure()
+
 en, ru = ns.LOCALES.enUS, ns.LOCALES.ruRU
 missing = [k for k, _ in en.items() if k != "TITLE" and ru[k] is None]
 check("languages: ruRU has every string of enUS", not missing, str(missing[:5]))
@@ -750,7 +816,9 @@ def spares_ok(layout):
         own = [c for c in cs if same(c.block, s.block)]
         if not own or any(c.kind == "reserve" for c in own) or (s.x, s.y) != (own[-1].x + step, own[-1].y):
             bad.append((s.group, "not after the last cell of a group without a reserve"))
-        if s.x + cell > width or any(Lay.Overlaps(layout, s, c) for c in cs + llist(layout.empties)):
+        # the free slots in «Pinned» stand in another frame
+        grid_empties = llist(layout.empties) if layout.emptyIn != "pins" else []
+        if s.x + cell > width or any(Lay.Overlaps(layout, s, c) for c in cs + grid_empties):
             bad.append((s.group, "outside the width or on a cell"))
         if any(g != s.group and s.x < x + w and x < s.x + cell and s.y < y + h and y < s.y + cell
                for x, y, w, h, g in boxes):

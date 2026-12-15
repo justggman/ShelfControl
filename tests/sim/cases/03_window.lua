@@ -28,7 +28,7 @@ local function Fresh(small)
 end
 
 -- The simulator's screen is as high as the player's (1200 units: his UI scale of 0.64), and the bag holds
--- what his bags held. Enlarged by 1.25, this bag, which shows everything at once, would be higher than
+-- what his bags held. Enlarged by 1.4, this bag, which shows everything at once, would be higher than
 -- the screen.
 test("a new bag is at the game's own scale and shows everything at once: nothing to scroll", function()
   local f = Fresh()
@@ -45,8 +45,8 @@ end)
 
 test("the scale is the player's to change; a bag higher than the screen scrolls", function()
   local f = Fresh()
-  ns.SetOpt("scale", 1.25)
-  assertAlmostEquals(1.25, f:GetScale(), 0.001)
+  ns.SetOpt("scale", 1.4)
+  assertAlmostEquals(1.4, f:GetScale(), 0.001)
   local content = Content(f)
   local scroll = content:GetParent()
   assertTrue(content:GetHeight() > scroll:GetHeight())

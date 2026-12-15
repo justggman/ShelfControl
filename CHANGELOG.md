@@ -5,6 +5,7 @@
 - The new «Personal» shelf holds «Camp», «Tools» and «Sets». By default it is the first regular shelf, directly below «Pinned» when «Pinned» is at the top. Empty groups stay hidden by default. Existing profiles keep their custom group positions, sorting rules and pinned items.
 - «Camp» keeps all camp items in one group, ordered by purpose. This includes the Scarlet Banner, the Adventurer's Tent, the Fishing Rack, the Fishing Hut, the Fish Bowl and crafting stations.
 - «Tools» groups profession tools regardless of which professions your character knows. Consumables and reagents follow their own rules. A tool saved in an equipment set goes with its named set.
+- Consumables line up by use, weaker on the left: «Potions» holds what you use in a fight (healing potions, bandages, mana potions, potions that restore both, speed and other fight potions), «Elixirs» what you use before one (buffs, including a rum that buffs, water walking and the like, then sharpening stones and other gear enhancements), «Food» your provisions (food, water, then alcohol). «Other» keeps only what the game's data does not describe. The use and its strength come from the game's spell data, for every character. Fishing lures are in «Tools», right after the fishing pole. Items you moved yourself and the groups you chose for item types stay where you put them.
 
 ## 0.19.0
 
