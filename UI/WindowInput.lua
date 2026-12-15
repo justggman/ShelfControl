@@ -233,6 +233,12 @@ function W:TakeIn()
     local d = c.data
     if d and d.kind == "empty" and c:IsVisible() and c:IsMouseOver() and self:DropOnEmpty(d) then return true end
   end
+  return self:PutInFree(id)
+end
+
+-- The item id on the cursor goes into a free slot of this window that takes it; no room: the window
+-- says so and the item stays on the cursor.
+function W:PutInFree(id)
   local _, _, free = Scan.Read(self.opts.bags())
   local dest = S.FreeSlotFor(C_Item.GetItemFamily and C_Item.GetItemFamily(id) or 0, free)
   if dest then
@@ -241,6 +247,29 @@ function W:TakeIn()
     ns.Fail(T.ST_TAKE_FULL)
   end
   return true
+end
+
+-- A part of a stack of this window on the cursor (the game's Shift-click, ns.split): its id. Let go on a
+-- «+», a group's name, a header or the ground, it is put into a free slot - a part is never a move to a
+-- group or a pin, and it must not go back onto its stack (a player's report of 2026-12-15: «there is
+-- nowhere to put the split part»). A whole stack picked up as usual keeps the question of W:DropOnGroup.
+function W:SplitHere()
+  local sp = ns.split
+  local id = self:CursorItem()
+  if not sp or sp.landed or id ~= sp.id then return nil end
+  local mine = false
+  for _, b in ipairs(self.opts.bags()) do
+    if b == sp.bag then mine = true end
+  end
+  if not mine then return nil end
+  local info = C_Container.GetContainerItemInfo(sp.bag, sp.slot)
+  if not (info and info.isLocked and info.itemID == id) then return nil end
+  return id
+end
+function W:PutSplit()
+  local id = self:SplitHere()
+  if not id then return false end
+  return self:PutInFree(id)
 end
 
 -- The frame over the groups is there only while such an item is carried.
@@ -334,6 +363,7 @@ function W:DropOnGroup(group)
   local id = self:CursorItem()
   if not id or not group then return false end
   if self:CarriedIn() then return self:TakeIn() end
+  if self:PutSplit() then return true end
   ClearCursor()
   if self:PinsOn() then S.Unpin(self:Pins(), id) end
   local d = self:MoveOf(id, group)
@@ -348,6 +378,7 @@ function W:DropOnPins()
   local id = self:CursorItem()
   if not id or not self:PinsOn() then return false end
   if self:CarriedIn() then return self:TakeIn() end
+  if self:PutSplit() then return true end
   ClearCursor()
   S.Pin(self:Pins(), id)
   self:Relayout()
@@ -363,6 +394,7 @@ end
 
 function W:DropOnContent()
   if self:CarriedIn() then return self:TakeIn() end
+  if self:PutSplit() then return true end
   local id = self:CursorItem()
   if not id or not self:IsPinned(id) then return false end
   ClearCursor()
@@ -411,13 +443,21 @@ function W:LabelClick(group, mouse)
   ns.SetFolded(self.key, group, not self:Folded()[group])
 end
 
+-- An item let go on a section header: a part of a stack goes into a free slot; else the header of a section
+-- of one group is that group's name.
+function W:HeaderDrop(hdr)
+  local sec = hdr.sec
+  if not sec or not self:CursorItem() then return false end
+  if self:CarriedIn() then return self:TakeIn() end
+  if self:PutSplit() then return true end
+  if sec.single then return self:DropOnGroup(sec.groups[1]) end
+  return false
+end
+
 function W:HeaderClick(hdr, mouse)
   local sec = hdr.sec
   if not sec then return end
-  if self:CursorItem() then
-    if sec.single then self:DropOnGroup(sec.groups[1]) end
-    return
-  end
+  if self:CursorItem() then return self:HeaderDrop(hdr) end
   if sec.single and ns.ModDown() and self.opts.onLabelClick then
     return self.opts.onLabelClick(self, sec.groups[1], mouse)
   end

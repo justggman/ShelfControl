@@ -838,6 +838,18 @@ check("move: an ordinary item never goes into a profession bag", S.FreeSlotFor(0
 check("move: no place for an ordinary item when only the herb bag is free",
       S.FreeSlotFor(0, ltable(lua, [dict(bag=5, slot=1, family=32)])) is None)
 
+# a part split off a stack keeps its own cell (S.MarkFresh): only the new slots of that item
+before = ltable(lua, {"0:1": dict(key="0:1", itemID=2589), "0:2": dict(key="0:2", itemID=118)})
+now = ltable(lua, [dict(key="0:1", itemID=2589), dict(key="0:2", itemID=118), dict(key="0:3", itemID=2589),
+                   dict(key="0:4", itemID=118)])
+fresh = ltable(lua, {})
+check("split: the slot the part landed in is fresh, the stack it came from and other items are not",
+      S.MarkFresh(fresh, before, now, 2589) is True and dict(fresh.items()) == {"0:3": 2589})
+fresh = ltable(lua, {})
+check("split: the part went back onto its stack: nothing is fresh",
+      S.MarkFresh(fresh, before, ltable(lua, [dict(key="0:1", itemID=2589)]), 2589) is False and len(dict(fresh.items())) == 0)
+check("split: no read before (the window just opened): nothing is fresh", S.MarkFresh(ltable(lua, {}), None, now, 2589) is False)
+
 # one cell for several slots (S.MergeKey): stacks by id; ticked kinds of single items, exact copies only
 CHEST = "|cffffffff|Hitem:6351::::::::60:::::|h[Dented Crate]|h|r"
 ALL = ltable(lua, {k: True for k in llist(S.SINGLE_KINDS)})

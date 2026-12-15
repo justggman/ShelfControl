@@ -479,7 +479,7 @@ function W:GetHeader(i)
   end)
   h:SetScript("OnLeave", function() GameTooltip:Hide() end)
   h:SetScript("OnClick", function(hdr, mouse) self:HeaderClick(hdr, mouse) end)
-  h:SetScript("OnReceiveDrag", function(hdr) if hdr.sec and hdr.sec.single then self:DropOnGroup(hdr.sec.groups[1]) end end)
+  h:SetScript("OnReceiveDrag", function(hdr) self:HeaderDrop(hdr) end)
   h:RegisterForDrag("LeftButton")
   h:SetScript("OnDragStart", function(hdr) self:StartOrderDrag("section", hdr) end)
   h:SetScript("OnDragStop", function() self:StopOrderDrag() end)
@@ -541,6 +541,10 @@ function W:Scan()
     stacks, empties, freeSlots, pending = Scan.Read(self.opts.bags())
   end
   local rules = ns.db.rules
+  -- a part split off a stack that landed since the last read keeps a cell of its own (S.MarkFresh)
+  self.fresh = self.fresh or {}
+  local sp = ns.SplitLanding and ns.SplitLanding()
+  if sp and self:IsShown() and S.MarkFresh(self.fresh, self.byKey, stacks, sp.id) then ns.split = nil end
   self.byKey = {}
   for _, st in ipairs(stacks) do
     local it = RuleItem(st)
@@ -563,7 +567,8 @@ end
 -- they are in «merged» and the kinds of their bags in «kinds»; every record of a merging window carries
 -- its key in «mergeKey» (Features\WholeCell.lua sells by it). Which slot: the one the cell stands for
 -- already while it lasts (self.rep, forgotten at every new layout), else the biggest stack - it lasts
--- longest in a fight, where a button cannot be given another slot.
+-- longest in a fight, where a button cannot be given another slot. A part split off a stack while the
+-- window is open (self.fresh) merges with nothing until the window closes.
 function W:MakeUnits()
   if not self:Merging() then
     self.rep = {}
@@ -572,8 +577,9 @@ function W:MakeUnits()
   local kinds = {}
   for _, kind in ipairs(ns.Opt("mergeSingles") or {}) do kinds[kind] = true end
   local byKey, order = {}, {}
+  local fresh = self.fresh or {}
   for _, st in ipairs(self.stacks) do
-    st.mergeKey = S.MergeKey(st, kinds)
+    st.mergeKey = fresh[st.key] ~= st.itemID and S.MergeKey(st, kinds) or nil
     local key = st.mergeKey or st.key
     if not byKey[key] then
       byKey[key] = {}
@@ -693,6 +699,7 @@ end
 
 function W:OnHidden()
   self.opener = nil
+  self.fresh = nil      -- the parts split off while it was open merge again at the next opening
   self:StopMove()
   if self.opts.onClose then self.opts.onClose(self) end
 end

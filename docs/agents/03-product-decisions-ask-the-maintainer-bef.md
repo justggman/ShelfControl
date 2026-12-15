@@ -41,6 +41,12 @@
 - Stacks of one item are one cell with their sum, except while things are handed over by the stack (the
   bank, a trade, the mailbox, the auction house are open): there every stack has its own cell. The bank
   window never merges.
+- **A part split off a stack** (2026-12-15, the maintainer approved both after a player's report «there is
+  nowhere to put the split part»): let go on a «+», a group's name, a section header or the ground of its
+  own window, the part goes into a free slot that takes it - no question, no move, no pin (a whole stack
+  dropped on a name still asks). Where it lands it keeps a cell of its own while the window is open, also
+  while the bag merges stacks; at the next opening it is one cell with its stack again. No free slot: the
+  window says so and the part stays on the cursor.
 - The bank has the bag's settings until the player turns on "Separate bank settings" (the name and its sense
   were confirmed on 2026-12-08, over "Sync with the bag's settings").
 - Inside a settings tab the order is by weight, not by kind of control: a block that changes more of the bag

@@ -32,6 +32,32 @@ function ns.HandingChanged()
   ns.UpdateMergeButton()
 end
 
+-- A part of a stack on the cursor (the game's Shift-click, C_Container.SplitContainerItem): where it was
+-- split from, ns.split = { bag, slot, id }. Dropped on a «+», a name, a header or the ground of its window it
+-- goes into a free slot (W:SplitHere), and where it lands it keeps a cell of its own until the window closes
+-- (W:Scan). Forgotten once a new item is taken onto the cursor, or a moment after the part was let go.
+if C_Container and C_Container.SplitContainerItem then
+  hooksecurefunc(C_Container, "SplitContainerItem", function(bag, slot)
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    ns.split = info and info.itemID and { bag = bag, slot = slot, id = info.itemID } or nil
+  end)
+end
+ns.On("CURSOR_CHANGED", function()
+  local sp = ns.split
+  if not sp then return end
+  if GetCursorInfo and GetCursorInfo() then
+    if sp.landed then ns.split = nil end       -- another item taken after the part was let go
+  elseif not sp.landed then
+    sp.landed = GetTime()
+  end
+end)
+-- The part let go a while ago: no new slot of it will come now (it went back onto its stack).
+function ns.SplitLanding()
+  local sp = ns.split
+  if sp and sp.landed and GetTime() - sp.landed > 2 then ns.split = nil end
+  return ns.split
+end
+
 local hooked = {}
 local function Changed() ns.Safe("stacks", ns.HandingChanged) end
 local function HookHandFrames()

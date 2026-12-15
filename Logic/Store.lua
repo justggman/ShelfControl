@@ -70,6 +70,21 @@ function S.MergeKey(st, kinds)
   return "1:" .. st.link .. (st.bound and ":bound" or "")
 end
 
+-- A part split off a stack keeps a cell of its own while the window is open (W:Scan, W:MakeUnits): the
+-- slots of item id that hold it now and did not before (before: the window's last read, by key) go into
+-- fresh as key -> id. Whether any did.
+function S.MarkFresh(fresh, before, stacks, id)
+  local any = false
+  if not before or not id then return any end
+  for _, st in ipairs(stacks) do
+    if st.itemID == id and not (before[st.key] and before[st.key].itemID == id) then
+      fresh[st.key] = id
+      any = true
+    end
+  end
+  return any
+end
+
 function S.Totals(stacks)
   local t = {}
   for _, st in ipairs(stacks) do t[st.itemID] = (t[st.itemID] or 0) + (st.count or 0) end
