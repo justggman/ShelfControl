@@ -19,6 +19,7 @@ ns.LOCALES.ruRU = {
   ["sec.class"] = "Классовое",
   ["sec.sell"] = "Хлам",
   ["sec.other"] = "Прочее",
+  ["sec.personal"] = "Личное",
   ["grp.potions"] = "Зелья",
   ["grp.elixirs"] = "Эликсиры",
   ["grp.food"] = "Еда",

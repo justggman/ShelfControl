@@ -20,6 +20,7 @@ ns.LOCALES.enUS = {
   ["sec.class"] = "Class",
   ["sec.sell"] = "Junk",
   ["sec.other"] = "Other",
+  ["sec.personal"] = "Personal",
   -- small groups
   ["grp.potions"] = "Potions",
   ["grp.elixirs"] = "Elixirs",

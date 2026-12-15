@@ -14,8 +14,8 @@ items are for is in other columns of the same tables, and this script reads it t
   tools        the item counts as a profession tool (ItemSparse.TotemCategoryID: mining pick, blacksmith
                hammer, runed rods, Philosopher's Stone), or it is a gadget: it cannot be worn, its use is
                never used up and has a cooldown (the hearthstone, transporters, the torch, battle standards).
-  camp         its use spell shares the cooldown of the WoW Forever camp (spell categories CAMP_CATEGORIES:
-               the camp buildings and the campfire kits), or it is listed in CAMP_ITEMS.
+  camp         its use spell shares the cooldown of the WoW Forever camp (spell categories CAMP_CATEGORIES),
+               or it is a camp item without that cooldown. CAMP_PURPOSES orders the items within the group.
   consumables  a trade good of the type "other" that is used up and that no recipe takes (poultices), or a
                stone a class conjures that the game files under armor (firestone, spellstone, mana agate).
   open         the game marks it as an item with loot inside (ItemSparse.Flags_0: lockboxes, crates, clams,
@@ -31,7 +31,18 @@ import sys
 from pathlib import Path
 
 CAMP_CATEGORIES = {97, 2511}          # shared cooldown of camp buildings; campfire kits
-CAMP_ITEMS = {211527}                 # Sleeping Bag: the camp bed, no shared cooldown
+CAMP_ITEMS = {211527, 278030, 288185}  # Cozy Sleeping Bag, Scarlet Banner, Adventurer's Tent
+CAMP_PURPOSES = (
+    (279981, 279961, 279974),  # campfires
+    (279978, 288185, 211527, 279979),  # shelter and rest
+    (278030, 279972, 279973, 279962, 279976),  # decoration
+    (279965, 279966, 279967),  # fishing rack, hut, fish bowl
+    (279957, 279970, 279982),  # food and drink
+    (279940, 279949, 279950, 279951, 279956, 279960, 279968, 279969),  # camp services
+    (279947, 279948, 279964),  # gathering
+    (279938, 279941, 279943, 279944, 279945, 279952, 279955, 279959,
+     279985, 279987, 279988, 279989, 279990),  # crafting stations
+)
 BIND_QUEST = 4
 USE, LEARN = 0, 6                     # ItemEffect.TriggerType
 CONSUMABLE, WEAPON, ARMOR, TRADE, MISC = 0, 2, 4, 7, 15    # item classes
@@ -121,18 +132,20 @@ def use_of(item, it, in_recipes):
     if item in CAMP_ITEMS or any(e[3] in CAMP_CATEGORIES for e in uses):
         return "camp"
     kind = (it["cls"], it["sub"])
-    if it["totem"] and kind != (MISC, 1):
+    spent = any(e[1] < 0 for e in uses)
+    if it["totem"] and kind != (MISC, 1) and not spent:
         return "tools"
     if it["bind"] == BIND_QUEST or it["quest"]:
         return None
     if it["loot"]:
         return "open"
     if (it["cls"] in (CONSUMABLE, MISC, WEAPON, ARMOR) and kind not in NOT_GADGETS and not it["worn"]
+            and not spent and not it["conjured"] and item not in in_recipes
             and any(e[1] == 0 and e[2] > 0 for e in uses) and not any(e[0] == LEARN for e in it["effects"])):
         return "tools"
     if it["cls"] in (WEAPON, ARMOR) and not it["worn"] and it["conjured"]:
         return "consumables"
-    if kind == (TRADE, 11) and any(e[1] < 0 for e in uses) and item not in in_recipes:
+    if kind == (TRADE, 11) and spent and item not in in_recipes:
         return "consumables"
     return None
 
@@ -156,7 +169,7 @@ def render(table, sources):
         "-- itemID -> what the item is for, where the game's item class does not say it (game data):",
         "--   tools        a profession tool (the game's own mark: pick, hammer, runed rod, Philosopher's Stone),",
         "--                or a gadget: cannot be worn, its use is never used up and has a cooldown;",
-        "--   camp         its use shares the cooldown of the WoW Forever camp, or it is the sleeping bag;",
+        "--   camp         a building, kit or reusable accessory for the WoW Forever camp;",
         "--   consumables  a trade good of the type \"other\" that is used up and that no recipe takes, or a stone",
         "--                a class conjures that the game files under armor;",
         "--   open         the game marks it as an item with loot inside (lockboxes, crates, clams).",
@@ -165,6 +178,13 @@ def render(table, sources):
     ]
     for item in sorted(table):
         lines.append(f"  [{item}] = \"{table[item]}\",")
+    lines.append("}")
+    purpose = {item: rank for rank, group in enumerate(CAMP_PURPOSES, 1) for item in group}
+    lines.append("-- Sort the one Camp group by purpose, then by the usual item order.")
+    lines.append("ns.CAMP_ORDER = {")
+    for item in sorted(purpose):
+        if table.get(item) == "camp":
+            lines.append(f"  [{item}] = {purpose[item]},")
     lines.append("}")
     return "\n".join(lines) + "\n"
 

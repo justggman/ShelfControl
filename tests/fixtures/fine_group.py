@@ -10,14 +10,14 @@ TRADE = {1: "Детали", 5: "Ткань", 6: "Кожа", 7: "Металл и 
 def fine_group(it, use=None):
     c, s, q = it["cls"], it["sub"], it["q"]
     sell, bind = it["sell"] or 0, it["bind"]
-    if use == "camp": return ("Инструменты", "Лагерь")
-    if use == "tools": return ("Инструменты", "Инструменты")
+    if use == "camp": return ("Личное", "Лагерь")
+    if use == "tools": return ("Личное", "Инструменты")
     if bind == "предмет задания" or it["quest"]: return ("Задания", "Задания")
     if use == "open": return ("Прочее", "Сундуки")
     if q == 0 and c != 12:
         if sell > 0: return ("Продать", "Торговцу")
         if c not in (2, 4): return ("Прочее", "Разное")         # grey but unsellable: never junk
-    if c == 13 or (c == 2 and s in (14, 20)): return ("Инструменты", "Инструменты")
+    if c == 2 and s in (14, 20): return ("Личное", "Инструменты")
     if c == 0 and s == 1: return ("Расходники", "Зелья")
     if c == 0 and (s in (2, 3)): return ("Расходники", "Эликсиры и усиления")
     if c == 0 and s == 5: return ("Расходники", "Еда и питьё")

@@ -69,7 +69,7 @@ GROUP_ID = {"Зелья": "potions", "Эликсиры и усиления": "el
             "Инструменты": "tools", "Лагерь": "camp", "Сундуки": "chests", "Снаряжение": "gear", "Сумки": "bags",
             "Разное": "misc"}
 SECTION_ID = {"Расходники": "consumables", "Задания": "quest", "Ремесло": "crafting", "Классовое": "class",
-              "Продать": "sell", "Прочее": "other", "Инструменты": "other"}   # the prototype shows tools in «Прочее»
+              "Продать": "sell", "Прочее": "other", "Личное": "personal"}
 BIND = {None: None, "при поднятии": 1, "при надевании": 2, "при использовании": 3, "предмет задания": 4}
 
 items128 = json.loads((FIX / "items128.json").read_text(encoding="utf-8"))
@@ -92,8 +92,6 @@ for it in pool:
     if exp_group in ("materials", "misc") and ns.REAGENT_GROUP[it["id"]]:
         exp_group = ns.REAGENT_GROUP[it["id"]]
         exp_section = "crafting"
-    if exp_group == "camp":
-        exp_section = "other"
     got = G.BaseGroup(ltable(lua, {**it, "bind": BIND[it["bind"]]}))
     if got != exp_group or G.SectionOf(got) != exp_section:
         bad.append(f'{it["id"]} {it["name"]}: {got}/{G.SectionOf(got)} vs {exp_group}/{exp_section}')
@@ -109,7 +107,7 @@ check("groups: an item saved in an equipment set is in «Sets», also a grey one
       G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=1, q=0, sell=5, set=True))) == "sets"
       and G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=1, q=0, sell=5))) == "vendor"
       and tuple(G.Reason(ltable(lua, dict(id=1, cls=2, sub=20, q=1, sell=4, set=True)))) == ("cond", "sets")
-      and G.Resolve("sets") == "sets" and G.FALLBACK["sets"] == "gear" and G.SectionOf("sets") == "other")
+      and G.Resolve("sets") == "sets" and G.FALLBACK["sets"] == "gear" and G.SectionOf("sets") == "personal")
 check("groups: a grey thing without a price that can be worn is gear, not a quest item",
       G.BaseGroup(ltable(lua, dict(id=1, cls=4, sub=1, q=0, sell=0, bind=1))) == "gear"
       and G.BaseGroup(ltable(lua, dict(id=1, cls=2, sub=10, q=0, sell=0, quest=True))) == "quest")
@@ -142,7 +140,19 @@ check("groups: the hearthstone is a tool, a Forever camp item (candle, sleeping 
       G.BaseGroup(ltable(lua, dict(id=6948, cls=15, sub=0, q=1, sell=0))) == "tools"
       and G.BaseGroup(ltable(lua, dict(id=211527, cls=15, sub=0, q=3, sell=0))) == "camp"
       and G.BaseGroup(ltable(lua, dict(id=279950, cls=15, sub=0, q=1, sell=0))) == "camp"
-      and G.SectionOf("camp") == "other")
+      and G.SectionOf("camp") == "personal")
+check("groups: camp fixtures, the Scarlet Banner and the Adventurer's Tent belong to Camp",
+      all(G.BaseGroup(ltable(lua, dict(id=i, cls=cls, sub=sub))) == "camp"
+          for i, cls, sub in [(278030, 15, 4), (288185, 15, 4), (279965, 0, 8), (279966, 0, 8),
+                              (279967, 0, 8), (279938, 0, 8), (279990, 0, 8)]))
+check("groups: profession tools are identified without skill checks, including items filed as reagents",
+      all(G.BaseGroup(ltable(lua, dict(id=i, cls=cls, sub=sub))) == "tools"
+          for i, cls, sub in [(6256, 2, 20), (2901, 2, 14), (7005, 2, 14), (5956, 2, 14), (6218, 7, 12),
+                              (9149, 4, 0), (271965, 2, 14), (280317, 2, 14), (15846, 0, 8)]))
+check("groups: ordinary consumables, ingredients and camp blueprints stay out of Tools and Camp",
+      [G.BaseGroup(ltable(lua, dict(id=i, cls=cls, sub=sub)))
+       for i, cls, sub in [(6530, 0, 8), (3371, 7, 11), (16206, 7, 12), (18984, 15, 4), (273119, 9, 5)]]
+      == ["consumables", "alchemy", "enchanting", "misc", "recipes"])
 check("groups: vials go to «Alchemy» by the game's recipes (class Trade Goods, subclass Other)",
       G.BaseGroup(ltable(lua, dict(id=3371, cls=7, sub=11, q=1, sell=1))) == "alchemy"
       and G.SectionOf("alchemy") == "crafting")
@@ -169,10 +179,10 @@ check("conditions: what is opened for its loot is «Chests», whatever the game 
       and G.BaseGroup(ltable(lua, dict(id=5758, cls=15, sub=0, q=2, sell=250, bind=4))) == "quest"
       and G.SectionOf("chests") == "other")
 check("conditions: a condition is asked before the type - a quest key is a quest item, a grey pick with a price is "
-      "for the vendor; a plain key and a plain pick are tools",
+      "for the vendor; plain keys go to Miscellaneous and plain picks go to Tools",
       G.BaseGroup(ltable(lua, dict(id=1, cls=13, sub=0, q=1, sell=0, bind=4))) == "quest"
       and G.BaseGroup(ltable(lua, dict(id=1, cls=2, sub=14, q=0, sell=7))) == "vendor"
-      and G.BaseGroup(ltable(lua, dict(id=1, cls=13, sub=0, q=1, sell=0))) == "tools"
+      and G.BaseGroup(ltable(lua, dict(id=1, cls=13, sub=0, q=1, sell=0))) == "misc"
       and G.BaseGroup(ltable(lua, dict(id=1, cls=2, sub=14, q=1, sell=7))) == "tools")
 
 
@@ -248,15 +258,15 @@ own_sec = ltable(lua, dict(id="s1", name="Fishing"))
 G.Configure(ltable(lua, dict(custom=[dict(id="u1", name="Mine", section="s1"), dict(id="u2", name="Lost", section="s9")],
                              sections=[own_sec], groupSections=dict(tools="s1", camp="s9"), sectionNames=dict(quest="Tasks"))))
 check("sections: a section of the player's own holds the groups he put in it, a built-in one too; a group whose "
-      "section is gone stands where it came from (one of his own: in the last section)",
-      llist(G.AllSections())[-1] == "s1" and G.IsSection("s1") and G.IsCustomSection("s1") and not G.IsCustomSection("quest")
+      "section is gone stands where it came from",
+      llist(G.AllSections())[-2:] == ["s1", "personal"] and G.IsSection("s1") and G.IsCustomSection("s1") and not G.IsCustomSection("quest")
       and G.SectionName("s1") == "Fishing" and G.SectionName("quest") == "Tasks"
-      and G.SectionOf("u1") == "s1" and G.SectionOf("tools") == "s1" and G.SectionOf("camp") == "other"
+      and G.SectionOf("u1") == "s1" and G.SectionOf("tools") == "s1" and G.SectionOf("camp") == "personal"
       and G.SectionOf("u2") == "other" and G.SectionOf("potions") == "consumables")
 G.Configure(None)
 check("order: a saved order is made whole (unknown dropped, missing appended)",
       llist(G.Order(ltable(lua, ["sell", "nope", "quest"]), G.SECTIONS)) ==
-      ["sell", "quest", "consumables", "crafting", "class", "other"])
+      ["sell", "quest", "consumables", "crafting", "class", "other", "personal"])
 check("lower case: Latin, Russian and Ё, byte by byte", ns.Lower("Зелье ЛЕЧЕНИЯ Ёж Abc") == "зелье лечения ёж abc")
 check("order inside a group: weak and strong potions of one kind stand together",
       G.KindOf("Слабое лечебное зелье") == G.KindOf("Сильное лечебное зелье")
@@ -300,6 +310,28 @@ def build(extra=None, st=None):
     c = ltable(lua, base)
     c.measure = MEASURE
     return Lay.Build(ltable(lua, st or stacks), c)
+
+
+personal_stacks = [
+    dict(key="camp" + str(id), itemID=id, name=name, group="camp")
+    for id, name in [(279938, "A workbench"), (279967, "Fish bowl"), (278030, "Banner"),
+                     (288185, "Tent"), (279981, "Campfire"), (279966, "Fishing hut"), (279965, "Fishing rack")]
+] + [
+    dict(key="set" + str(id), itemID=id, name=name, group="sets", set=set_name)
+    for id, name, set_name in [(2901, "A pick", "Zulu"), (6256, "Fishing pole", "Alpha"), (7005, "Knife", "Alpha")]
+]
+for view in ("shelves", "headers"):
+    personal = build(dict(pins=[], view=view, shelfNames="always"), personal_stacks)
+    groups = [b for b in llist(personal.blocks) if b.section.id == "personal"]
+    check(f"layout ({view}): Personal is last, with one Camp group and the sets named in order",
+          llist(personal.sections)[-1].id == "personal"
+          and [(b.group, b.label) for b in groups] == [("camp", G.GroupName("camp")), ("sets", "Alpha"), ("sets", "Zulu")])
+    check(f"layout ({view}): camp items stand together by purpose before names are compared",
+          [c.itemID for c in llist(personal.cells) if c.group == "camp" and c.kind == "slot"]
+          == [279981, 288185, 278030, 279967, 279966, 279965, 279938])
+    empty_personal = build(dict(pins=[], view=view), [dict(key="1", itemID=1, name="Misc", group="misc")])
+    check(f"layout ({view}): Personal is absent when all three groups are empty",
+          all(s.id != "personal" for s in llist(empty_personal.sections)))
 
 
 lay = build()
@@ -949,6 +981,29 @@ g.ShelfControlCharDB = ltable(lua, dict(profile="p7"))
 ns.InitDB()
 check("profiles: a character whose profile is gone is on the standard one",
       ns.profile == "standard" and g.ShelfControlCharDB.profile is None and ns.Opt("cols") == 14)
+g.ShelfControlDB = ltable(lua, dict(version=8,
+    settings=dict(sectionOrder=["s1", "other", "sell"], customSections=[dict(id="s1", name="Mine")]),
+    rules={278030: "misc"},
+    profiles=dict(p1=dict(name="Raid", settings=dict(groupSections=dict(tools="crafting", sets="other"),
+        groupNames=dict(camp="Outdoors"), groupsAlways=dict(camp=True), groupsOff=dict(tools=True),
+        groupOrder=["sets", "camp", "tools"], sectionOrder=["other", "quest"],
+        groupTypes={"2:20": "gear"}, conditionGroups=dict(camp="misc")), rules={288185: "bags"}))))
+g.ShelfControlCharDB = ltable(lua, dict(profile="p1", pins=dict(bag=[6256, 211527], bank=[278030])))
+ns.InitDB()
+check("migration: an existing custom profile keeps manual locations, group settings, sorting and pins",
+      ns.profile == "p1" and G.SectionOf("camp") == "personal"
+      and G.SectionOf("tools") == "crafting" and G.SectionOf("sets") == "other"
+      and G.GroupName("camp") == "Outdoors" and G.IsAlways("camp") and not G.IsOn("tools")
+      and llist(ns.db.settings.groupOrder) == ["sets", "camp", "tools"]
+      and llist(G.Order(ns.db.settings.sectionOrder, G.AllSections()))[:2] == ["other", "quest"]
+      and G.ConditionGroup("camp") == "misc" and G.TypeGroup("2:20") == "gear" and ns.db.rules[288185] == "bags"
+      and llist(S.Pins(ns.cdb, "bag")) == [6256, 211527] and llist(S.Pins(ns.cdb, "bank")) == [278030])
+ns.UseProfile("standard")
+section_order = llist(G.Order(ns.db.settings.sectionOrder, G.AllSections()))
+check("migration: Personal follows the saved sections in Standard and takes the three default groups",
+      section_order[:3] == ["s1", "other", "sell"] and section_order[-1] == "personal"
+      and [g for g in llist(G.Listed()) if G.SectionOf(g) == "personal"] == ["camp", "tools", "sets"]
+      and ns.db.rules[278030] == "misc" and llist(S.Pins(ns.cdb, "bag")) == [6256, 211527])
 g.ShelfControlDB = None
 g.ShelfControlCharDB = None
 ns.InitDB()
@@ -956,6 +1011,9 @@ check("settings: a new player has the defaults", ns.Opt("bagTint") is True and n
       and ns.Opt("scale") == 1 and ns.Opt("anchor") == "auto")
 check("settings: a new player has the view «Shelves», and nothing saved about it",
       ns.Opt("view") == "shelves" and g.ShelfControlDB.settings.view is None)
+check("settings: a new profile shows Personal last and hides its empty groups",
+      llist(G.AllSections())[-1] == "personal" and G.SectionName("personal") == "Personal"
+      and all(G.SectionOf(g) == "personal" and not G.IsAlways(g) for g in ("camp", "tools", "sets")))
 ns.SetOpt("cols", 14)
 ns.SetOpt("cols", 9, "bank")
 check("settings: the bank has the bag's settings while «same as the bag» is on",

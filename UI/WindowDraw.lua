@@ -9,7 +9,7 @@ local PAD, TOP, TOOLBAR, FOOTER_H = W.PAD, W.TOP, W.TOOLBAR, W.FOOTER_H
 -- whose art this client lacks, shows the first letters of its name instead.
 local SHELF_ICONS = {
   consumables = "bags-icon-consumables", quest = "bags-icon-questitem", crafting = "bags-icon-profession-goods",
-  class = "bags-icon-reagents", sell = "bags-icon-junk", other = "bags-icon-multiple",
+  class = "bags-icon-reagents", sell = "bags-icon-junk", other = "bags-icon-multiple", personal = "bags-icon-equipment",
 }
 -- The strip «Pinned» is a shelf there too: a pin of the game's art, the first one this client has, in a ring
 -- of the game's art that looks like the one drawn into those bag icons.

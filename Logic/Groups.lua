@@ -22,11 +22,12 @@ local L = ns.L
 local G = {}
 ns.Groups = G
 
-G.SECTIONS = { "consumables", "quest", "crafting", "class", "sell", "other" }
+G.PERSONAL = "personal"
+G.SECTIONS = { "consumables", "quest", "crafting", "class", "sell", "other", G.PERSONAL }
 G.GROUPS = { "potions", "elixirs", "food", "consumables", "quest",
              "herbs", "metal", "leather", "cloth", "cooking", "alchemy", "enchanting", "parts", "elemental",
              "materials", "recipes",
-             "reagents", "auction", "vendor", "tools", "camp", "chests", "sets", "gear", "bags", "misc" }
+             "reagents", "auction", "vendor", "chests", "gear", "bags", "camp", "tools", "sets", "misc" }
 G.SECTION_OF = {
   potions = "consumables", elixirs = "consumables", food = "consumables", consumables = "consumables",
   quest = "quest",
@@ -35,7 +36,8 @@ G.SECTION_OF = {
   materials = "crafting", recipes = "crafting",
   reagents = "class",
   auction = "sell", vendor = "sell",
-  tools = "other", camp = "other", chests = "other", sets = "other", gear = "other", bags = "other", misc = "other",
+  chests = "other", gear = "other", bags = "other", misc = "other",
+  camp = G.PERSONAL, tools = G.PERSONAL, sets = G.PERSONAL,
 }
 G.VENDOR, G.AUCTION, G.QUEST, G.TOOLS, G.MISC, G.SETS = "vendor", "auction", "quest", "tools", "misc", "sets"
 -- «Pinned», the strip on top of a window, is a group too: it has a name, words, conditions and types like
@@ -192,11 +194,14 @@ function G.AllGroups()
   return list
 end
 
--- Every section in the default order: the built-in ones, then the player's own.
+-- Personal is last by default, including when G.Order adds it to an older saved order.
 function G.AllSections()
   local list = {}
-  for _, id in ipairs(G.SECTIONS) do table.insert(list, id) end
+  for _, id in ipairs(G.SECTIONS) do
+    if id ~= G.PERSONAL then table.insert(list, id) end
+  end
   for _, c in ipairs(sections) do table.insert(list, c.id) end
+  table.insert(list, G.PERSONAL)
   return list
 end
 
@@ -215,7 +220,7 @@ function G.SectionName(id)
 end
 
 -- The section a group stands in: where the player put it, else the one it came with (a group of his own
--- whose section is gone: the last built-in one).
+-- whose section is gone: Other).
 function G.SectionOf(group)
   if group == G.PINNED then return nil end
   local c = customByID[group]
@@ -270,7 +275,7 @@ local TYPE_GROUP = {
   ["15:1"] = "reagents",                           -- spell reagents
 }
 local CLASS_GROUP = { [0] = "consumables", [1] = "bags", [2] = "gear", [4] = "gear", [5] = "reagents", [6] = "reagents",
-                      [7] = "materials", [9] = "recipes", [11] = "bags", [12] = "misc", [13] = "tools" }
+                      [7] = "materials", [9] = "recipes", [11] = "bags", [12] = "misc" }
 
 -- The key of an item type: "<class>:<subclass>".
 function G.TypeKey(cls, sub) return (cls or -1) .. ":" .. (sub or 0) end
@@ -448,6 +453,13 @@ function G.Less(a, b)
   if a.itemID ~= b.itemID then return a.itemID < b.itemID end
   if (a.count or 0) ~= (b.count or 0) then return (a.count or 0) > (b.count or 0) end
   return (a.order or 0) < (b.order or 0)
+end
+
+function G.CampLess(a, b)
+  local order = ns.CAMP_ORDER
+  local pa, pb = order[a.itemID] or math.huge, order[b.itemID] or math.huge
+  if pa ~= pb then return pa < pb end
+  return G.Less(a, b)
 end
 
 -- Lower case for Latin and Russian letters, byte by byte (string.lower depends on the C locale and

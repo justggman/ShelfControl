@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0
+
+- The new «Personal» shelf comes last by default and holds «Camp», «Tools» and «Sets». Empty groups stay hidden by default. Existing profiles keep their custom group positions, sorting rules and pinned items.
+- «Camp» keeps all camp items in one group, ordered by purpose. This includes the Scarlet Banner, the Adventurer's Tent, the Fishing Rack, the Fishing Hut, the Fish Bowl and crafting stations.
+- «Tools» groups profession tools regardless of which professions your character knows. Consumables and reagents follow their own rules. A tool saved in an equipment set goes with its named set.
+
 ## 0.19.0
 
 - «Pinned» is a group like the others, at the top of the list in «Groups». Its page: its name, shown or hidden, above or below the groups, folded on the bag; what goes into it: the items you pinned (a click on one unpins it), the words of the name, conditions and item types.
