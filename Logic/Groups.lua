@@ -23,7 +23,7 @@ local G = {}
 ns.Groups = G
 
 G.PERSONAL = "personal"
-G.SECTIONS = { "consumables", "quest", "crafting", "class", "sell", "other", G.PERSONAL }
+G.SECTIONS = { G.PERSONAL, "consumables", "quest", "crafting", "class", "sell", "other" }
 G.GROUPS = { "potions", "elixirs", "food", "consumables", "quest",
              "herbs", "metal", "leather", "cloth", "cooking", "alchemy", "enchanting", "parts", "elemental",
              "materials", "recipes",
@@ -194,14 +194,11 @@ function G.AllGroups()
   return list
 end
 
--- Personal is last by default, including when G.Order adds it to an older saved order.
+-- Every section in the default order: the built-in ones, then the player's own.
 function G.AllSections()
   local list = {}
-  for _, id in ipairs(G.SECTIONS) do
-    if id ~= G.PERSONAL then table.insert(list, id) end
-  end
+  for _, id in ipairs(G.SECTIONS) do table.insert(list, id) end
   for _, c in ipairs(sections) do table.insert(list, c.id) end
-  table.insert(list, G.PERSONAL)
   return list
 end
 

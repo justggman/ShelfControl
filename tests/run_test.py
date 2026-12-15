@@ -259,14 +259,15 @@ G.Configure(ltable(lua, dict(custom=[dict(id="u1", name="Mine", section="s1"), d
                              sections=[own_sec], groupSections=dict(tools="s1", camp="s9"), sectionNames=dict(quest="Tasks"))))
 check("sections: a section of the player's own holds the groups he put in it, a built-in one too; a group whose "
       "section is gone stands where it came from",
-      llist(G.AllSections())[-2:] == ["s1", "personal"] and G.IsSection("s1") and G.IsCustomSection("s1") and not G.IsCustomSection("quest")
+      llist(G.AllSections())[0] == "personal" and llist(G.AllSections())[-1] == "s1"
+      and G.IsSection("s1") and G.IsCustomSection("s1") and not G.IsCustomSection("quest")
       and G.SectionName("s1") == "Fishing" and G.SectionName("quest") == "Tasks"
       and G.SectionOf("u1") == "s1" and G.SectionOf("tools") == "s1" and G.SectionOf("camp") == "personal"
       and G.SectionOf("u2") == "other" and G.SectionOf("potions") == "consumables")
 G.Configure(None)
 check("order: a saved order is made whole (unknown dropped, missing appended)",
       llist(G.Order(ltable(lua, ["sell", "nope", "quest"]), G.SECTIONS)) ==
-      ["sell", "quest", "consumables", "crafting", "class", "other", "personal"])
+      ["sell", "quest", "personal", "consumables", "crafting", "class", "other"])
 check("lower case: Latin, Russian and Ё, byte by byte", ns.Lower("Зелье ЛЕЧЕНИЯ Ёж Abc") == "зелье лечения ёж abc")
 check("order inside a group: weak and strong potions of one kind stand together",
       G.KindOf("Слабое лечебное зелье") == G.KindOf("Сильное лечебное зелье")
@@ -323,8 +324,8 @@ personal_stacks = [
 for view in ("shelves", "headers"):
     personal = build(dict(pins=[], view=view, shelfNames="always"), personal_stacks)
     groups = [b for b in llist(personal.blocks) if b.section.id == "personal"]
-    check(f"layout ({view}): Personal is last, with one Camp group and the sets named in order",
-          llist(personal.sections)[-1].id == "personal"
+    check(f"layout ({view}): Personal is first, with one Camp group and the sets named in order",
+          llist(personal.sections)[0].id == "personal"
           and [(b.group, b.label) for b in groups] == [("camp", G.GroupName("camp")), ("sets", "Alpha"), ("sets", "Zulu")])
     check(f"layout ({view}): camp items stand together by purpose before names are compared",
           [c.itemID for c in llist(personal.cells) if c.group == "camp" and c.kind == "slot"]
@@ -887,7 +888,7 @@ db = g.ShelfControlDB
 check("saved data: what 0.2.0 kept under «profTint» is the tint switch now",
       db.settings.profTint is None and db.settings.bagTint is False and ns.Opt("bagTint") is False)
 check("saved data: a window place kept by 0.2.0 is dropped, with its list of unlocked windows",
-      db.version == 8 and list(db.pos.items()) == [] and db.unlocked is None)
+      db.version == 9 and list(db.pos.items()) == [] and db.unlocked is None)
 check("settings: a number outside its limits is brought inside", ns.Opt("cols") == 20 and ns.Opt("cell") == 28)
 g.ShelfControlDB = ltable(lua, dict(version=5, chars={"Ann-R": dict(name="Ann", money=5), "Bad-R": 7,
                                                      "Odd-R": dict(money=1)}))
@@ -936,7 +937,7 @@ ns.InitDB()
 was = g.ShelfControlDB
 check("saved data: until 0.18.0 a bag nobody chose a view for was «Sections» - whoever played before keeps it, in a "
       "profile too; a chosen «Shelves» stays",
-      was.version == 8 and was.settings.view == "headers" and ns.Opt("view") == "headers"
+      was.version == 9 and was.settings.view == "headers" and ns.Opt("view") == "headers"
       and was.profiles.p1.settings.view == "shelves" and was.profiles.p2.settings.view == "headers")
 g.ShelfControlDB = ltable(lua, dict(version=7, settings=dict(hideVendor=True),
                                   profiles=dict(p1=dict(name="A", settings=dict(hideVendor=False)),
@@ -986,8 +987,11 @@ g.ShelfControlDB = ltable(lua, dict(version=8,
     rules={278030: "misc"},
     profiles=dict(p1=dict(name="Raid", settings=dict(groupSections=dict(tools="crafting", sets="other"),
         groupNames=dict(camp="Outdoors"), groupsAlways=dict(camp=True), groupsOff=dict(tools=True),
-        groupOrder=["sets", "camp", "tools"], sectionOrder=["other", "quest"],
-        groupTypes={"2:20": "gear"}, conditionGroups=dict(camp="misc")), rules={288185: "bags"}))))
+        groupOrder=["sets", "camp", "tools"], sectionOrder=["other", "quest", "personal", "removed"],
+        groupTypes={"2:20": "gear"}, conditionGroups=dict(camp="misc"), pinsAt="bottom"), rules={288185: "bags"}),
+        p2=dict(name="Manual", settings=dict(sectionOrder=["quest", "personal", "s2", "sell"],
+            customSections=[dict(id="s2", name="Manual shelf")])),
+        p3=dict(name="Default", settings={}))))
 g.ShelfControlCharDB = ltable(lua, dict(profile="p1", pins=dict(bag=[6256, 211527], bank=[278030])))
 ns.InitDB()
 check("migration: an existing custom profile keeps manual locations, group settings, sorting and pins",
@@ -995,15 +999,26 @@ check("migration: an existing custom profile keeps manual locations, group setti
       and G.SectionOf("tools") == "crafting" and G.SectionOf("sets") == "other"
       and G.GroupName("camp") == "Outdoors" and G.IsAlways("camp") and not G.IsOn("tools")
       and llist(ns.db.settings.groupOrder) == ["sets", "camp", "tools"]
-      and llist(G.Order(ns.db.settings.sectionOrder, G.AllSections()))[:2] == ["other", "quest"]
+      and llist(G.Order(ns.db.settings.sectionOrder, G.AllSections()))[:3] == ["personal", "other", "quest"]
       and G.ConditionGroup("camp") == "misc" and G.TypeGroup("2:20") == "gear" and ns.db.rules[288185] == "bags"
+      and ns.Opt("pinsAt") == "bottom"
       and llist(S.Pins(ns.cdb, "bag")) == [6256, 211527] and llist(S.Pins(ns.cdb, "bank")) == [278030])
+ns.UseProfile("p2")
+check("migration: an old manual position before an existing custom section is kept",
+      llist(G.Order(ns.db.settings.sectionOrder, G.AllSections()))[:4] == ["quest", "personal", "s2", "sell"])
+ns.UseProfile("p3")
+check("migration: an untouched old profile uses the new default without saving an order",
+      ns.db.settings.sectionOrder is None and llist(G.AllSections())[0] == "personal")
 ns.UseProfile("standard")
 section_order = llist(G.Order(ns.db.settings.sectionOrder, G.AllSections()))
-check("migration: Personal follows the saved sections in Standard and takes the three default groups",
-      section_order[:3] == ["s1", "other", "sell"] and section_order[-1] == "personal"
+check("migration: Personal precedes the saved sections in Standard and takes the three default groups",
+      section_order[:4] == ["personal", "s1", "other", "sell"]
       and [g for g in llist(G.Listed()) if G.SectionOf(g) == "personal"] == ["camp", "tools", "sets"]
       and ns.db.rules[278030] == "misc" and llist(S.Pins(ns.cdb, "bag")) == [6256, 211527])
+g.ShelfControlDB.settings.sectionOrder = ltable(lua, ["other", "quest", "personal"])
+ns.InitDB()
+check("migration: a manually saved bottom position after the migration survives reload",
+      llist(ns.db.settings.sectionOrder) == ["other", "quest", "personal"])
 g.ShelfControlDB = None
 g.ShelfControlCharDB = None
 ns.InitDB()
@@ -1011,8 +1026,8 @@ check("settings: a new player has the defaults", ns.Opt("bagTint") is True and n
       and ns.Opt("scale") == 1 and ns.Opt("anchor") == "auto")
 check("settings: a new player has the view «Shelves», and nothing saved about it",
       ns.Opt("view") == "shelves" and g.ShelfControlDB.settings.view is None)
-check("settings: a new profile shows Personal last and hides its empty groups",
-      llist(G.AllSections())[-1] == "personal" and G.SectionName("personal") == "Personal"
+check("settings: a new profile shows Personal first and hides its empty groups",
+      llist(G.AllSections())[0] == "personal" and G.SectionName("personal") == "Personal"
       and all(G.SectionOf(g) == "personal" and not G.IsAlways(g) for g in ("camp", "tools", "sets")))
 ns.SetOpt("cols", 14)
 ns.SetOpt("cols", 9, "bank")

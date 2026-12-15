@@ -49,6 +49,30 @@ test("«Pinned» below the groups stands under the last of them", function()
   assertTrue(bag.pinsFrame:GetTop() <= h:GetBottom())
 end)
 
+for _, view in ipairs({ "shelves", "headers" }) do
+  test(view .. ": Personal is first with Pinned above, below or hidden", function()
+    local bag = K.Reset()
+    ns.SetOpt("view", view)
+    ns.SetGroupAlways("tools", true)
+    ns.SetOpt("pinsAt", "top")
+    K.Run()
+    assertEquals("personal", bag.lay.sections[1].id)
+    assertTrue(bag.pinsFrame:IsShown())
+    assertTrue(bag.pinsFrame:GetBottom() >= bag.scroll:GetTop())
+
+    ns.SetOpt("pinsAt", "bottom")
+    K.Run()
+    assertEquals("personal", bag.lay.sections[1].id)
+    assertTrue(bag.pinsFrame:IsShown())
+    assertTrue(bag.pinsFrame:GetTop() <= bag.scroll:GetBottom())
+
+    ns.SetOpt("pins", false)
+    K.Run()
+    assertEquals("personal", bag.lay.sections[1].id)
+    assertFalse(bag.pinsFrame:IsShown())
+  end)
+end
+
 test("a word of «Pinned» brings the items with it in the name into the strip", function()
   local bag = K.Reset()
   local _, _, _, id = K.ItemOf(bag, "herbs")

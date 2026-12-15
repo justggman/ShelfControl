@@ -98,7 +98,28 @@ ns.CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
 -- The settings of the account, whatever the profile.
 local ACCOUNT = { language = true, theme = true }
 
-local DB_VERSION = 8
+local DB_VERSION = 9
+
+local function MoveDefaultPersonal(s)
+  local order = s.sectionOrder
+  if type(order) ~= "table" then return end
+  local G = ns.Groups
+  local known = {}
+  for _, id in ipairs(G.SECTIONS) do known[id] = true end
+  for _, c in ipairs(type(s.customSections) == "table" and s.customSections or {}) do
+    if type(c) == "table" and type(c.id) == "string" then known[c.id] = true end
+  end
+  local personal, last
+  for i, id in ipairs(order) do
+    if known[id] then last = i end
+    if id == G.PERSONAL then personal = i end
+  end
+  -- The old default put Personal last. An earlier saved position reflects a manual order.
+  if personal and personal ~= last then return end
+  if personal then table.remove(order, personal) end
+  table.insert(order, 1, G.PERSONAL)
+end
+
 function ns.InitDB()
   local db = ShelfControlDB
   local fresh = type(db) ~= "table"
@@ -117,7 +138,7 @@ function ns.InitDB()
   db.ui = type(db.ui) == "table" and db.ui or {}                 -- the settings window: the tab it was left on
   db.settings = type(db.settings) == "table" and db.settings or {}
   -- until 0.10.0 the second view was the switch «compact»
-  local function View(s)
+  local function MigrateSettings(s)
     if s.compact then s.view = "shelves" end
     s.compact = nil
     -- until 0.13.0 a collapsed shelf kept its place under the switch «shelfStays»
@@ -132,8 +153,9 @@ function ns.InitDB()
       if s.groupsAlways.vendor == nil then s.groupsAlways.vendor = false end
     end
     s.hideVendor = nil
+    if was < 9 then MoveDefaultPersonal(s) end
   end
-  View(db.settings)
+  MigrateSettings(db.settings)
   -- 0.2.0 called the tint of bags of another type «profTint»
   if db.settings.profTint ~= nil then db.settings.bagTint, db.settings.profTint = db.settings.profTint, nil end
   -- 0.3.0 had a switch «collapse»: off, nothing was shown folded whatever was kept. A click folds always
@@ -165,7 +187,7 @@ function ns.InitDB()
       db.profiles[id] = nil
     else
       p.settings = type(p.settings) == "table" and p.settings or {}
-      View(p.settings)
+      MigrateSettings(p.settings)
       p.rules = type(p.rules) == "table" and p.rules or {}
     end
   end
