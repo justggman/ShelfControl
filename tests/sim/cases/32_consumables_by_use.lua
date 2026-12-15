@@ -46,9 +46,22 @@ test("«everything like it» moves the rum's own type, also back to its type's g
     if e.id == "type.0:5" then edits[#edits + 1] = e end
   end
   assertEquals(1, #edits)
+  assertEquals(ns.L.SET_EDIT_BY_USE, edits[1].old)        -- taken back, it goes by use again
   ns.Setup.GroupEdits.Revert(edits)
   assertNil(ShelfControlDB.settings.groupTypes)
   assertEquals("elixirs", GroupOf(bag, RUM))
+end)
+
+test("a type that is not a consumable keeps its group's name as what was before", function()
+  K.Reset()
+  assertTrue(ns.SetTypeGroup("7:5", "food"))
+  local old
+  for _, e in ipairs(ns.Setup.GroupEdits.OfGroup("food")) do
+    if e.id == "type.7:5" then old = e.old end
+  end
+  assertEquals(G.GroupName("cloth"), old)
+  assertTrue(ns.SetTypeGroup("7:5", nil))
+  assertNil(ShelfControlDB.settings.groupTypes)
 end)
 
 test("this one alone: the rum's own move, taken back by moving it home", function()

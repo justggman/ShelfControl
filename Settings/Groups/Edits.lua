@@ -129,10 +129,11 @@ function Edits.Sorting()
   end
   for _, key in ipairs(Sorted(Map("groupTypes"))) do
     local group = G.TypeGroup(key)
-    -- a consumable type kept in its own group is a choice too: its items no longer go by their use
+    -- a consumable type kept in its own group is a choice too: its items no longer go by their use, and
+    -- taken back they do again
     if group ~= G.DefaultTypeGroup(key) or G.ByUse(key) then
       Add({ id = "type." .. key, group = group, name = ns.TypeName(key), value = InGroup(group),
-            old = G.GroupName(G.DefaultTypeGroup(key)), Revert = function() ns.SetTypeGroup(key, nil) end })
+            old = G.ByUse(key) and T.SET_EDIT_BY_USE or G.GroupName(G.DefaultTypeGroup(key)), Revert = function() ns.SetTypeGroup(key, nil) end })
     end
   end
   return list

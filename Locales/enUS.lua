@@ -421,6 +421,7 @@ ns.LOCALES.enUS = {
   SET_EDIT_OWN = "your own",
   SET_EDIT_USUAL = "usual",
   SET_EDIT_BY_RULES = "by the rules",
+  SET_EDIT_BY_USE = "by use",
   SET_EDIT_WORD = "Word %s",
   SET_GROUP_PHRASE = "%s · on the bag: %d",
   SET_ALL_GROUPS = "All groups",

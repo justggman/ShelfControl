@@ -364,6 +364,8 @@ check("consumables: the player's move of one item wins over its use and is taken
       and G.SetRule(rum_rules, 21151, "elixirs", "elixirs") and rum_rules[21151] is None)
 
 en, ru = ns.LOCALES.enUS, ns.LOCALES.ruRU
+check("languages: what a consumable type went by before the player's choice - «by use», «по назначению»",
+      en.SET_EDIT_BY_USE == "by use" and ru.SET_EDIT_BY_USE == "по назначению")
 missing = [k for k, _ in en.items() if k != "TITLE" and ru[k] is None]
 check("languages: ruRU has every string of enUS", not missing, str(missing[:5]))
 fmt_bad = [k for k, v in en.items() if ru[k] is not None and v.count("%") != ru[k].count("%")]

@@ -416,6 +416,7 @@ ns.LOCALES.ruRU = {
   SET_EDIT_OWN = "свой",
   SET_EDIT_USUAL = "обычный",
   SET_EDIT_BY_RULES = "по правилам",
+  SET_EDIT_BY_USE = "по назначению",
   SET_EDIT_WORD = "Слово %s",
   SET_GROUP_PHRASE = "%s · на сумке %d",
   SET_ALL_GROUPS = "Все группы",
