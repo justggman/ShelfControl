@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.21.0
 
 - Consumables line up by use, weaker on the left: «Potions» holds what you use in a fight (healing potions, bandages, mana potions, potions that restore both, speed potions), «Elixirs» what you use before one (buffs, water walking and the like, sharpening stones), «Food» your provisions (food, water, alcohol). The use and its strength come from the game's spell data; what it does not describe stays where its item type puts it.
-- Fishing lures are in «Tools», right after the fishing pole.
-- An item keeps its own type: «All like it» and the groups you chose for item types go by that type, and items you moved yourself stay where you put them.
+- Fishing lures are in «Tools», right after the fishing pole, weaker first.
+- Your own choices stay as they were: items you moved yourself keep their place, and «All like it» moves every item of the same type. Under «Changed» a consumable type you moved shows «by use» as where it was before.
 - A part of a stack split off with Shift-click and let go on a «+», a group name, a section header or the empty space of the window goes into a free slot and keeps a cell of its own until the window closes.
 
 ## 0.20.0
