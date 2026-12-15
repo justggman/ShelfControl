@@ -343,14 +343,15 @@ function ns.DeleteSection(id)
 end
 
 -- The group of an item type. key: G.TypeKey(class, subclass), or a list of such keys.
--- group nil: the group each type came with.
+-- group nil: the group each type came with. A consumable type keeps even the group it came with: some of
+-- its items go to the group of their use (G.ByUse), the player's choice takes them all.
 function ns.SetTypeGroup(key, group)
   local keys = type(key) == "table" and key or { key }
   if type(keys[1]) ~= "string" or (group ~= nil and not G.IsGroup(group)) then return false end
   local s = ns.db.settings
   local types = type(s.groupTypes) == "table" and s.groupTypes or {}
   for _, k in ipairs(keys) do
-    types[k] = group ~= G.DefaultTypeGroup(k) and group or nil
+    types[k] = (group ~= G.DefaultTypeGroup(k) or G.ByUse(k)) and group or nil
   end
   s.groupTypes = next(types) and types or nil
   ns.OnSettingChanged("groups")

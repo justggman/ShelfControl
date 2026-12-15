@@ -297,6 +297,8 @@ function G.UseRank(id)
 end
 local USE_TIER = { "0:1", "0:1", "0:1", "0:1", "0:1", "0:2", "0:2", "0:2", "0:5", "0:5", "0:5", "0:5" }
 local USE_GROUPS = { potions = true, elixirs = true, food = true, consumables = true }
+-- Can items of the type go to the group of their use instead of the type's own?
+function G.ByUse(key) return USE_GROUPS[G.DefaultTypeGroup(key)] == true end
 
 -- it: { id, cls, sub, q, sell, bind, bound, quest, needed, slotless, set } - class and subclass, quality, vendor
 -- price in copper, bind type, whether the bag slot says this copy is already bound, whether the bag slot
@@ -324,12 +326,10 @@ local function Base(it, noPin)
   local key = use == "consumables" and G.TypeKey(CONSUMABLE, 8) or G.TypeKey(c, it.sub)
   local default = G.DefaultTypeGroup(key)
   -- a consumable goes to the group of its use (ns.CONSUMABLE_ORDER, from the game's spell data): a rum that
-  -- buffs is a preparation, a drink that only gets one drunk is provisions; not when the player chose a
-  -- group for its own type
+  -- buffs is a preparation, a drink that only gets one drunk is provisions. Only the group it comes with
+  -- changes: its type stays its own (the reason, «everything like it», the player's choice for that type)
   local tier = USE_TIER[G.UseRank(it.id) or 0]
-  if tier and USE_GROUPS[default] and not types[key] and G.DefaultTypeGroup(tier) ~= default then
-    key, default = tier, G.DefaultTypeGroup(tier)
-  end
+  if tier and USE_GROUPS[default] then default = G.DefaultTypeGroup(tier) end
   if gear and default == "gear" then
     if it.slotless then
       default = G.MISC                               -- a token or a stone the game files under armor

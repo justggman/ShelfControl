@@ -197,7 +197,7 @@ check("conditions: an item's group is given by a condition or by its type, and t
       and reason(dict(id=1, cls=4, sub=2, q=2, sell=50, bind=2)) == ["cond", "boe"]
       and reason(dict(id=3371, cls=7, sub=11, q=1, sell=1)) == ["cond", "alchemy"]
       and reason(dict(id=1, cls=0, sub=7, q=1, sell=1)) == ["type", "0:7"]
-      and reason(dict(id=5514, cls=4, sub=0, q=1, sell=0, slotless=True)) == ["type", "0:1"]
+      and reason(dict(id=5514, cls=4, sub=0, q=1, sell=0, slotless=True)) == ["type", "0:8"]
       and reason(dict(id=999001, cls=4, sub=0, q=1, sell=0, slotless=True)) == ["type", "4:0"])
 rules = lua.table()
 G.SetRule(rules, 123, "vendor", "potions")
@@ -337,6 +337,31 @@ check("consumables: the group the player chose for a type wins over the use (a d
       "the type), the other types still go by use",
       group_by_use(9260, 0, 1) == "elixirs" and group_by_use(21151, 0, 5) == "elixirs")
 G.Configure()
+def use_reason(i, cls, sub):
+    return reason(dict(id=i, cls=cls, sub=sub, q=1, sell=1))
+check("consumables: an item that goes by its use keeps its own type as the reason («everything like it»): the "
+      "sharpening stone «Other» 0:8, the rum «Food and drink» 0:5, the volatile rum «Potion» 0:1",
+      use_reason(7964, 0, 8) == ["type", "0:8"] and use_reason(21151, 0, 5) == ["type", "0:5"]
+      and use_reason(9260, 0, 1) == ["type", "0:1"] and group_by_use(7964, 0, 8) == "elixirs")
+G.Configure(ltable(lua, dict(types={"0:2": "food"})))
+check("consumables: the player's choice for another type does not take an item that only went to that type's "
+      "group by use - all elixirs to «Food»: the rum and the stone stay in «Elixirs»",
+      group_by_use(21151, 0, 5) == "elixirs" and group_by_use(7964, 0, 8) == "elixirs"
+      and group_by_use(999004, 0, 2) == "food")
+G.Configure(ltable(lua, dict(types={"0:8": "misc"})))
+check("consumables: the choice for the stone's own type («Other») takes it", group_by_use(7964, 0, 8) == "misc")
+G.Configure(ltable(lua, dict(types={"0:5": "potions"})))
+check("consumables: the player's choice for the item's own type takes it (all «Food and drink» to «Potions»: "
+      "the rum too)", group_by_use(21151, 0, 5) == "potions" and group_by_use(5525, 0, 5) == "potions")
+G.Configure(ltable(lua, dict(types={"0:5": "food"})))
+check("consumables: all of its type sent back to the type's own group takes the rum there too",
+      group_by_use(21151, 0, 5) == "food")
+G.Configure()
+check("consumables: the choice taken back - the rum goes by its use again", group_by_use(21151, 0, 5) == "elixirs")
+rum_rules = ltable(lua, {21151: "food"})
+check("consumables: the player's move of one item wins over its use and is taken back by moving it home",
+      G.GroupOf(ltable(lua, {21151: "food"}), ltable(lua, dict(id=21151, cls=0, sub=5)), "elixirs") == "food"
+      and G.SetRule(rum_rules, 21151, "elixirs", "elixirs") and rum_rules[21151] is None)
 
 en, ru = ns.LOCALES.enUS, ns.LOCALES.ruRU
 missing = [k for k, _ in en.items() if k != "TITLE" and ru[k] is None]
