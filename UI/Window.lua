@@ -665,6 +665,8 @@ function W:Context()
     groupGap = ns.Opt("groupGap"),
     sectionRows = ns.db.settings.sectionRows,
     reserve = not self.snapshot and ns.Opt("reserve"),
+    -- the reserve cells off: the «+» under the key, a row opened for it where needed (W:PlusRoom)
+    plusRows = not self.snapshot and not ns.Opt("reserve"),
     swap = self:SwapCells(),
     sectionOrder = ns.db.settings.sectionOrder,
     groupOrder = ns.db.settings.groupOrder,
@@ -728,8 +730,10 @@ function W:Relayout()
     return
   end
   self.lay = L.Build(self.units, self:Context())
-  -- «Shelves»: the key is already held, the rows stand open for the tags (W:ModChanged)
-  if self.lay.roomable and ns.ModDown() then L.Reflow(self.lay, self:Collapsed(), true) end
+  -- the key is already held: the rows stand open for the tags of «Shelves» and the «+» (W:ModChanged)
+  if (self.lay.roomable or self.lay.plusRoomable) and ns.ModDown() then
+    L.Reflow(self.lay, self:Collapsed(), true, self:PlusRoom())
+  end
   local t2 = Clock()
   self:Draw()
   self.perf = { scan = t1 - t0, layout = t2 - t1, draw = Clock() - t2, items = #self.stacks }

@@ -133,6 +133,8 @@ local function Count(u) return u.total or u.count or 0 end
 --                 number of it. shelfDensity: the same for «Shelves», with shelfRowGap, shelfGap, nameH, tagH
 --   sectionRows   { [section] = true } sections where every small group starts a new row
 --   reserve       false: no reserve cells
+--   plusRows      true: the reserve cells are off and the «+» shows under the key (W:PaintSpare): while the key
+--                 is held a group whose «+» has no room after its last item gets a row for it (L.Reflow)
 --   swap          true: every group that holds an item gets a swap cell after its reserve: a click on it moves the
 --                 group to the other window (the bank is open). A group whose items fill their rows gets a row
 --                 for it, so every group can be moved.
@@ -162,6 +164,7 @@ function L.Build(units, ctx)
   local lay = { g = g, q = q, pins = {}, sections = {}, blocks = {}, cells = {}, seps = {}, empties = {}, unplaced = {},
                 shelves = shelves, stays = shelves and q.collapse ~= "bottom", slim = shelves and q.collapse == "slim", swap = swap,
                 roomable = shelves and q.altTags == "room" and q.names ~= "always", room = false,
+                plusRoomable = ctx.plusRows == true and ctx.reserve == false, plusRoom = false,
                 pinsOn = ctx.pinsOn ~= false and ctx.pins ~= nil, pinsAt = ctx.pinsAt == "bottom" and "bottom" or "top" }
 
   -- «Pinned»: the player's order, stacks of one item by slot order; then what its rules take, in the
@@ -267,10 +270,9 @@ function L.Build(units, ctx)
         elseif not single or G.IsCustom(gid) then label = G.GroupName(gid) end
         -- a folded group is its label alone; its cells exist (new items still find their places) but are not drawn
         local folded = not shelves and label ~= nil and ctx.folded ~= nil and ctx.folded[gid] == true
-        -- + the reserve; an empty group keeps one, and a group whose items fill their rows has none: a
-        -- reserve would take a row of the window for itself
-        local full = #entries > 0 and #entries % g.cols == 0
-        local nRes = ((reserve and not full) or #entries == 0) and 1 or 0
+        -- + the reserve, always right after the last item (a new row when that row is full); an empty
+        -- group keeps one with the reserve cells off too
+        local nRes = (reserve or #entries == 0) and 1 or 0
         -- + the swap cell, after the reserve; it may open a row of its own
         local nSwap = (swap and #entries > 0) and 1 or 0
         local n = #entries + nRes + nSwap
@@ -465,8 +467,61 @@ end
 -- (lay.emptyName); the block in a row of labelled groups has its label above it (lay.emptyLabel).
 -- lay.emptyAt says where it went: "pins" (its x, y are the strip's, top or bottom: lay.emptyIn), "line", "icons", "top",
 -- "bottom", "each".
+-- While the key is held (lay.plusRoom): the place of the spare «+» of every drawn group with no reserve or swap
+-- cell - right after its last item, else at the left of a row under it - is that free, from the geometry of
+-- the sections alone (y from the top of the body)? Where neither is, a row opens under the last item: the
+-- section's tops (ry) from which everything moves down a step, { [sec] = { ry, ... } }. L.Spares places the
+-- «+» there afterwards.
+local function PlusRows(lay)
+  local rows = {}
+  if not lay.plusRoom then return rows end
+  local g = lay.g
+  local last, reserved = {}, {}
+  for _, c in ipairs(lay.cells) do
+    last[c.block] = c
+    if c.kind == "reserve" or c.kind == "swap" then reserved[c.block] = true end
+  end
+  for _, blk in ipairs(lay.blocks) do
+    local sec, c = blk.section, last[blk]
+    if c and not reserved[blk] and not blk.folded and not sec.collapsed then
+      local function Free(x, ry)
+        if x + g.cell > g.width or ry + g.cell > sec.bodyH0 + 0.5 then return false end
+        if lay.shelves then
+          for _, o in ipairs(lay.cells) do
+            if o.block.section == sec and x < o.x + g.cell and o.x < x + g.cell and ry < o.ry + g.cell and o.ry < ry + g.cell then
+              return false
+            end
+          end
+        else
+          for _, o in ipairs(lay.blocks) do
+            if o ~= blk and o.section == sec and x < o.x + o.w and o.x < x + g.cell and ry < o.ry + o.h0 and o.ry < ry + g.cell then
+              return false
+            end
+          end
+        end
+        return true
+      end
+      if not Free(c.x + g.step, c.ry) and not Free(blk.rects[#blk.rects].x, c.ry + g.step) then
+        rows[sec] = rows[sec] or {}
+        table.insert(rows[sec], c.ry + g.cell)
+      end
+    end
+  end
+  return rows
+end
+
 local function Stack(lay)
   local g, q = lay.g, lay.q
+  -- the rows opened for the «+» (PlusRows): how far a thing of a section that starts at ry moves down (a row
+  -- of cells, with the gap the rows of a shelf open for the tags)
+  local plusRows = PlusRows(lay)
+  local function Grow(sec, ry)
+    local n = 0
+    for _, at in ipairs(plusRows[sec] or {}) do
+      if ry == nil or ry >= at - 0.5 then n = n + 1 end
+    end
+    return n * (g.step + (lay.room and sec.roomD or 0))
+  end
   local shelves = lay.shelves
   local list, each = EmptyCells(lay.emptySrc, lay.emptyEach)
   local n = #list
@@ -558,7 +613,7 @@ local function Stack(lay)
     for _, sec in ipairs(lay.sections) do
       local d = Open(sec)
       sec.rowGap = sec.rowGap0 + d
-      sec.bodyH = sec.bodyH0 + (sec.rows - 1) * d
+      sec.bodyH = sec.bodyH0 + (sec.rows - 1) * d + Grow(sec)
       local drawn = Drawn(sec)
       -- how far a tag may rise above the shelf without crossing the line (or «Pinned») above it
       local half = math.floor((q.shelfGap - 1) / 2)
@@ -611,7 +666,7 @@ local function Stack(lay)
       y = ownRows * g.step - L.GAP + q.pinAfter
     end
     for i, sec in ipairs(lay.sections) do
-      sec.rowGap, sec.bodyH = sec.rowGap0, sec.bodyH0
+      sec.rowGap, sec.bodyH = sec.rowGap0, sec.bodyH0 + Grow(sec)
       y = y + (i == 1 and 0 or q.sectionGap)
       sec.y = y
       y = y + q.headerH
@@ -638,22 +693,22 @@ local function Stack(lay)
   for _, blk in ipairs(lay.blocks) do
     local sec = blk.section
     local d = Open(sec)
-    blk.y = sec.bodyY + blk.ry + blk.row * d
-    blk.h = blk.h0 + (blk.rows - 1) * d
-    for _, r in ipairs(blk.rects) do r.y = sec.bodyY + r.ry + r.row * d end
+    blk.y = sec.bodyY + blk.ry + blk.row * d + Grow(sec, blk.ry)
+    blk.h = blk.h0 + (blk.rows - 1) * d + Grow(sec, blk.ry + blk.h0 - 1) - Grow(sec, blk.ry)
+    for _, r in ipairs(blk.rects) do r.y = sec.bodyY + r.ry + r.row * d + Grow(sec, r.ry) end
   end
   for _, c in ipairs(lay.cells) do
     local sec = c.block.section
-    c.y = sec.bodyY + c.ry + c.row * Open(sec)
+    c.y = sec.bodyY + c.ry + c.row * Open(sec) + Grow(sec, c.ry)
   end
-  for _, s in ipairs(lay.seps) do s.y = s.section.bodyY + s.ry + s.row * Open(s.section) end
+  for _, s in ipairs(lay.seps) do s.y = s.section.bodyY + s.ry + s.row * Open(s.section) + Grow(s.section, s.ry) end
 
   if at and at.at == "pins" then
     lay.emptyIn = "pins"
     Rows(at.col * g.step, (lay.pinRows - 1) * g.step, n)
   elseif at and at.at == "line" then
     local sec, l = at.sec, at.line
-    local y0 = sec.bodyY + l.ry + l.row * Open(sec)
+    local y0 = sec.bodyY + l.ry + l.row * Open(sec) + Grow(sec, l.ry)
     Rows(at.col * g.step, y0, n)
     if l.labelled then
       lay.emptyLabel = { x = at.col * g.step, y = y0 - l.labelH, w = at.need * g.step - L.GAP, h = l.labelH + g.cell }
@@ -671,9 +726,14 @@ end
 
 -- The sections open or collapsed (collapsed: { [section] = true }), and «Empty» with them (Stack). room (nil:
 -- as it was): the player's key is held and the rows of the unlabelled shelves open for the tags
--- (lay.roomable); nothing changes its column.
-function L.Reflow(lay, collapsed, room)
-  if room ~= nil then lay.room = room and lay.roomable or false end
+-- (lay.roomable), and a row opens for a «+» with no room after its group's last item (lay.plusRoomable,
+-- PlusRows; plus, when given, says that apart from room); nothing changes its column.
+function L.Reflow(lay, collapsed, room, plus)
+  if room ~= nil then
+    lay.room = room and lay.roomable or false
+    if plus == nil then plus = room end
+    lay.plusRoom = plus and lay.plusRoomable or false
+  end
   for _, sec in ipairs(lay.sections) do sec.collapsed = collapsed and collapsed[sec.id] or false end
   Stack(lay)
 end
@@ -759,9 +819,10 @@ function L.IsDrawn(cell)
 end
 
 -- The «spares»: the place right after the last cell of every drawn group that has no reserve or swap cell, where
--- a whole cell fits and nothing moves for it - inside the width, and with nothing else of its row over
--- those columns (another group, «Empty»). The window shows a «+» there while the player's key is held
--- (W:PaintSpare). Reads the finished layout only; changes nothing in it.
+-- a whole cell fits - inside the width, and with nothing else of its row over those columns (another group,
+-- «Empty»); else the first column of the group in the row under its last cell, inside its section (the row
+-- L.Reflow opens for it while the key is held, PlusRows). The window shows a «+» there while the player's key
+-- is held (W:PaintSpare). Reads the finished layout only; changes nothing in it.
 function L.Spares(lay)
   local g = lay.g
   local last, reserved = {}, {}
@@ -789,16 +850,22 @@ function L.Spares(lay)
   for _, blk in ipairs(lay.blocks) do
     local c = last[blk]
     if c and not reserved[blk] and L.IsDrawn(c) then
-      local x = c.x + g.step
-      local free = x + g.cell <= g.width
-      for _, o in ipairs(taken) do
-        if o ~= blk and x < o.x + o.w and o.x < x + g.cell and c.y < o.y + o.h and o.y < c.y + g.cell then
-          free = false
+      local sec = blk.section
+      local function Free(x, y)
+        if x + g.cell > g.width or y + g.cell > sec.bodyY + sec.bodyH + 0.5 then return false end
+        for _, o in ipairs(taken) do
+          if o ~= blk and x < o.x + o.w and o.x < x + g.cell and y < o.y + o.h and o.y < y + g.cell then return false end
         end
+        return true
       end
-      if free then
+      local x, y = c.x + g.step, c.y
+      if not Free(x, y) then
+        x, y = blk.rects[#blk.rects].x, c.y + g.step + (lay.room and sec.roomD or 0)
+        if not Free(x, y) then x = nil end
+      end
+      if x then
         spares[#spares + 1] = { kind = "reserve", state = "reserve", spare = true, group = blk.group, block = blk,
-                                x = x, y = c.y }
+                                x = x, y = y }
       end
     end
   end

@@ -495,10 +495,12 @@ for st in stacks:
         per_group[st["group"]] = per_group.get(st["group"], 0) + 1
 big, big_n = max(per_group.items(), key=lambda kv: kv[1])
 layf = build(dict(cols=big_n))
-check("layout: a group whose items fill its rows has no reserve (it would take a row for itself)",
-      big_n >= 6 and not any(c.kind == "reserve" and c.group == big for c in llist(layf.cells))
-      and all(sum(1 for c in llist(layf.cells) if c.kind == "reserve" and c.group == g) == 1
-              for g, n in per_group.items() if n % big_n))
+bigr = [c for c in llist(layf.cells) if c.group == big]
+bigbr = next(b for b in llist(layf.blocks) if b.group == big)
+check("layout: a group whose items fill its rows gets its reserve at the start of a row of its own (2026-12-19)",
+      big_n >= 6 and bigr[-1].kind == "reserve" and bigr[-1].x == bigbr.x
+      and bigr[-1].y > max(c.y for c in bigr[:-1])
+      and all(sum(1 for c in llist(layf.cells) if c.kind == "reserve" and c.group == g) == 1 for g in per_group))
 lay8 = build(dict(cols=8, cell=40))
 c8 = llist(lay8.cells)
 check("settings: 8 columns of 40 px", lay8.g.width == 8 * 47 - 7 and all(c.x + 40 <= lay8.g.width for c in c8)
@@ -904,16 +906,17 @@ layfs = build(dict(cols=big_n, swap=True))
 bigc = [c for c in llist(layfs.cells) if c.group == big]
 bigb = next(b for b in llist(layfs.blocks) if b.group == big)
 bigb0 = next(b for b in llist(layf.blocks) if b.group == big)
-check("swap: a group that fills its rows gets the swap cell at the start of a row of its own; still no reserve",
-      bigc[-1].kind == "swap" and bigc[-1].x == bigb.x and bigc[-1].y > max(c.y for c in bigc[:-1])
-      and not any(c.kind == "reserve" for c in bigc) and bigb.h == bigb0.h + layfs.g.step, f"{bigb.h} {bigb0.h}")
+check("swap: a group that fills its rows gets its reserve at the start of a row of its own, the swap cell right after it",
+      bigc[-2].kind == "reserve" and bigc[-2].x == bigb.x and bigc[-2].y > max(c.y for c in bigc[:-2])
+      and bigc[-1].kind == "swap" and bigc[-1].y == bigc[-2].y and bigc[-1].x == bigc[-2].x + layfs.g.step
+      and bigb.h == bigb0.h, f"{bigb.h} {bigb0.h}")
 before = positions(layfs)
 extra = [dict(key=f"9:{i}", bag=9, slot=i, itemID=118, count=1, name="Minor Healing Potion", ilvl=5, group=big, order=2000 + i)
          for i in (1, 2)]
 unpl = Lay.Reconcile(layfs, ltable(lua, stacks + extra), rctx())[0]
-check("swap: a new item never takes the swap cell: with no reserve and no gap it waits in «New»",
-      sorted(u.key for u in llist(unpl)) == ["9:1", "9:2"]
-      and [c for c in llist(layfs.cells) if c.group == big][-1].kind == "swap" and positions(layfs) == before)
+check("swap: a new item never takes the swap cell: the first takes the reserve, the second waits in «New»",
+      sorted(u.key for u in llist(unpl)) == ["9:2"]
+      and [c for c in llist(layfs.cells) if c.group == big][-1].kind == "swap")
 check("swap: no «+» spare beside a swap cell (the reserve cells off)", len(llist(Lay.Spares(build(dict(swap=True, reserve=False))))) == 0)
 
 # ------------------------------------------------------------------ 3. store (pure)

@@ -100,6 +100,13 @@
   its rows gets it on a row of its own: the window may grow a row or two while the bank is open. An
   empty group has none. The setting `swapCell` (next to the «+» cells, on by default) turns it off;
   then the key turns the «+» into the button and badges the names, as before. The «+» does not change.
+- **The «+» always ends a group** (2026-12-19, the maintainer's choice, after "with many items in one
+  place Alt shows no «+» at the end"). It stands right after the group's last item; when that row has no
+  room for it (judged by where the last item really is, not by the count), it goes to a new row. No
+  exceptions: with the «+» cells on a group that fills its rows gets the «+» on a row of its own and the
+  window grows a row; with them off the «+» shows only under the key, and a row opens for it while the key
+  is held (`L.Reflow`, the same path as the tags of «Shelves»). An empty group keeps its one «+»; the swap
+  cell stays after it; the snapshot windows of other characters have none.
 - **Where the free slots stand** (2026-12-10, the maintainer's choice; mockup and report in
   `EllesmereUI_Bags\docs\design\empty-slots-placement\`). The block of «Empty» cells (one per kind of
   bag) never breaks over two rows. «Where» (`emptyCorner`, 4 corners, default top right) moves only

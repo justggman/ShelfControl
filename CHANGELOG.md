@@ -5,6 +5,7 @@
 - Grouping combines compatible partial stacks when enabled, when you open the bag, and shortly after items change. Each stack stays within its limit.
 - While the personal bank is open, its stacks are combined within the bank. Bag collection resumes when the bank closes. Collection pauses during trades and while the mailbox or auction house is open.
 - Stacks you split by hand stay separate until you close their window.
+- The «+» cell now always stands after a group's last item, also when the group fills its rows: then it goes to a new row. With the «+» cells turned off, holding Alt shows it the same way and opens that row while you hold the key.
 
 ## 0.21.0
 

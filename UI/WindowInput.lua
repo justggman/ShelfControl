@@ -122,12 +122,19 @@ function W:LabelTooltip(lbl)
   GroupTooltip(self, lbl, lbl.group)
 end
 
+-- Rows open for the spare «+» now: the key is held and it shows (W:PaintSpare: not while the bank is open, when
+-- the key badges the names instead).
+function W:PlusRoom()
+  return ns.ModDown() and self:MoveHint() == nil
+end
+
 -- What is under the pointer (UI\Window.lua keeps it in self.over), told again when the key goes down or up.
 function W:ModChanged()
   local lay = self.lay
-  if lay and lay.roomable then
-    -- «Shelves»: the rows open for the tags while the key is held and close again
-    L.Reflow(lay, self:Collapsed(), ns.ModDown())
+  if lay and (lay.roomable or lay.plusRoomable) then
+    -- the rows open for the tags of «Shelves» and for a «+» with no room after its group while the key is
+    -- held, and close again
+    L.Reflow(lay, self:Collapsed(), ns.ModDown(), self:PlusRoom())
     self:Draw()
   else
     self:PaintSpare()
