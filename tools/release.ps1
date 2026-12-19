@@ -35,7 +35,9 @@ param(
   [string]$Python
 )
 $proj = Split-Path -Parent $PSScriptRoot
-if (-not $Python) { $Python = Join-Path (Split-Path -Parent $proj) '.venv\Scripts\python.exe' }
+$venvRoot = Split-Path -Parent $proj
+if ((Split-Path -Leaf $venvRoot) -eq 'addons') { $venvRoot = Split-Path -Parent $venvRoot }
+if (-not $Python) { $Python = Join-Path $venvRoot '.venv\Scripts\python.exe' }
 $pack = Join-Path $PSScriptRoot 'release_pack.py'
 $addon = 'ShelfControl'
 $guardText = 'released by hand'   # the name of the workflow step that skips a tag released by hand

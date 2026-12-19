@@ -12,7 +12,9 @@ function Get-SimExe([string]$Sim) {
 
 function Get-SimPython([string]$Python, [string]$proj) {
   if ($Python) { return $Python }
-  return (Join-Path (Split-Path -Parent $proj) '.venv\Scripts\python.exe')
+  $venvRoot = Split-Path -Parent $proj
+  if ((Split-Path -Leaf $venvRoot) -eq 'addons') { $venvRoot = Split-Path -Parent $venvRoot }
+  return (Join-Path $venvRoot '.venv\Scripts\python.exe')
 }
 
 function Test-GameRunning {

@@ -12,7 +12,7 @@
 # tests\sim\errors-baseline.txt) is printed and the exit code is 1, the picture is still made.
 # A picture is taken as the player's screen shows the game: 3440x1440 at UI scale 0.64 (without -Wide its
 # right half, where the bag is).
-# Needs the Python environment wow_addons\.venv. Exit: 0 all fine, 1 a failure, 2 the run could not start.
+# Needs the Python environment wow\.venv. Exit: 0 all fine, 1 a failure, 2 the run could not start.
 # Messages are in English on purpose: Windows PowerShell 5.1 garbles non-ASCII text in scripts saved without a BOM.
 param(
   [string]$Sim,
