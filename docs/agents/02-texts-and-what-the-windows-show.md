@@ -1,4 +1,3 @@
-<!-- Part of "Working on this add-on". Index: ../../AGENTS.md -->
 ## Texts and what the windows show
 
 The maintainer's rule: no filler. These rules come from write-ups on what makes an interface read as
@@ -49,3 +48,20 @@ The window is in a game
 22. The add-on never speaks first: no chat line at login, no window on the first run, no "what's new".
 23. A mockup is drawn with the game's frames, font and sizes; what the game will not draw (rounded
     corners, shadows, a tooltip on hover where the game has none) is not in the mockup.
+
+### Localization
+
+Player-facing text uses keys shared by `Locales/enUS.lua` and `Locales/ruRU.lua`.
+Language self-names and theme names live with their definitions. The test stand checks
+for missing translations, placeholder counts and unused keys.
+
+### Pointer behavior
+
+Ordinary hover shows the game tooltip for items and names for icon-only buttons.
+Labels, plain cells and section headers normally stay silent. A section header has
+no tooltip even while the modifier is held.
+
+`modKey` selects Alt or Ctrl. Shift conflicted with the game's item click.
+`ns.ModDown()` exposes extra tooltip lines, the item menu on right-click and group
+moves on a label click. The optional bank swap button works without a modifier
+because players missed the shortcut. Its hover label names the group.

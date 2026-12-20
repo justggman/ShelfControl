@@ -1,9 +1,8 @@
-<!-- Part of "Working on this add-on". Index: ../../AGENTS.md -->
-## Product decisions (ask the maintainer before changing)
+## Product decisions
 
 - One bag in which everything is visible at once, in labelled groups with fixed places. No tabs, no
   side panel, no row "New", no "why is this item here" line in tooltips.
-- The look is WoW Forever's own style (rule 2); another look is another theme, picked under «Theme».
+- The original theme uses WoW Forever art and fonts. Other themes can supply a different look.
 - The window is sorted anew **every time it opens** and stays frozen while it is open. There is no
   "lay out again" button.
 - **The sorting is the player's: all of it is shown and all of it can be changed.** The maintainer:
@@ -93,7 +92,7 @@
   saved variables `ShelfControlDB` and `ShelfControlCharDB`, the frame prefix `ShelfControl`, the command
   `/shelf`, the stand's globals `SC_`. The game keeps the saved variables in files named after the
   add-on's folder (`WTF\...\SavedVariables\<folder>.lua`): renaming the folder starts every player's
-  settings anew (rule 5).
+  settings anew.
 - **The swap cell** (2026-12-10, a player did not find the move under the key): while the bank is open,
   in both windows, every group that holds something movable (not pinned) has one more cell after its
   «+» (after its last item with the «+» off); a click moves the whole group, no key. A group that fills
@@ -108,7 +107,7 @@
   is held (`L.Reflow`, the same path as the tags of «Shelves»). An empty group keeps its one «+»; the swap
   cell stays after it; the snapshot windows of other characters have none.
 - **Where the free slots stand** (2026-12-10, the maintainer's choice; mockup and report in
-  `EllesmereUI_Bags\docs\design\empty-slots-placement\`). The block of «Empty» cells (one per kind of
+  `docs\design\empty-slots-placement\`). The block of «Empty» cells (one per kind of
   bag) never breaks over two rows. «Where» (`emptyCorner`, 4 corners, default top right) moves only
   the block. Top: at the end of the last row of «Pinned» when it fits whole after the «+» and one empty
   column; with «Pinned» off, or the bank's empty strip that shows only while an item is dragged, the

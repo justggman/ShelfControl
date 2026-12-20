@@ -2,8 +2,6 @@
 
 A bag and bank window in WoW Forever's own style that shows everything at once in small labelled groups and never shuffles your items while the bag is open.
 
-[Русская версия](README.ru.md)
-
 _Screenshots will be added here._
 <!-- ![Bag](docs/screenshots/bag.png) ![Bank](docs/screenshots/bank.png) -->
 
@@ -67,7 +65,7 @@ The add-on is played by its author on WoW Forever; the menu of an item is checke
 
 ## Development
 
-Plain Lua 5.1, no libraries. [AGENTS.md](AGENTS.md) is the guide for anyone who changes the add-on, a person or a coding agent: the rules, the layers and files, where to change what, and how to check a change.
+Shelf Control uses Lua 5.1 without external libraries. See the [architecture](docs/agents/04-layers.md), [source map](docs/agents/05-where-to-change-what.md) and [testing guide](docs/agents/06-checking-a-change.md).
 
 - `Logic\` holds the rules (groups, layout) as pure Lua; `UI\` is one bag-style window, drawn in a theme of `Themes\`; `Features\` is what the bag and the bank do with it; `Settings\` is what the settings pages hold and the window that draws them.
 - `tools\test.ps1` checks the rules in real Lua 5.1 through [lupa](https://pypi.org/project/lupa/); `tools\sim.ps1` runs the windows on the game's own templates in [wow-ui-sim](https://github.com/Osso/wow-ui-sim); `tools\audit_groups.py` runs the group rules over every item of the game.

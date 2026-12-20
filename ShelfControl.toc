@@ -8,7 +8,7 @@
 ## X-Curse-Project-ID: 1856296
 ## X-License: MIT
 
-# The order is the layers, bottom up: while it loads, a file uses only the ones above it (AGENTS.md).
+# Files load in dependency order. See docs/agents/04-layers.md.
 Locales\enUS.lua
 Locales\ruRU.lua
 Locales\Locales.lua

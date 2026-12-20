@@ -1,4 +1,3 @@
-<!-- Part of "Working on this add-on". Index: ../../AGENTS.md -->
 ## Code style
 
 - A file starts with a comment that says what it is for and what it relies on. Comments say why, not what.

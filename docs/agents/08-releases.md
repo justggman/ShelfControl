@@ -1,10 +1,9 @@
-<!-- Part of "Working on this add-on". Index: ../../AGENTS.md -->
 ## Releases
 
 The first `## x.y.z` heading of `CHANGELOG.md` is the version. A tag `v*` builds the package with the
 BigWigsMods packager and uploads it to CurseForge (`.github\workflows\release.yml`, `.pkgmeta`). The
-package holds only what players need: `tests`, `tools`, `docs`, `AGENTS.md` and the Russian README are
-left out. Tagging is the maintainer's step.
+package excludes tests, development tools, documentation and local agent instructions.
+The maintainer approves the release tag.
 
 `tools\release.ps1` is the release in one run, once the maintainer said yes to the version and the top
 `## X.Y.Z` of `CHANGELOG.md` is committed on `main`: it checks first (game closed, clean `main` not behind

@@ -1,4 +1,3 @@
-<!-- Part of "Working on this add-on". Index: ../../AGENTS.md -->
 ## Known problems of texts and settings (open)
 
 Found on 2026-12-10 by one pass over the stand pictures and `Locales\ruRU.lua` against

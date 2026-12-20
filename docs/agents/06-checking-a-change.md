@@ -1,8 +1,7 @@
-<!-- Part of "Working on this add-on". Index: ../../AGENTS.md -->
 ## Checking a change
 
 Two stands, fastest first. They need Windows PowerShell and Python with
-[lupa](https://pypi.org/project/lupa/) (`-Python <python.exe>` if it is not in `..\.venv`).
+[lupa](https://pypi.org/project/lupa/) (`-Python <python.exe>` if it is not in `..\..\.venv`).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\test.ps1
@@ -58,3 +57,17 @@ the stands for their own sake.
 
 `tools\deploy.ps1` copies the add-on into a local WoW Forever after both stands pass. It refuses
 while the game runs, and removes from the add-on's folder in the game every file the `.toc` does not list.
+
+### Performance and checks
+
+Opening a bag and updating items are latency-sensitive. The design avoids tooltip
+scans, waiting for server responses and repeated work proportional to the number of
+settings on these paths. `/shelf perf` reports the latest layout cost. The benchmark
+in `tests/run_test.py` measures grouping and layout separately from in-game rendering.
+
+`tools/check.ps1` combines the stand, simulator cases, layout lint and scene error checks.
+`tools/sim-lint.ps1` reports overlap, clipping and layout bounds. Its intentional
+exceptions are in `SC_KIT.LINT_ALLOW`. `tools/sim-errors.ps1` compares errors against
+`tests/sim/errors-baseline.txt`. Both accept `-Scene` to narrow the check.
+`tools/sim.ps1 -Case 07` selects a case file. `-With` adds installed add-ons to a run,
+and `-WithFrom` selects a separate copy.

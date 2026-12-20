@@ -6,8 +6,8 @@ ignore:
   - tests
   - tools
   - docs
-  - README.ru.md
   - AGENTS.md
+  - CLAUDE.md
   - .github
   - .gitignore
 

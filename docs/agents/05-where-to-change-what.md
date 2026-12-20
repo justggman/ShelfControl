@@ -1,4 +1,3 @@
-<!-- Part of "Working on this add-on". Index: ../../AGENTS.md -->
 ## Where to change what
 
 **A text.** Add the key to `Locales\enUS.lua` and `Locales\ruRU.lua`, read it as `ns.L.KEY` (or
@@ -13,7 +12,7 @@ before `Locales\Locales.lua`, and add the code to `ns.LANGUAGES` and `ns.LANGUAG
 **A theme.** A file in `Themes\` that calls `ns.RegisterTheme(id, theme)` with the members of the first
 theme (its header says which may be left out), and its line in the `.toc` after the themes already there:
 the game loads only the files the `.toc` lists. The first theme the `.toc` lists is the default; with a second theme the choice needs a setting
-in `Settings\Catalog.lua` (tab «General»), there is none while there is one theme. The id is in players' saved settings (rule 5).
+in `Settings\Catalog.lua` (tab «General»), there is none while there is one theme. The id is in players' saved settings.
 
 **A setting.** Its default in `ns.DEFAULTS` (`Core\DB.lua`; a number also in `ns.LIMITS`; in
 `ns.PER_WINDOW` if the bank may have its own value), its description in `Settings\Catalog.lua`
@@ -23,7 +22,7 @@ the name cannot). Read it with `ns.Opt(key, win)`. `ns.SetOpt` already makes the
 again (`ns.OnSettingChanged` in `Settings\Actions.lua`); anything else that changes saved data is a
 function there. «Changed», the search and the pipette find the setting through the catalog: nothing to
 add for them. A setting that depends on another one gets `idle`: it stays on the page, pale, and says
-why. Before adding a setting, re-read rule 6.
+why. The catalog groups related controls and provides a single place to change each setting.
 
 **A kind of control the window lacks.** The control is a class in `Settings\Kit\` (a child of
 `Kit.Widget`), its row a child of `Rows.Setting` in `Settings\Rows\Controls.lua`, picked by the
@@ -34,7 +33,7 @@ in its file in `Settings\Pages\`; how a row looks and fits a width is in `Settin
 colours are in `Settings\Kit\Look.lua`. `Settings\Window.lua` is the window: the tab shown, the page
 over it, where it stands beside the bag. Texts are `SET_...` (older ones `OPT_...`).
 
-**A tooltip or an extra action in a window.** `UI\WindowInput.lua`, behind `ns.ModDown()` (rule 9).
+**A tooltip or an extra action in a window.** `UI\WindowInput.lua`, uses `ns.ModDown()` for modifier actions. See [pointer behavior](02-texts-and-what-the-windows-show.md#pointer-behavior).
 The game rebuilds an item's tooltip several times a second (`UpdateTooltip`): a line added only when the
 pointer comes vanishes, so the window adds its lines after every rebuild (`W:NewHolder` in `UI\Window.lua`).
 

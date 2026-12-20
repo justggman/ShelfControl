@@ -1,4 +1,3 @@
-<!-- Part of "Working on this add-on". Index: ../../AGENTS.md -->
 ## Layers
 
 The `.toc` lists the files bottom up. While it loads, a file uses only what is above it in that list.
@@ -46,9 +45,9 @@ description too: `Settings\Catalog.lua` lists every setting as data and draws no
   the numbers on items.
 - `UI\ItemButton.lua` — the game's item button in a frame of ours.
 - `UI\Window.lua` — a window: its parts, its data, opening, closing, updating. `WindowPlace.lua` — moving,
-  the lock, the place on the screen. `WindowDraw.lua` — frames put where the layout says (`Draw`, out of
-  combat) and what they show (`Paint`, any time). `WindowInput.lua` — tooltips (all of them behind the
-  key, see rule 9), clicks, drops, order by dragging, the menu of an item.
+  the lock, the place on the screen. `WindowDraw.lua` — layout and painting.
+  `WindowInput.lua` — [pointer behavior](02-texts-and-what-the-windows-show.md#pointer-behavior),
+  clicks, drops, drag ordering and item menus.
 - `Themes\` — one theme per file: its name, fonts, colours (`UI`: the settings panel's), art, and what
   it takes from an add-on it is made for. The header of the first one lists the members.
 - `Features\Bag.lua` — the bag window, taking over the game's bag opening, the game's events, the strip
@@ -84,3 +83,25 @@ description too: `Settings\Catalog.lua` lists every setting as data and draws no
 stacks are merged; `W:MakeUnits` in `UI\Window.lua`) → `Logic\Groups.lua` gives every unit its group →
 `Logic\Layout.lua` `Build` places the cells → `UI\WindowDraw.lua` `Draw` puts the frames there and
 `Paint` fills them. Until the next opening only `Reconcile` and `Paint` run.
+
+### Item interactions and combat
+
+Item cells use `ContainerFrameItemButtonTemplate` so the game handles ordinary item clicks.
+ShelfControl prepares a pool before combat. Creating a protected item button during combat
+previously interfered with item use. Existing buttons are reused. If the pool runs short,
+`ns.AfterCombat` schedules a layout retry on `PLAYER_REGEN_ENABLED`. This describes the
+current implementation. The simulator alone cannot establish what the client blocks.
+
+The bag integration uses `hooksecurefunc` and parks the original windows under a hidden parent.
+
+### Theme integration
+
+The original theme uses the game’s media. With EllesmereUI installed and the theme selected,
+it can read the preferred number font and tracked currencies. The theme works without it.
+The integration is isolated in `Themes/EllesmereUI.lua`.
+
+### Saved data
+
+Group and section IDs, theme IDs and setting keys persist in player profiles.
+`ns.InitDB` handles migration when a stored value or its meaning changes.
+Renaming a key without a migration can make an existing preference disappear.
