@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+
+- Items return to the bag made for them. When your reagent, herb, leather or other special bag was full and reagents landed in an ordinary bag, they move over as soon as the special bag has room: when you open the bag and shortly after items change. This frees ordinary slots.
+- Partial stacks now combine inside the special bag, not out of it.
+- This works while grouping of identical items is on, also inside the personal bank, and pauses in combat, during trades and while a vendor, the mailbox or the auction house is open. Stacks you split by hand stay where you put them.
+
 ## 0.22.0
 
 - Grouping combines compatible partial stacks when enabled, when you open the bag, and shortly after items change. Each stack stays within its limit.

@@ -2,9 +2,10 @@
 -- The rule: they are one cell while the setting «merge» is on, except while a window is open in which
 -- things are handed over by the stack - the bank, a trade, the mailbox, the auction house. There every
 -- stack has its own cell, so a part can be given away or a stack split. The bank window never merges.
--- With grouping on, compatible partial stacks also collect inside the currently accessible window.
+-- With grouping on, compatible partial stacks also collect inside the currently accessible window, and what
+-- lies in an ordinary bag goes to the bag made for it (herbs, reagents, ammo...) once that one has room.
 local _, ns = ...
-local St, T = ns.Style, ns.L
+local St, T, S, Scan = ns.Style, ns.L, ns.Store, ns.Scan
 
 -- The game's hand-over windows (the bank is ns.bank, Features\Bank.lua). Checked on the frames themselves,
 -- never kept as an event flag: in WoW Forever closing the mailbox or the auction house (or walking away)
@@ -33,6 +34,7 @@ function ns.MergeNow() return ns.Opt("merge") and not ns.HandingOver() end
 local C = C_Container
 local STEP, PATIENCE = 0.2, 1
 local queued, pending, taking
+local misfits = {}   -- items the game would not put into a bag made for them: not tried again this session
 
 local function Target()
   if not ns.active or not ns.Opt("merge") or HandFrame() then return end
@@ -48,29 +50,80 @@ local function SlotCount(st)
   if info.hyperlink == st.link and info.isBound == st.bound then return info.stackCount end
 end
 
-local function FindPair(win)
-  local destinations, limits = {}, {}
+-- The bags of the window, the ones that take only some things first: stacks collect there, not out of them.
+-- Second: the free slots of those bags (S.HomeSlotFor); third: the ordinary bags.
+local function SortedBags(win)
+  local bags, free, ordinary = {}, {}, {}
   for _, bag in ipairs(win.opts.bags()) do
+    local _, family = C.GetContainerNumFreeSlots(bag)
+    family = family or 0
+    local fifth = Enum.BagIndex ~= nil and bag == Enum.BagIndex.ReagentBag
+    if Scan.BagType(family, fifth) then
+      table.insert(bags, bag)
+      for slot = 1, C.GetContainerNumSlots(bag) or 0 do
+        if not C.GetContainerItemInfo(bag, slot) then
+          table.insert(free, { bag = bag, slot = slot, family = family, reagent = fifth and family == 0 })
+        end
+      end
+    else
+      table.insert(ordinary, bag)
+    end
+  end
+  for _, bag in ipairs(ordinary) do table.insert(bags, bag) end
+  return bags, free, ordinary
+end
+
+-- May this slot's stack be moved by the add-on: not locked, not a part the player split off.
+local function Movable(win, bag, slot, info)
+  local id = info and info.itemID
+  return id and info.hyperlink and info.stackCount and not info.isLocked
+    and not (win.splitItems and win.splitItems[id])
+    and not (win.fresh and win.fresh[bag .. ":" .. slot] == id)
+end
+
+-- A stack in an ordinary bag whose own bag has a free slot. A bag's family is what it holds, not where
+-- it goes, so bags and quivers (item classes 1 and 11) stay.
+local function FindHome(win, free, ordinary)
+  if #free == 0 then return end
+  for _, bag in ipairs(ordinary) do
     for slot = 1, C.GetContainerNumSlots(bag) or 0 do
       local info = C.GetContainerItemInfo(bag, slot)
-      local id, link = info and info.itemID, info and info.hyperlink
-      if id and link and info.stackCount and not info.isLocked and not info.hasLoot
-          and not (win.splitItems and win.splitItems[id]) then
-        local key = bag .. ":" .. slot
-        if not (win.fresh and win.fresh[key] == id) then
-          if limits[link] == nil then
-            local _, _, _, _, _, _, _, maxStack = C_Item.GetItemInfo(link)
-            limits[link] = maxStack or 0
+      if Movable(win, bag, slot, info) and not misfits[info.itemID] then
+        local link, bound, count = info.hyperlink, info.isBound, info.stackCount
+        local kind = "home:" .. link .. (bound and ":bound" or ":unbound")
+        local cls, _, _, _, _, reagent = select(12, C_Item.GetItemInfo(link))
+        if cls and cls ~= 1 and cls ~= 11 and not win.stackRefused[kind] then
+          local family = C_Item.GetItemFamily and C_Item.GetItemFamily(info.itemID)
+          local home = S.HomeSlotFor(family, reagent, free)
+          if home then
+            return { bag = bag, slot = slot, link = link, bound = bound, count = count, id = info.itemID },
+              { bag = home.bag, slot = home.slot, link = link, bound = bound, count = 0 }, count, kind
           end
-          local limit, count = limits[link], info.stackCount
-          if count > 0 and count < limit then
-            local kind = link .. (info.isBound and ":bound" or ":unbound")
-            if not win.stackRefused[kind] then
-              local src = { bag = bag, slot = slot, link = link, bound = info.isBound, count = count }
-              local dst = destinations[kind]
-              if dst then return src, dst, math.min(count, limit - dst.count), kind end
-              destinations[kind] = src
-            end
+        end
+      end
+    end
+  end
+end
+
+local function FindPair(win, bags)
+  local destinations, limits = {}, {}
+  for _, bag in ipairs(bags) do
+    for slot = 1, C.GetContainerNumSlots(bag) or 0 do
+      local info = C.GetContainerItemInfo(bag, slot)
+      if Movable(win, bag, slot, info) and not info.hasLoot then
+        local link = info.hyperlink
+        if limits[link] == nil then
+          local _, _, _, _, _, _, _, maxStack = C_Item.GetItemInfo(link)
+          limits[link] = maxStack or 0
+        end
+        local limit, count = limits[link], info.stackCount
+        if count > 0 and count < limit then
+          local kind = link .. (info.isBound and ":bound" or ":unbound")
+          if not win.stackRefused[kind] then
+            local src = { bag = bag, slot = slot, link = link, bound = info.isBound, count = count }
+            local dst = destinations[kind]
+            if dst then return src, dst, math.min(count, limit - dst.count), kind end
+            destinations[kind] = src
           end
         end
       end
@@ -108,7 +161,9 @@ local function Collect()
       or IsAltKeyDown() or IsControlKeyDown() or IsShiftKeyDown()
       or (MerchantFrame and MerchantFrame:IsVisible()) or ns.MovingGroup() then return end
   win.stackRefused = win.stackRefused or {}
-  local src, dst, amount, kind = FindPair(win)
+  local bags, free, ordinary = SortedBags(win)
+  local src, dst, amount, kind = FindPair(win, bags)
+  if not src then src, dst, amount, kind = FindHome(win, free, ordinary) end
   if not src then return end
   pending = { win = win, src = src, dst = dst, amount = amount, kind = kind,
               refused = win.stackRefused, deadline = GetTime() + PATIENCE }
@@ -116,7 +171,10 @@ local function Collect()
   local placed
   ns.Safe("collect stacks", function() placed = Place(src, dst, amount) end)
   -- The cursor was empty on entry. If the destination refused the drop, return our own item.
-  if GetCursorInfo() == "item" then ClearCursor() end
+  if GetCursorInfo() == "item" then
+    ClearCursor()
+    if src.id then misfits[src.id] = true end
+  end
   taking = nil
   if not placed then
     win.stackRefused[kind] = true

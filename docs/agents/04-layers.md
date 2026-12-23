@@ -52,7 +52,8 @@ description too: `Settings\Catalog.lua` lists every setting as data and draws no
   it takes from an add-on it is made for. The header of the first one lists the members.
 - `Features\Bag.lua` — the bag window, taking over the game's bag opening, the game's events, the strip
   of bag slots (the bank's too).
-  `Bank.lua` — the bank window and its buttons. `Stacks.lua` — when stacks are one cell.
+  `Bank.lua` — the bank window and its buttons. `Stacks.lua` — when stacks are one cell; collects partial
+  stacks and moves items from ordinary bags to the bag made for them (`S.HomeSlotFor`), one step at a time.
   `WholeCell.lua` — a right click on a cell of several stacks at a vendor sells them all.
   `Keyring.lua` — the keys panel. `MoveGroup.lua` — a click on the swap cell after a group
   (`Logic\Layout.lua`, `ctx.swap`; with it off, the key + a click on a label or on the exchange button a

@@ -110,6 +110,22 @@ function S.FreeSlotFor(itemFamily, free)
   return best
 end
 
+-- A free slot of a bag made for the item, for one that lies in an ordinary bag: slots as above, reagent marks
+-- those of the reagent bag (it takes any crafting reagent and has no family). A bag of the item's own kind
+-- goes first: the reagent bag's room is of use to more things. nil: no such bag, or no room in it.
+function S.HomeSlotFor(itemFamily, isReagent, free)
+  itemFamily = itemFamily or 0
+  local best
+  for _, f in ipairs(free) do
+    if f.family ~= 0 then
+      if ns.BitAnd(itemFamily, f.family) ~= 0 then return f end
+    elseif f.reagent and isReagent and not best then
+      best = f
+    end
+  end
+  return best
+end
+
 -- bit.band without the bit library (the stand's Lua 5.1 has none).
 function ns.BitAnd(a, b)
   if bit and bit.band then return bit.band(a, b) end

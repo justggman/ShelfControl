@@ -936,6 +936,15 @@ check("move: an ordinary item never goes into a profession bag", S.FreeSlotFor(0
 check("move: no place for an ordinary item when only the herb bag is free",
       S.FreeSlotFor(0, ltable(lua, [dict(bag=5, slot=1, family=32)])) is None)
 
+# the bag made for an item that lies in an ordinary bag (S.HomeSlotFor)
+herb, reag = dict(bag=5, slot=1, family=32), dict(bag=5, slot=2, family=0, reagent=True)
+home = lambda family, reagent, *slots: S.HomeSlotFor(family, reagent, ltable(lua, list(slots)))
+check("home: a herb goes to the herb bag before the reagent bag", home(32, True, reag, herb).slot == 1)
+check("home: a reagent goes to the reagent bag", home(0, True, reag).slot == 2)
+check("home: what is no reagent does not", home(0, False, reag) is None)
+check("home: a reagent that is no herb stays out of the herb bag", home(64, True, herb) is None)
+check("home: an ordinary bag is no home", home(32, True, dict(bag=1, slot=1, family=0)) is None)
+
 # a part split off a stack keeps its own cell (S.MarkFresh): only the new slots of that item
 before = ltable(lua, {"0:1": dict(key="0:1", itemID=2589), "0:2": dict(key="0:2", itemID=118)})
 now = ltable(lua, [dict(key="0:1", itemID=2589), dict(key="0:2", itemID=118), dict(key="0:3", itemID=2589),

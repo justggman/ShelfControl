@@ -205,7 +205,7 @@ if ($ManualUpload) {
 
 # --- default: checks -----------------------------------------------------------------------------------
 $fail = @()
-$running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^Wow' -and $_.ProcessName -notmatch '^wow-sim' })
+$running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^Wow' -and $_.ProcessName -notmatch '^(wow-sim|wowlua)' })
 if ($running.Count -gt 0) { $fail += "the game is running ($($running[0].ProcessName))" }
 $branch = Invoke-Git rev-parse --abbrev-ref HEAD
 if ($branch -ne 'main') { $fail += "on branch '$branch', not main" }

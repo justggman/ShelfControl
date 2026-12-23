@@ -163,7 +163,8 @@ C_Item.GetItemInfo = function(v)
   local id = IdOf(v)
   local it = id and DATA.items[id]
   if not it then return nil end
-  return it.name, Link(id), it.q, it.ilvl, 1, it.clsName, it.subName, it.maxStack or 20, EquipLoc(it), ICONS .. it.icon, it.sell, it.cls, it.sub, it.bind
+  return it.name, Link(id), it.q, it.ilvl, 1, it.clsName, it.subName, it.maxStack or 20, EquipLoc(it), ICONS .. it.icon, it.sell, it.cls, it.sub, it.bind,
+    0, nil, it.reagent or false
 end
 C_Item.GetItemInfoInstant = function(v)
   local id = IdOf(v)
@@ -171,7 +172,11 @@ C_Item.GetItemInfoInstant = function(v)
   if not it then return nil end
   return id, it.clsName, it.subName, EquipLoc(it), ICONS .. it.icon, it.cls, it.sub
 end
-C_Item.GetItemFamily = function() return 0 end
+-- family, reagent: set by a case (the bag data has neither)
+C_Item.GetItemFamily = function(v)
+  local it = DATA.items[IdOf(v)]
+  return it and it.family or 0
+end
 
 -- new items: what the stand says is new
 C_NewItems.IsNewItem = function(bag, slot) return SC_SIM.new[bag .. ":" .. slot] == true end
